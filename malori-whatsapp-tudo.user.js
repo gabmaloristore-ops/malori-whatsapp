@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         malori TCG · WhatsApp (tudo num script só)
 // @namespace    malori-tcg
-// @version      2.55
+// @version      2.56
 // @description  Todos os scripts do WhatsApp da malori TCG num arquivo só: Núcleo (um por vez, /pausa, /status, /cmd), spoiler + Pix/envio + dados de envio, ajuste Pix/frete, lista de clientes, status na planilha, leilão automático, ofertas do grupo (10h, 15h, 19h), Caça Pokémon e /kdpkm.
 // @match        https://web.whatsapp.com/*
 // @grant        GM_xmlhttpRequest
@@ -17,6 +17,7 @@
 // @updateURL    https://raw.githubusercontent.com/gabmaloristore-ops/malori-whatsapp/main/malori-whatsapp-tudo.user.js
 // @downloadURL  https://raw.githubusercontent.com/gabmaloristore-ops/malori-whatsapp/main/malori-whatsapp-tudo.user.js
 // ==/UserScript==
+// v2.56 (05/12/2026): a recarga pra pegar versão nova não espera mais o leilão o dia todo; só segura de 45 min antes da abertura até o fechamento.
 // v2.55 (05/12/2026): teste da atualização automática + comando /atualizar (abre a tela de atualização do Tampermonkey, só com você no PC).
 // v2.54 (05/12/2026): marcação oculta — ofertas com @todos e avisos do leilão marcam todo mundo SEM o "@todos" no texto (parte nova "Marcação oculta"; se falhar, volta pro @todos). Primeira versão entregue pela atualização automática.
 // v2.53 (05/12/2026): atualização automática pelo Tampermonkey (GitHub gabmaloristore-ops/malori-whatsapp). Parte nova "Atualização": vê se tem versão nova no GitHub, recarrega o WhatsApp com a tela livre pra pegar a versão que o Tampermonkey instalou e avisa no PV.
@@ -81,7 +82,7 @@
 
 const U=typeof unsafeWindow!=='undefined'?unsafeWindow:window;
 if(U.__maloriTudo)return;
-const TUDO=U.__maloriTudo={versao:'2.55',partes:{}};
+const TUDO=U.__maloriTudo={versao:'2.56',partes:{}};
 const parte=(nome,fn)=>{try{fn();TUDO.partes[nome]='ok';}catch(e){TUDO.partes[nome]='ERRO: '+e;try{console.error('[malori] parte '+nome+' falhou',e);}catch(x){}}};
 // v2.13: nome que aparece no GRUPO = só o primeiro nome ("Bruna trubby 0770 Ramos" → "Bruna"; "~ João" → "João"; só número → reserva)
 const pNome=(n,reserva)=>{if(n==='Você')return 'Gabriel';const w=String(n||'').replace(/^[~\s]+/,'').split(/\s+/).map(x=>x.replace(/[^\p{L}'-]/gu,'')).find(x=>x.length>=2);return w?w[0].toUpperCase()+w.slice(1).toLowerCase():(reserva||'Alguém');};
@@ -3330,7 +3331,7 @@ O.cmdTick=async()=>{const nu=N();if(!nu||O.rodando)return;
 //  - quando a página abre numa versão nova, avisa no seu chat "(você)".
 //  - /versao no seu chat: mostra a versão rodando e a publicada.
 quandoPronto(()=>parte('Atualização',()=>{
-const W=U,RAW='https://raw.githubusercontent.com/gabmaloristore-ops/malori-whatsapp/main/malori-whatsapp-tudo.user.js',AQUI='2.55',K='malori_atualiza';
+const W=U,RAW='https://raw.githubusercontent.com/gabmaloristore-ops/malori-whatsapp/main/malori-whatsapp-tudo.user.js',AQUI='2.56',K='malori_atualiza';
 const sleep=x=>new Promise(r=>setTimeout(r,x));
 const jg=()=>{try{return JSON.parse(localStorage[K]||'{}')}catch(e){return {}}},js=o=>{try{localStorage[K]=JSON.stringify(o)}catch(e){}};
 const num=v=>String(v||'0').split('.').map(x=>parseInt(x)||0),maior=(a,b)=>{const x=num(a),y=num(b);for(let i=0;i<Math.max(x.length,y.length);i++){if((x[i]||0)!==(y[i]||0))return (x[i]||0)>(y[i]||0);}return false;};
@@ -3341,12 +3342,17 @@ const pv=async m=>{for(let i=0;i<120&&!(W.__nucleo&&W.__nucleo.pv&&document.quer
 const A=W.__atualiza={v:AQUI,ultima:null};
 // avisa quando abriu numa versão nova
 (async()=>{const o=jg();if(o.rodando&&o.rodando!==AQUI){await sleep(60000);await pv('🤖 Script atualizado: v'+o.rodando+' → v'+AQUI+' (atualização automática).');}o.rodando=AQUI;js(o);})();
+// v2.56: só segura a recarga perto do leilão (45 min antes de abrir até fechar). Antes segurava desde o spoiler (o dia todo).
+const leilaoCritico=()=>{try{const L=W.__leilao;if(!L||!L.cfg||!L.status)return false;const c=L.cfg(),s=L.status();
+ if(!s||!(s.postagem&&s.postagem.comecou)||s.cancelado||(s.fechamento&&s.fechamento.ok))return false;
+ const ini=new Date(c.inicio).getTime(),fim=new Date(c.fim).getTime(),t=Date.now();return t>=ini-45*60000&&t<=fim+6*3600000;}catch(e){return false;}};
+A.leilaoCritico=leilaoCritico;
 let esperando=false;
 const checar=async()=>{let r;try{r=await remota();}catch(e){A.erro=String(e);return 'não consegui ver o GitHub ('+e+')';}
  A.ultima={v:r,ts:Date.now()};if(!maior(r,AQUI))return 'já estou na mais nova (v'+AQUI+')';
  const o=jg();if(o.tentou&&o.tentou.v===r&&Date.now()-o.tentou.ts<3*3600000)return 'v'+r+' publicada; esperando o Tampermonkey instalar (tentei recarregar às '+new Date(o.tentou.ts).toLocaleTimeString('pt-BR').slice(0,5)+')';
- if(!esperando){esperando=true;(async()=>{while(true){const nu=W.__nucleo;if(!nu||(!nu.trava&&!(nu.leilaoRodando&&nu.leilaoRodando())&&!nu.pausado())){const x=jg();x.tentou={v:r,ts:Date.now()};js(x);await sleep(2000);location.reload();return;}await sleep(30000);}})();}
- return 'v'+r+' publicada; recarrego quando a tela ficar livre';};
+ if(!esperando){esperando=true;(async()=>{while(true){const nu=W.__nucleo;if(!nu||(!nu.trava&&!leilaoCritico()&&!nu.pausado())){const x=jg();x.tentou={v:r,ts:Date.now()};js(x);await sleep(2000);location.reload();return;}await sleep(30000);}})();}
+ return 'v'+r+' publicada; recarrego quando a tela ficar livre'+(leilaoCritico()?' (leilão perto de abrir/rodando: espero ele fechar)':'');};
 A.checar=checar;
 // /versao no seu chat
 let ult='';
