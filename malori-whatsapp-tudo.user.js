@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         malori TCG · WhatsApp (tudo num script só)
 // @namespace    malori-tcg
-// @version      2.62
+// @version      2.63
 // @description  Todos os scripts do WhatsApp da malori TCG num arquivo só: Núcleo (um por vez, /pausa, /status, /cmd), spoiler + Pix/envio + dados de envio, ajuste Pix/frete, lista de clientes, status na planilha, leilão automático, ofertas do grupo (10h, 15h, 19h), Caça Pokémon e /kdpkm.
 // @match        https://web.whatsapp.com/*
 // @grant        GM_xmlhttpRequest
@@ -17,6 +17,7 @@
 // @updateURL    https://raw.githubusercontent.com/gabmaloristore-ops/malori-whatsapp/main/malori-whatsapp-tudo.user.js
 // @downloadURL  https://raw.githubusercontent.com/gabmaloristore-ops/malori-whatsapp/main/malori-whatsapp-tudo.user.js
 // ==/UserScript==
+// v2.63 (06/12/2026): leilão — lembrete na metade marcando todos; faltando 1 h, responde a foto de cada carta sem lance ("Sem lance! Na Liga X e aqui a partir de Y"), sem marcar. Divulgação: LYF = "LYF CARDS 🌳🐸🦎" (nome exato).
 // v2.62 (06/12/2026): divulgação no Arremates só de segunda a sexta.
 // v2.61 (06/12/2026): datas do leilão dizem "HOJE"/"amanhã" quando é o caso; parceiro da divulgação é achado primeiro só entre grupos (contato com o mesmo nome não atrapalha — Giik House).
 // v2.60 (05/12/2026): "COMEÇA AQUI" do leilão responde a foto da carta 1 pelos módulos do WhatsApp (o menu Responder da tela não abria e saía sem citação).
@@ -88,7 +89,7 @@
 
 const U=typeof unsafeWindow!=='undefined'?unsafeWindow:window;
 if(U.__maloriTudo)return;
-const TUDO=U.__maloriTudo={versao:'2.62',partes:{}};
+const TUDO=U.__maloriTudo={versao:'2.63',partes:{}};
 const parte=(nome,fn)=>{try{fn();TUDO.partes[nome]='ok';}catch(e){TUDO.partes[nome]='ERRO: '+e;try{console.error('[malori] parte '+nome+' falhou',e);}catch(x){}}};
 // v2.13: nome que aparece no GRUPO = só o primeiro nome ("Bruna trubby 0770 Ramos" → "Bruna"; "~ João" → "João"; só número → reserva)
 const pNome=(n,reserva)=>{if(n==='Você')return 'Gabriel';const w=String(n||'').replace(/^[~\s]+/,'').split(/\s+/).map(x=>x.replace(/[^\p{L}'-]/gu,'')).find(x=>x.length>=2);return w?w[0].toUpperCase()+w.slice(1).toLowerCase():(reserva||'Alguém');};
@@ -1377,6 +1378,10 @@ L.responderCarta = async (k, txt) => {
 L.avisoAntesMin = () => { const c = L.cfg(), dur = (T(c.fim) - T(c.inicio)) / 60000; return dur > 120 ? 60 : Math.max(2, Math.round(dur / 5)); };
 L.msgInicio = () => { const c = L.cfg(); return `🔨 *LEILÃO #${c.n} COMEÇANDO AGORA!*${c.teste ? ' ⚠️ TESTE' : ''}\n🃏 ${L.ks().length} cartas · encerra ${fmtDia(T(c.fim))}\nAs cartas vêm logo abaixo 👇`; };
 L.msgComecaAqui = () => { const c = L.cfg(); return `👆 *COMEÇA AQUI!* Carta 1 de ${L.ks().length}.\nRole pra baixo e vote na enquete de cada carta 🔨\n⏳ Encerra ${fmtDia(T(c.fim))}.`; };
+// v2.63: lembrete da metade (marca todo mundo) e aviso por carta sem lance (responde a foto da carta, sem marcar)
+L.msgMetade = () => { const c = L.cfg(); return `🔨 *Leilão #${c.n} na metade!*\n🃏 ${L.ks().length} cartas · encerra ${fmtDia(T(c.fim))}\nAinda dá tempo de dar seu lance: é só votar na enquete de cada carta 👆`; };
+L.msgSemLance = k => { const cd = L.cfg().cartas[k] || {}, op = L.opcoes(k) || cd.opcoes || [], ini = op.length ? Math.min(...op) : null;
+  return `😱 *Sem lance!* ${cd.nome || 'Carta ' + k}\n` + [cd.liga > 0 ? `Na Liga *${brl(cd.liga)}*` : null, ini != null ? `aqui a partir de *${brl(ini)}*` : null].filter(Boolean).join(' e ') + ' 🔨'; };
 L.msgFaltaPouco = () => { const c = L.cfg(), m = L.avisoAntesMin(); return `⏰ *Falta ${m >= 60 ? (m / 60) + ' hora' + (m > 60 ? 's' : '') : m + ' min'} pro fim do Leilão #${c.n}!*\nEncerra às ${hm(T(c.fim))}. Última chance de dar seu lance 🔨`; };
 
 // ---------- v0.9: @ de cada arrematante no grupo ----------
@@ -2141,7 +2146,7 @@ L.simularSorteio = async () => { const S = L.proximoSlot(), n = Math.max(L.cfg()
 // de/ate = horário do grupo (padrão 10h–21h30) · dias: 0=dom … 6=sáb (sem dias = todo dia). Sempre 1 post por dia por grupo.
 const PARCEIROS = [
   { t: 'VIT STORE TCG', k: 'vit store', pode: 'glvc' }, { t: 'PJ TCG | Chat da Resenha', k: 'chat da resenha', pode: 'glvc' },
-  { t: 'LYF CARDS', k: 'lyf cards', tem: 'leilao', busca: 'lyf', pode: 'glc' }, { t: 'Pikeno TCG', k: 'pikeno', pode: 'gl' }, { t: 'King TCG', k: 'king tcg', pode: 'glvc' },
+  { t: 'LYF CARDS', k: 'lyf cards', titulo: 'LYF CARDS 🌳🐸🦎', busca: 'lyf', pode: 'glc' }, { t: 'Pikeno TCG', k: 'pikeno', pode: 'gl' }, { t: 'King TCG', k: 'king tcg', pode: 'glvc' },
   { t: 'Trio de Kanto TCG', k: 'trio de kanto', pode: 'glv' }, { t: "Nacc's Hub TCG", k: 'nacc', tem: 'hub', busca: 'nacc', pode: 'gl' }, { t: 'Biludo TCG', k: 'biludo', pode: 'glvc' },
   { t: 'LIMA CARDS', k: 'lima cards', pode: 'glvc', semana: 'vc' }, { t: 'Trubby Cards', k: 'trubby', pode: 'gl' }, { t: 'TPP POKÉMONS', k: 'tpp', pode: 'gl' },
   { t: 'Rota 16 TCG', k: 'rota 16', pode: 'gl' }, { t: 'Leilão Giik House', k: 'giik house', pode: 'gl' }, { t: 'Psymaniack', k: 'psymaniack', tem: 'leilao', pode: 'gl' },
@@ -2167,6 +2172,8 @@ L.acharParceiro = async p => {
   // v2.61: primeiro pelos módulos do WhatsApp — só GRUPOS de verdade (contato "Assistente Giik House" ou "Victor naccs" não atrapalha mais)
   try { const C = typeof U.require === 'function' && U.require('WAWebCollections');
     if (C && C.Chat) { const gs = [...new Set(C.Chat.getModelsArray().filter(c => /@g\.us$/.test((c.id && c.id._serialized) || '')).map(c => c.formattedTitle || c.name || '').filter(t => ehNome(t) && ok(t)))];
+      // v2.63: "titulo" = nome exato do grupo (dois grupos LYF CARDS, só os emojis mudam de ordem)
+      if (p.titulo) { const ex = gs.filter(t => t.trim() === p.titulo.trim()); if (ex.length === 1) return ex[0]; }
       const e = escolhe(gs); if (e.length === 1) return e[0]; } } catch (e) {}
   let ts = escolhe(lista());
   if (ts.length !== 1) { setS(busca); await wait(() => lista().length, 8000); await sleep(800); ts = escolhe(lista()); setS(''); await sleep(600); }
@@ -2867,7 +2874,20 @@ L.tick = async () => {
     if (c.postar && !depoisFim && !todasAgora) { const pp = L.log().post || {};
       if (pp.ok && !pp.avisoFim && Date.now() >= fimT - L.avisoAntesMin() * 60000) {
         let r2 = 'falhou'; try { r2 = await L.sendTodos(L.msgFaltaPouco()); } catch (e) { L.ev({ tipo: 'ERRO aviso de fim', msg: String(e) }); pv.push('⚠️ Não consegui mandar o aviso de fim no grupo: ' + e); }
-        setPost({ avisoFim: r2 }); } }
+        setPost({ avisoFim: r2 }); }
+      // v2.63: na METADE do leilão, lembrete marcando todo mundo (marcação oculta)
+      const p2 = L.log().post || {}, iniT = T(c.inicio), meioT = iniT + (fimT - iniT) / 2;
+      if (p2.ok && !p2.meio && Date.now() >= meioT && Date.now() < fimT - 60 * 60000) {
+        let r3 = 'falhou'; try { r3 = await L.sendTodos(L.msgMetade()); } catch (e) { L.ev({ tipo: 'ERRO lembrete da metade', msg: String(e) }); pv.push('⚠️ Não consegui mandar o lembrete da metade: ' + e); }
+        setPost({ meio: r3 }); }
+      // v2.63: faltando 1 h, responde a foto de cada carta SEM LANCE (sem marcar todos): "Sem lance! Na Liga X e aqui Y"
+      const p3 = L.log().post || {};
+      if (p3.ok && !p3.semLanceAviso && Date.now() >= fimT - 60 * 60000) {
+        const cards = L.log().cards || {}, sem = L.ks().filter(k => cards[k] && !Object.keys(cards[k]).length), feitas = [];
+        setPost({ semLanceAviso: 'mandando' });
+        for (const k of sem) { try { await L.responderCarta(k, L.msgSemLance(k)); feitas.push(k); await sleep(2500); } catch (e) { L.ev({ tipo: 'ERRO aviso sem lance', carta: k, msg: String(e) }); } }
+        setPost({ semLanceAviso: feitas.length + '/' + sem.length });
+        if (sem.length) pv.push(`🃏 Avisei ${feitas.length} de ${sem.length} carta(s) sem lance (${feitas.map(k => 'carta ' + k).join(', ') || 'nenhuma'}).`); } }
     if (pv.length) await L.pv(`🤖 Vigia do leilão #${c.n}\n` + pv.join('\n'));
     if (todasArr) {
       const c2 = L.cfg(); c2.fimOriginal = c2.fimOriginal || c2.fim; c2.fim = isoLocal(Date.now()); localStorage.malori_leilao_cfg = JSON.stringify(c2);
@@ -3356,7 +3376,7 @@ O.cmdTick=async()=>{const nu=N();if(!nu||O.rodando)return;
 //  - quando a página abre numa versão nova, avisa no seu chat "(você)".
 //  - /versao no seu chat: mostra a versão rodando e a publicada.
 quandoPronto(()=>parte('Atualização',()=>{
-const W=U,RAW='https://raw.githubusercontent.com/gabmaloristore-ops/malori-whatsapp/main/malori-whatsapp-tudo.user.js',AQUI='2.62',K='malori_atualiza';
+const W=U,RAW='https://raw.githubusercontent.com/gabmaloristore-ops/malori-whatsapp/main/malori-whatsapp-tudo.user.js',AQUI='2.63',K='malori_atualiza';
 const sleep=x=>new Promise(r=>setTimeout(r,x));
 const jg=()=>{try{return JSON.parse(localStorage[K]||'{}')}catch(e){return {}}},js=o=>{try{localStorage[K]=JSON.stringify(o)}catch(e){}};
 const num=v=>String(v||'0').split('.').map(x=>parseInt(x)||0),maior=(a,b)=>{const x=num(a),y=num(b);for(let i=0;i<Math.max(x.length,y.length);i++){if((x[i]||0)!==(y[i]||0))return (x[i]||0)>(y[i]||0);}return false;};
