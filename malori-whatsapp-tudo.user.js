@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         malori TCG · WhatsApp (tudo num script só)
 // @namespace    malori-tcg
-// @version      2.60
+// @version      2.61
 // @description  Todos os scripts do WhatsApp da malori TCG num arquivo só: Núcleo (um por vez, /pausa, /status, /cmd), spoiler + Pix/envio + dados de envio, ajuste Pix/frete, lista de clientes, status na planilha, leilão automático, ofertas do grupo (10h, 15h, 19h), Caça Pokémon e /kdpkm.
 // @match        https://web.whatsapp.com/*
 // @grant        GM_xmlhttpRequest
@@ -17,6 +17,7 @@
 // @updateURL    https://raw.githubusercontent.com/gabmaloristore-ops/malori-whatsapp/main/malori-whatsapp-tudo.user.js
 // @downloadURL  https://raw.githubusercontent.com/gabmaloristore-ops/malori-whatsapp/main/malori-whatsapp-tudo.user.js
 // ==/UserScript==
+// v2.61 (06/12/2026): datas do leilão dizem "HOJE"/"amanhã" quando é o caso; parceiro da divulgação é achado primeiro só entre grupos (contato com o mesmo nome não atrapalha — Giik House).
 // v2.60 (05/12/2026): "COMEÇA AQUI" do leilão responde a foto da carta 1 pelos módulos do WhatsApp (o menu Responder da tela não abria e saía sem citação).
 // v2.59 (05/12/2026): leilão — voto de contato NÃO salvo (nome + telefone no painel) fazia a leitura da carta falhar sempre; arremate e lances dessas cartas não eram vistos. Corrigido.
 // v2.58 (05/12/2026): mensagem de encerramento do leilão no grupo não lista mais as cartas sem lance (só no seu PV).
@@ -86,7 +87,7 @@
 
 const U=typeof unsafeWindow!=='undefined'?unsafeWindow:window;
 if(U.__maloriTudo)return;
-const TUDO=U.__maloriTudo={versao:'2.60',partes:{}};
+const TUDO=U.__maloriTudo={versao:'2.61',partes:{}};
 const parte=(nome,fn)=>{try{fn();TUDO.partes[nome]='ok';}catch(e){TUDO.partes[nome]='ERRO: '+e;try{console.error('[malori] parte '+nome+' falhou',e);}catch(x){}}};
 // v2.13: nome que aparece no GRUPO = só o primeiro nome ("Bruna trubby 0770 Ramos" → "Bruna"; "~ João" → "João"; só número → reserva)
 const pNome=(n,reserva)=>{if(n==='Você')return 'Gabriel';const w=String(n||'').replace(/^[~\s]+/,'').split(/\s+/).map(x=>x.replace(/[^\p{L}'-]/gu,'')).find(x=>x.length>=2);return w?w[0].toUpperCase()+w.slice(1).toLowerCase():(reserva||'Alguém');};
@@ -1082,7 +1083,10 @@ const primeiroNome = nome => { if (nome === 'Você') return 'Gabriel'; const w =
   return w ? w[0].toUpperCase() + w.slice(1).toLowerCase() : ''; };
 const lt = s => String(s || '').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/[^\p{L}\p{N}]/gu, '');
 // "sexta (28/11) às 20h" / "terça (01/12) às 20h30"
-const fmtDia = t => { const d = new Date(t), w = d.toLocaleDateString('pt-BR', { weekday: 'long' }).replace('-feira', ''), m = d.getMinutes(); return `${w} (${dm(t)}) às ${d.getHours()}h${m ? String(m).padStart(2, '0') : ''}`; };
+// v2.61: no próprio dia diz "hoje", na véspera "amanhã" (antes, no domingo dizia "domingo (06/12)" e parecia o domingo seguinte)
+const fmtDia = t => { const d = new Date(t), w = d.toLocaleDateString('pt-BR', { weekday: 'long' }).replace('-feira', ''), m = d.getMinutes(), h = `${d.getHours()}h${m ? String(m).padStart(2, '0') : ''}`;
+  const z = x => { const y = new Date(x); y.setHours(0, 0, 0, 0); return y.getTime(); }, dd = Math.round((z(t) - z(Date.now())) / 864e5);
+  if (dd === 0) return `HOJE (${dm(t)}) às ${h}`; if (dd === 1) return `amanhã, ${w} (${dm(t)}), às ${h}`; return `${w} (${dm(t)}) às ${h}`; };
 const hm = t => new Date(t).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' });
 const durFmt = ms => { const m = Math.round(ms / 60000); return m >= 60 && m % 60 === 0 ? (m / 60) + 'h' : m >= 60 ? Math.floor(m / 60) + 'h' + String(m % 60).padStart(2, '0') : m + ' min'; };
 
@@ -2159,6 +2163,10 @@ L.acharParceiro = async p => {
   const lista = () => [...new Set([...document.querySelectorAll('#side [role=row], #side [role=listitem]')].filter(r => !(W.__nucleo && W.__nucleo.ehSelfRow && W.__nucleo.ehSelfRow(r)) && !/\(voc[eê]\)|mensagens para mim/i.test(r.innerText.split('\n')[0] || ''))
     .map(r => [...r.querySelectorAll('span[title]')].slice(0, 2).map(e => e.getAttribute('title')).find(t => ehNome(t) && ok(t))).filter(Boolean))];
   const escolhe = ts => { if (ts.length > 1) { const ig = ts.filter(t => chaveN(t) === alvo); if (ig.length === 1) return ig; } return ts; };
+  // v2.61: primeiro pelos módulos do WhatsApp — só GRUPOS de verdade (contato "Assistente Giik House" ou "Victor naccs" não atrapalha mais)
+  try { const C = typeof U.require === 'function' && U.require('WAWebCollections');
+    if (C && C.Chat) { const gs = [...new Set(C.Chat.getModelsArray().filter(c => /@g\.us$/.test((c.id && c.id._serialized) || '')).map(c => c.formattedTitle || c.name || '').filter(t => ehNome(t) && ok(t)))];
+      const e = escolhe(gs); if (e.length === 1) return e[0]; } } catch (e) {}
   let ts = escolhe(lista());
   if (ts.length !== 1) { setS(busca); await wait(() => lista().length, 8000); await sleep(800); ts = escolhe(lista()); setS(''); await sleep(600); }
   const curto = t => t.length > 26 ? t.slice(0, 25) + '…' : t;
@@ -3347,7 +3355,7 @@ O.cmdTick=async()=>{const nu=N();if(!nu||O.rodando)return;
 //  - quando a página abre numa versão nova, avisa no seu chat "(você)".
 //  - /versao no seu chat: mostra a versão rodando e a publicada.
 quandoPronto(()=>parte('Atualização',()=>{
-const W=U,RAW='https://raw.githubusercontent.com/gabmaloristore-ops/malori-whatsapp/main/malori-whatsapp-tudo.user.js',AQUI='2.60',K='malori_atualiza';
+const W=U,RAW='https://raw.githubusercontent.com/gabmaloristore-ops/malori-whatsapp/main/malori-whatsapp-tudo.user.js',AQUI='2.61',K='malori_atualiza';
 const sleep=x=>new Promise(r=>setTimeout(r,x));
 const jg=()=>{try{return JSON.parse(localStorage[K]||'{}')}catch(e){return {}}},js=o=>{try{localStorage[K]=JSON.stringify(o)}catch(e){}};
 const num=v=>String(v||'0').split('.').map(x=>parseInt(x)||0),maior=(a,b)=>{const x=num(a),y=num(b);for(let i=0;i<Math.max(x.length,y.length);i++){if((x[i]||0)!==(y[i]||0))return (x[i]||0)>(y[i]||0);}return false;};
