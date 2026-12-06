@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         malori TCG · WhatsApp (tudo num script só)
 // @namespace    malori-tcg
-// @version      2.58
+// @version      2.59
 // @description  Todos os scripts do WhatsApp da malori TCG num arquivo só: Núcleo (um por vez, /pausa, /status, /cmd), spoiler + Pix/envio + dados de envio, ajuste Pix/frete, lista de clientes, status na planilha, leilão automático, ofertas do grupo (10h, 15h, 19h), Caça Pokémon e /kdpkm.
 // @match        https://web.whatsapp.com/*
 // @grant        GM_xmlhttpRequest
@@ -17,6 +17,7 @@
 // @updateURL    https://raw.githubusercontent.com/gabmaloristore-ops/malori-whatsapp/main/malori-whatsapp-tudo.user.js
 // @downloadURL  https://raw.githubusercontent.com/gabmaloristore-ops/malori-whatsapp/main/malori-whatsapp-tudo.user.js
 // ==/UserScript==
+// v2.59 (05/12/2026): leilão — voto de contato NÃO salvo (nome + telefone no painel) fazia a leitura da carta falhar sempre; arremate e lances dessas cartas não eram vistos. Corrigido.
 // v2.58 (05/12/2026): mensagem de encerramento do leilão no grupo não lista mais as cartas sem lance (só no seu PV).
 // v2.57 (05/12/2026): se recarregou antes do Tampermonkey instalar a versão nova, tenta de novo a cada 30 min (até 4x), em vez de esperar 3 h.
 // v2.56 (05/12/2026): a recarga pra pegar versão nova não espera mais o leilão o dia todo; só segura de 45 min antes da abertura até o fechamento.
@@ -84,7 +85,7 @@
 
 const U=typeof unsafeWindow!=='undefined'?unsafeWindow:window;
 if(U.__maloriTudo)return;
-const TUDO=U.__maloriTudo={versao:'2.58',partes:{}};
+const TUDO=U.__maloriTudo={versao:'2.59',partes:{}};
 const parte=(nome,fn)=>{try{fn();TUDO.partes[nome]='ok';}catch(e){TUDO.partes[nome]='ERRO: '+e;try{console.error('[malori] parte '+nome+' falhou',e);}catch(x){}}};
 // v2.13: nome que aparece no GRUPO = só o primeiro nome ("Bruna trubby 0770 Ramos" → "Bruna"; "~ João" → "João"; só número → reserva)
 const pNome=(n,reserva)=>{if(n==='Você')return 'Gabriel';const w=String(n||'').replace(/^[~\s]+/,'').split(/\s+/).map(x=>x.replace(/[^\p{L}'-]/gu,'')).find(x=>x.length>=2);return w?w[0].toUpperCase()+w.slice(1).toLowerCase():(reserva||'Alguém');};
@@ -2485,6 +2486,9 @@ L.readPanel = async (row, k) => {
     if (cur === null || /^\d+ votos?$/.test(x)) continue;
     if (/^(Hoje|Ontem|\d{2}\/\d{2}\/\d{4}|(domingo|segunda|terça|quarta|quinta|sexta|sábado))/i.test(x) && last) { last.quando = x; continue; }
     if (/^Ver todos/.test(x)) continue;
+    // v2.59: contato não salvo aparece como "~ Nome" + linha com o telefone; o telefone é do mesmo voto, não outro votante
+    // (antes contava 2 votos, a conferência falhava e a carta nunca era lida: arremate não saía)
+    if (last && !last.quando && /^\+?[\d\s().-]{8,}$/.test(x)) { last.tel = x; continue; }
     last = { nome: x, quando: '' }; out[cur].push(last);
   }
   await L.closePanel();
@@ -3329,7 +3333,7 @@ O.cmdTick=async()=>{const nu=N();if(!nu||O.rodando)return;
 //  - quando a página abre numa versão nova, avisa no seu chat "(você)".
 //  - /versao no seu chat: mostra a versão rodando e a publicada.
 quandoPronto(()=>parte('Atualização',()=>{
-const W=U,RAW='https://raw.githubusercontent.com/gabmaloristore-ops/malori-whatsapp/main/malori-whatsapp-tudo.user.js',AQUI='2.58',K='malori_atualiza';
+const W=U,RAW='https://raw.githubusercontent.com/gabmaloristore-ops/malori-whatsapp/main/malori-whatsapp-tudo.user.js',AQUI='2.59',K='malori_atualiza';
 const sleep=x=>new Promise(r=>setTimeout(r,x));
 const jg=()=>{try{return JSON.parse(localStorage[K]||'{}')}catch(e){return {}}},js=o=>{try{localStorage[K]=JSON.stringify(o)}catch(e){}};
 const num=v=>String(v||'0').split('.').map(x=>parseInt(x)||0),maior=(a,b)=>{const x=num(a),y=num(b);for(let i=0;i<Math.max(x.length,y.length);i++){if((x[i]||0)!==(y[i]||0))return (x[i]||0)>(y[i]||0);}return false;};
