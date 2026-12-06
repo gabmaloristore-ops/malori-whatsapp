@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         malori TCG · WhatsApp (tudo num script só)
 // @namespace    malori-tcg
-// @version      2.61
+// @version      2.62
 // @description  Todos os scripts do WhatsApp da malori TCG num arquivo só: Núcleo (um por vez, /pausa, /status, /cmd), spoiler + Pix/envio + dados de envio, ajuste Pix/frete, lista de clientes, status na planilha, leilão automático, ofertas do grupo (10h, 15h, 19h), Caça Pokémon e /kdpkm.
 // @match        https://web.whatsapp.com/*
 // @grant        GM_xmlhttpRequest
@@ -17,6 +17,7 @@
 // @updateURL    https://raw.githubusercontent.com/gabmaloristore-ops/malori-whatsapp/main/malori-whatsapp-tudo.user.js
 // @downloadURL  https://raw.githubusercontent.com/gabmaloristore-ops/malori-whatsapp/main/malori-whatsapp-tudo.user.js
 // ==/UserScript==
+// v2.62 (06/12/2026): divulgação no Arremates só de segunda a sexta.
 // v2.61 (06/12/2026): datas do leilão dizem "HOJE"/"amanhã" quando é o caso; parceiro da divulgação é achado primeiro só entre grupos (contato com o mesmo nome não atrapalha — Giik House).
 // v2.60 (05/12/2026): "COMEÇA AQUI" do leilão responde a foto da carta 1 pelos módulos do WhatsApp (o menu Responder da tela não abria e saía sem citação).
 // v2.59 (05/12/2026): leilão — voto de contato NÃO salvo (nome + telefone no painel) fazia a leitura da carta falhar sempre; arremate e lances dessas cartas não eram vistos. Corrigido.
@@ -87,7 +88,7 @@
 
 const U=typeof unsafeWindow!=='undefined'?unsafeWindow:window;
 if(U.__maloriTudo)return;
-const TUDO=U.__maloriTudo={versao:'2.61',partes:{}};
+const TUDO=U.__maloriTudo={versao:'2.62',partes:{}};
 const parte=(nome,fn)=>{try{fn();TUDO.partes[nome]='ok';}catch(e){TUDO.partes[nome]='ERRO: '+e;try{console.error('[malori] parte '+nome+' falhou',e);}catch(x){}}};
 // v2.13: nome que aparece no GRUPO = só o primeiro nome ("Bruna trubby 0770 Ramos" → "Bruna"; "~ João" → "João"; só número → reserva)
 const pNome=(n,reserva)=>{if(n==='Você')return 'Gabriel';const w=String(n||'').replace(/^[~\s]+/,'').split(/\s+/).map(x=>x.replace(/[^\p{L}'-]/gu,'')).find(x=>x.length>=2);return w?w[0].toUpperCase()+w.slice(1).toLowerCase():(reserva||'Alguém');};
@@ -2144,7 +2145,7 @@ const PARCEIROS = [
   { t: 'Trio de Kanto TCG', k: 'trio de kanto', pode: 'glv' }, { t: "Nacc's Hub TCG", k: 'nacc', tem: 'hub', busca: 'nacc', pode: 'gl' }, { t: 'Biludo TCG', k: 'biludo', pode: 'glvc' },
   { t: 'LIMA CARDS', k: 'lima cards', pode: 'glvc', semana: 'vc' }, { t: 'Trubby Cards', k: 'trubby', pode: 'gl' }, { t: 'TPP POKÉMONS', k: 'tpp', pode: 'gl' },
   { t: 'Rota 16 TCG', k: 'rota 16', pode: 'gl' }, { t: 'Leilão Giik House', k: 'giik house', pode: 'gl' }, { t: 'Psymaniack', k: 'psymaniack', tem: 'leilao', pode: 'gl' },
-  { t: 'ARREMATES TCG', k: 'arremates', busca: 'arremates', pode: 'gl', de: 10, ate: 18 }, { t: 'AmourahTCG', k: 'amourahtcg 24h grupo 2', tem: 'leilao', busca: 'amourah', pode: 'gl', de: 10, ate: 18, dias: [1, 2, 3, 4, 5, 6] },
+  { t: 'ARREMATES TCG', k: 'arremates', busca: 'arremates', pode: 'gl', de: 10, ate: 18, dias: [1, 2, 3, 4, 5] }, { t: 'AmourahTCG', k: 'amourahtcg 24h grupo 2', tem: 'leilao', busca: 'amourah', pode: 'gl', de: 10, ate: 18, dias: [1, 2, 3, 4, 5, 6] },
   { t: 'Taberna Chapéu de palha', k: 'taberna chapeu', pode: 'glvc' },
   { t: 'Mar de Cartas', k: 'mar de cartas', busca: 'mar de cartas', pode: 'glv', de: 10, ate: 18, dias: [1, 2, 3, 4, 5] }, { t: 'Buba Card Store', k: 'buba', pode: 'glv', de: 10, ate: 18, dias: [1, 2, 3, 4, 5] },
   { t: '[ARX] Pokémon TCG - Leilões', k: 'arx pokemon', busca: 'arx', pode: 'gl' }];
@@ -3355,7 +3356,7 @@ O.cmdTick=async()=>{const nu=N();if(!nu||O.rodando)return;
 //  - quando a página abre numa versão nova, avisa no seu chat "(você)".
 //  - /versao no seu chat: mostra a versão rodando e a publicada.
 quandoPronto(()=>parte('Atualização',()=>{
-const W=U,RAW='https://raw.githubusercontent.com/gabmaloristore-ops/malori-whatsapp/main/malori-whatsapp-tudo.user.js',AQUI='2.61',K='malori_atualiza';
+const W=U,RAW='https://raw.githubusercontent.com/gabmaloristore-ops/malori-whatsapp/main/malori-whatsapp-tudo.user.js',AQUI='2.62',K='malori_atualiza';
 const sleep=x=>new Promise(r=>setTimeout(r,x));
 const jg=()=>{try{return JSON.parse(localStorage[K]||'{}')}catch(e){return {}}},js=o=>{try{localStorage[K]=JSON.stringify(o)}catch(e){}};
 const num=v=>String(v||'0').split('.').map(x=>parseInt(x)||0),maior=(a,b)=>{const x=num(a),y=num(b);for(let i=0;i<Math.max(x.length,y.length);i++){if((x[i]||0)!==(y[i]||0))return (x[i]||0)>(y[i]||0);}return false;};
