@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         malori TCG · WhatsApp (tudo num script só)
 // @namespace    malori-tcg
-// @version      2.63
+// @version      2.64
 // @description  Todos os scripts do WhatsApp da malori TCG num arquivo só: Núcleo (um por vez, /pausa, /status, /cmd), spoiler + Pix/envio + dados de envio, ajuste Pix/frete, lista de clientes, status na planilha, leilão automático, ofertas do grupo (10h, 15h, 19h), Caça Pokémon e /kdpkm.
 // @match        https://web.whatsapp.com/*
 // @grant        GM_xmlhttpRequest
@@ -17,6 +17,7 @@
 // @updateURL    https://raw.githubusercontent.com/gabmaloristore-ops/malori-whatsapp/main/malori-whatsapp-tudo.user.js
 // @downloadURL  https://raw.githubusercontent.com/gabmaloristore-ops/malori-whatsapp/main/malori-whatsapp-tudo.user.js
 // ==/UserScript==
+// v2.64 (06/12/2026): encerramento do leilão no grupo só agradece e avisa que os arrematantes recebem no privado (sem lista de cartas).
 // v2.63 (06/12/2026): leilão — lembrete na metade marcando todos; faltando 1 h, responde a foto de cada carta sem lance ("Sem lance! Na Liga X e aqui a partir de Y"), sem marcar. Divulgação: LYF = "LYF CARDS 🌳🐸🦎" (nome exato).
 // v2.62 (06/12/2026): divulgação no Arremates só de segunda a sexta.
 // v2.61 (06/12/2026): datas do leilão dizem "HOJE"/"amanhã" quando é o caso; parceiro da divulgação é achado primeiro só entre grupos (contato com o mesmo nome não atrapalha — Giik House).
@@ -89,7 +90,7 @@
 
 const U=typeof unsafeWindow!=='undefined'?unsafeWindow:window;
 if(U.__maloriTudo)return;
-const TUDO=U.__maloriTudo={versao:'2.63',partes:{}};
+const TUDO=U.__maloriTudo={versao:'2.64',partes:{}};
 const parte=(nome,fn)=>{try{fn();TUDO.partes[nome]='ok';}catch(e){TUDO.partes[nome]='ERRO: '+e;try{console.error('[malori] parte '+nome+' falhou',e);}catch(x){}}};
 // v2.13: nome que aparece no GRUPO = só o primeiro nome ("Bruna trubby 0770 Ramos" → "Bruna"; "~ João" → "João"; só número → reserva)
 const pNome=(n,reserva)=>{if(n==='Você')return 'Gabriel';const w=String(n||'').replace(/^[~\s]+/,'').split(/\s+/).map(x=>x.replace(/[^\p{L}'-]/gu,'')).find(x=>x.length>=2);return w?w[0].toUpperCase()+w.slice(1).toLowerCase():(reserva||'Alguém');};
@@ -2616,25 +2617,14 @@ L.resultado = (l = L.log()) => {
 };
 
 // ---------- mensagens do fechamento ----------
+// v2.64: no grupo, só o encerramento + agradecimento (sem lista de arremates nem de sem lance — pedido do Gabriel, 06/12).
+// Quem arrematou o quê vai no seu PV (pra aprovar com /envia) e cada arrematante recebe no privado.
 L.msgEncerramento = r => {
-  const ls = [`🔨 *LEILÃO #${r.n} · ENCERRADO* 🔨`, '━━━━━━━━━━━━━━━', ''];
+  const ls = [`🔨 *LEILÃO #${r.n} · ENCERRADO* 🔨`, ''];
   if (L.log().fimAntecipado) ls.push('⚡ *Todas as cartas foram arrematadas!* Leilão encerrado antes do horário.', '');
-  if (r.compradores.length) {
-    ls.push('🏆 *ARREMATES*', '');
-    for (const b of r.compradores) {
-      ls.push(`👤 {{@${b.nome}}} — ${b.cartas.length} carta${b.cartas.length > 1 ? 's' : ''} · *${brl(b.total)}*`);
-      for (const x of b.cartas) {
-        ls.push(`• Carta ${x.k} · ${x.nome} — ${brl(x.v)}${x.arremate ? ' ⚡' : ''}`);
-        if (x.empate) ls.push(`  _empate em ${brl(x.v)}: levou quem votou primeiro_`);
-      }
-      ls.push('');
-    }
-  }
-  // v2.58: cartas sem lance NÃO aparecem no grupo (pedido do Gabriel, 05/12); continuam no seu PV e no histórico
-  if (r.cartas.some(x => x.arremate)) ls.push('⚡ = arremate no lance máximo', '');
-  ls.push('━━━━━━━━━━━━━━━');
-  if (r.compradores.some(b => b.nome !== 'Você')) ls.push('📩 Vou chamar cada arrematante no privado com pagamento e envio.', `💳 Prazo de pagamento: ${L.cfg().prazoDias || 7} dias · Pix ou cartão`, '');
-  ls.push('Obrigado a todos que participaram! 🙏', 'Próximo leilão em breve 👀');
+  ls.push('Obrigado a todos que participaram! 🙏');
+  if (r.compradores.some(b => b.nome !== 'Você')) ls.push('📩 Quem arrematou vai receber no privado as informações de pagamento e envio.');
+  ls.push('', 'Próximo leilão em breve 👀');
   return ls.join('\n');
 };
 L.msgPagamento = (r, b) => {
@@ -3376,7 +3366,7 @@ O.cmdTick=async()=>{const nu=N();if(!nu||O.rodando)return;
 //  - quando a página abre numa versão nova, avisa no seu chat "(você)".
 //  - /versao no seu chat: mostra a versão rodando e a publicada.
 quandoPronto(()=>parte('Atualização',()=>{
-const W=U,RAW='https://raw.githubusercontent.com/gabmaloristore-ops/malori-whatsapp/main/malori-whatsapp-tudo.user.js',AQUI='2.63',K='malori_atualiza';
+const W=U,RAW='https://raw.githubusercontent.com/gabmaloristore-ops/malori-whatsapp/main/malori-whatsapp-tudo.user.js',AQUI='2.64',K='malori_atualiza';
 const sleep=x=>new Promise(r=>setTimeout(r,x));
 const jg=()=>{try{return JSON.parse(localStorage[K]||'{}')}catch(e){return {}}},js=o=>{try{localStorage[K]=JSON.stringify(o)}catch(e){}};
 const num=v=>String(v||'0').split('.').map(x=>parseInt(x)||0),maior=(a,b)=>{const x=num(a),y=num(b);for(let i=0;i<Math.max(x.length,y.length);i++){if((x[i]||0)!==(y[i]||0))return (x[i]||0)>(y[i]||0);}return false;};
