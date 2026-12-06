@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         malori TCG · WhatsApp (tudo num script só)
 // @namespace    malori-tcg
-// @version      2.59
+// @version      2.60
 // @description  Todos os scripts do WhatsApp da malori TCG num arquivo só: Núcleo (um por vez, /pausa, /status, /cmd), spoiler + Pix/envio + dados de envio, ajuste Pix/frete, lista de clientes, status na planilha, leilão automático, ofertas do grupo (10h, 15h, 19h), Caça Pokémon e /kdpkm.
 // @match        https://web.whatsapp.com/*
 // @grant        GM_xmlhttpRequest
@@ -17,6 +17,7 @@
 // @updateURL    https://raw.githubusercontent.com/gabmaloristore-ops/malori-whatsapp/main/malori-whatsapp-tudo.user.js
 // @downloadURL  https://raw.githubusercontent.com/gabmaloristore-ops/malori-whatsapp/main/malori-whatsapp-tudo.user.js
 // ==/UserScript==
+// v2.60 (05/12/2026): "COMEÇA AQUI" do leilão responde a foto da carta 1 pelos módulos do WhatsApp (o menu Responder da tela não abria e saía sem citação).
 // v2.59 (05/12/2026): leilão — voto de contato NÃO salvo (nome + telefone no painel) fazia a leitura da carta falhar sempre; arremate e lances dessas cartas não eram vistos. Corrigido.
 // v2.58 (05/12/2026): mensagem de encerramento do leilão no grupo não lista mais as cartas sem lance (só no seu PV).
 // v2.57 (05/12/2026): se recarregou antes do Tampermonkey instalar a versão nova, tenta de novo a cada 30 min (até 4x), em vez de esperar 3 h.
@@ -85,7 +86,7 @@
 
 const U=typeof unsafeWindow!=='undefined'?unsafeWindow:window;
 if(U.__maloriTudo)return;
-const TUDO=U.__maloriTudo={versao:'2.59',partes:{}};
+const TUDO=U.__maloriTudo={versao:'2.60',partes:{}};
 const parte=(nome,fn)=>{try{fn();TUDO.partes[nome]='ok';}catch(e){TUDO.partes[nome]='ERRO: '+e;try{console.error('[malori] parte '+nome+' falhou',e);}catch(x){}}};
 // v2.13: nome que aparece no GRUPO = só o primeiro nome ("Bruna trubby 0770 Ramos" → "Bruna"; "~ João" → "João"; só número → reserva)
 const pNome=(n,reserva)=>{if(n==='Você')return 'Gabriel';const w=String(n||'').replace(/^[~\s]+/,'').split(/\s+/).map(x=>x.replace(/[^\p{L}'-]/gu,'')).find(x=>x.length>=2);return w?w[0].toUpperCase()+w.slice(1).toLowerCase():(reserva||'Alguém');};
@@ -127,6 +128,12 @@ H.enviar=async(alvo,txt)=>{const chat=H.chat(alvo),M=mod('WAWebSendTextMsgChatAc
  const r=await M.sendTextMsgToChat(chat,txt,{mentionedJidList:ps.map(p=>p.id)});
  if(!r||r.messageSendResult!=='OK'){H.erros++;throw 'envio não confirmado ('+String(JSON.stringify(r)).slice(0,80)+')';}
  H.usos++;H.ultimo=new Date().toLocaleString('pt-BR')+' · '+(chat.formattedTitle||'')+' · '+ps.length+' marcados';return ps.length;};
+// v2.60: responde (cita) uma mensagem do grupo sem mexer na tela. acha(msg) escolhe a mensagem; pega a mais recente que bate.
+H.responder=async(alvo,acha,txt)=>{const chat=H.chat(alvo),M=mod('WAWebSendTextMsgChatAction');
+ const ms=chat.msgs.getModelsArray().filter(m=>{try{return acha(m);}catch(e){return false;}});
+ const q=ms[ms.length-1];if(!q)throw 'mensagem pra citar não está carregada';
+ const r=await M.sendTextMsgToChat(chat,txt,{quotedMsg:q});
+ if(!r||r.messageSendResult!=='OK')throw 'envio não confirmado ('+String(JSON.stringify(r)).slice(0,80)+')';return 'citando';};
 });
 // ======== PARTE: Aviso no fim (v1.0, liga já) ========
 // Toda mensagem colada pelos scripts que começa com "🤖 _Mensagem automática da malori TCG_" sai com o aviso no FIM
@@ -1327,7 +1334,14 @@ L.sendTodos = async txt => {
 };
 // responde (cita) a foto da carta k com um texto — usado no "Começa aqui!"
 L.responderCarta = async (k, txt) => {
-  const c = L.cfg(); await L.closePanel(); if (!await L.openChat(c.grupo, c.gchk)) throw 'nao abriu o grupo';
+  const c = L.cfg();
+  // v2.60: primeiro pelos módulos do WhatsApp (cita a foto da carta sem abrir menu); se não der, volta pro jeito pela tela
+  if (U.__hidetag && U.__hidetag.ok()) {
+    const re = new RegExp('Leil[aã]o #' + c.n + ' · Carta ' + k + '\\b', 'i');
+    try { await U.__hidetag.responder(c.grupo, m => m.type === 'image' && re.test(m.caption || ''), txt); return 'citando (módulos)'; }
+    catch (e) { L.ev({ tipo: 'resposta pelos módulos falhou', msg: String(e) }); }
+  }
+  await L.closePanel(); if (!await L.openChat(c.grupo, c.gchk)) throw 'nao abriu o grupo';
   const sc = L.scroller(); L.toBottom(); await sleep(700);
   let row = null; for (let i = 0; i < 60 && !(row = L.linhaFoto(reCarta(k))); i++) { if (L.passouInicio()) { await sleep(500); row = L.linhaFoto(reCarta(k)); break; } if (sc) sc.scrollTop -= 600; await sleep(350); }
   if (!row) L.toBottom();
@@ -3333,7 +3347,7 @@ O.cmdTick=async()=>{const nu=N();if(!nu||O.rodando)return;
 //  - quando a página abre numa versão nova, avisa no seu chat "(você)".
 //  - /versao no seu chat: mostra a versão rodando e a publicada.
 quandoPronto(()=>parte('Atualização',()=>{
-const W=U,RAW='https://raw.githubusercontent.com/gabmaloristore-ops/malori-whatsapp/main/malori-whatsapp-tudo.user.js',AQUI='2.59',K='malori_atualiza';
+const W=U,RAW='https://raw.githubusercontent.com/gabmaloristore-ops/malori-whatsapp/main/malori-whatsapp-tudo.user.js',AQUI='2.60',K='malori_atualiza';
 const sleep=x=>new Promise(r=>setTimeout(r,x));
 const jg=()=>{try{return JSON.parse(localStorage[K]||'{}')}catch(e){return {}}},js=o=>{try{localStorage[K]=JSON.stringify(o)}catch(e){}};
 const num=v=>String(v||'0').split('.').map(x=>parseInt(x)||0),maior=(a,b)=>{const x=num(a),y=num(b);for(let i=0;i<Math.max(x.length,y.length);i++){if((x[i]||0)!==(y[i]||0))return (x[i]||0)>(y[i]||0);}return false;};
