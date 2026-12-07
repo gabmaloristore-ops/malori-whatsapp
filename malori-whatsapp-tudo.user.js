@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         malori TCG · WhatsApp (tudo num script só)
 // @namespace    malori-tcg
-// @version      2.65
+// @version      2.66
 // @description  Todos os scripts do WhatsApp da malori TCG num arquivo só: Núcleo (um por vez, /pausa, /status, /cmd), spoiler + Pix/envio + dados de envio, ajuste Pix/frete, lista de clientes, status na planilha, leilão automático, ofertas do grupo (10h, 15h, 19h), Caça Pokémon e /kdpkm.
 // @match        https://web.whatsapp.com/*
 // @grant        GM_xmlhttpRequest
@@ -17,6 +17,7 @@
 // @updateURL    https://raw.githubusercontent.com/gabmaloristore-ops/malori-whatsapp/main/malori-whatsapp-tudo.user.js
 // @downloadURL  https://raw.githubusercontent.com/gabmaloristore-ops/malori-whatsapp/main/malori-whatsapp-tudo.user.js
 // ==/UserScript==
+// v2.66 (07/12/2026): boas-vindas — quem entra no grupo é lido pelos eventos do WhatsApp (não depende mais do grupo estar aberto na tela; tinha gente ficando sem mensagem).
 // v2.65 (06/12/2026): pagamento do leilão chega no PV também de quem não está salvo nos contatos ("~ Nome") — acha a pessoa entre os participantes do grupo.
 // v2.64 (06/12/2026): encerramento do leilão no grupo só agradece e avisa que os arrematantes recebem no privado (sem lista de cartas).
 // v2.63 (06/12/2026): leilão — lembrete na metade marcando todos; faltando 1 h, responde a foto de cada carta sem lance ("Sem lance! Na Liga X e aqui a partir de Y"), sem marcar. Divulgação: LYF = "LYF CARDS 🌳🐸🦎" (nome exato).
@@ -91,7 +92,7 @@
 
 const U=typeof unsafeWindow!=='undefined'?unsafeWindow:window;
 if(U.__maloriTudo)return;
-const TUDO=U.__maloriTudo={versao:'2.65',partes:{}};
+const TUDO=U.__maloriTudo={versao:'2.66',partes:{}};
 const parte=(nome,fn)=>{try{fn();TUDO.partes[nome]='ok';}catch(e){TUDO.partes[nome]='ERRO: '+e;try{console.error('[malori] parte '+nome+' falhou',e);}catch(x){}}};
 // v2.13: nome que aparece no GRUPO = só o primeiro nome ("Bruna trubby 0770 Ramos" → "Bruna"; "~ João" → "João"; só número → reserva)
 const pNome=(n,reserva)=>{if(n==='Você')return 'Gabriel';const w=String(n||'').replace(/^[~\s]+/,'').split(/\s+/).map(x=>x.replace(/[^\p{L}'-]/gu,'')).find(x=>x.length>=2);return w?w[0].toUpperCase()+w.slice(1).toLowerCase():(reserva||'Alguém');};
@@ -3012,9 +3013,26 @@ if (typeof document !== 'undefined' && !W.__leilaoNoAuto) (async () => { await w
   const texto = (todos) => { const nomes = [...new Set(todos.filter(n => n !== '?'))], ns = nomes.length > 1 ? nomes.slice(0, -1).join(', ') + ' e ' + nomes[nomes.length - 1] : nomes[0] || '';
     return ['🤖 _Mensagem automática da malori TCG_', '', `👋 Bem-vindo${todos.length > 1 ? 's' : '(a)'} à *malori TCG*${ns ? ', ' + ns : ''}!`, '📌 Lê as regras na descrição do grupo', '🛒 Desconto exclusivo pra membros no nosso site, com cartas e lacrados abaixo da Liga: tinyurl.com/maloritcg', '🔴 Lives no TikTok 2x por mês, aos sábados'].join('\n'); };
   let rodando = false;
+  // v2.66: entradas lidas pelos módulos do WhatsApp (eventos do grupo), sem depender da tela. Antes só via quando o grupo estava
+  // aberto ou pela prévia da lista, e perdia gente (ex.: Eduardo, 07/12 16:34). Se os módulos não responderem, volta pro jeito da tela.
+  const ENTRADA = /^(invite|add|linked_group_join|v4_add_invite_join|membership_approval_request_approved|approve)$/;
+  const pelosModulos = () => { try {
+      const C = typeof W.require === 'function' && W.require('WAWebCollections'); if (!C || !C.Chat) return false;
+      const g = C.Chat.getModelsArray().find(c => /@g\.us$/.test((c.id && c.id._serialized) || '') && limpa(c.formattedTitle || c.name).toUpperCase() === GRUPO); if (!g || !g.msgs) return false;
+      const o = jget(); if (!o.gp2Ult) { o.gp2Ult = Date.now() / 1000; o.ini = true; jset(o); return true; }
+      const ev = g.msgs.getModelsArray().filter(m => m.type === 'gp2' && ENTRADA.test(m.subtype || '') && m.t > o.gp2Ult).sort((a, b) => a.t - b.t);
+      if (!ev.length) return true;
+      o.fila = o.fila || []; let novos = 0;
+      for (const m of ev) { for (const w of (m.recipients || [])) { let n = null; try { const c = C.Contact.get(w); n = c && (c.name || c.pushname || c.notifyName || c.verifiedName); } catch (e) {}
+          const p = primeiro(n) || 'galera'; if (!o.fila.includes(p)) { o.fila.push(p); novos++; } }
+        o.gp2Ult = Math.max(o.gp2Ult, m.t); }
+      if (novos && !o.desde) o.desde = Date.now(); jset(o); return true;
+    } catch (e) { return false; } };
   const tick = async () => { const nu = W.__nucleo; if (rodando || !nu || !document.querySelector('#pane-side')) return;
+    // 0) v2.66: pelos módulos; se funcionou, pula a leitura pela tela (evita boas-vindas em dobro)
+    if (pelosModulos()) {}
     // 1) grupo aberto: lê as mensagens de sistema
-    if (noGrupo()) anota(sistemas());
+    else if (noGrupo()) anota(sistemas());
     else { const o = jget(); if (!o.ini && !rowGrupo()) return;
       // 2) prévia da lista: alguém entrou e a gente ainda não viu → abre o grupo pra ler
       const r = rowGrupo(), pv = r ? limpa(r.innerText.split('\n').slice(1).join(' ')) : '';
@@ -3381,7 +3399,7 @@ O.cmdTick=async()=>{const nu=N();if(!nu||O.rodando)return;
 //  - quando a página abre numa versão nova, avisa no seu chat "(você)".
 //  - /versao no seu chat: mostra a versão rodando e a publicada.
 quandoPronto(()=>parte('Atualização',()=>{
-const W=U,RAW='https://raw.githubusercontent.com/gabmaloristore-ops/malori-whatsapp/main/malori-whatsapp-tudo.user.js',AQUI='2.65',K='malori_atualiza';
+const W=U,RAW='https://raw.githubusercontent.com/gabmaloristore-ops/malori-whatsapp/main/malori-whatsapp-tudo.user.js',AQUI='2.66',K='malori_atualiza';
 const sleep=x=>new Promise(r=>setTimeout(r,x));
 const jg=()=>{try{return JSON.parse(localStorage[K]||'{}')}catch(e){return {}}},js=o=>{try{localStorage[K]=JSON.stringify(o)}catch(e){}};
 const num=v=>String(v||'0').split('.').map(x=>parseInt(x)||0),maior=(a,b)=>{const x=num(a),y=num(b);for(let i=0;i<Math.max(x.length,y.length);i++){if((x[i]||0)!==(y[i]||0))return (x[i]||0)>(y[i]||0);}return false;};
