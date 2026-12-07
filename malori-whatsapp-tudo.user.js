@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         malori TCG · WhatsApp (tudo num script só)
 // @namespace    malori-tcg
-// @version      2.64
+// @version      2.65
 // @description  Todos os scripts do WhatsApp da malori TCG num arquivo só: Núcleo (um por vez, /pausa, /status, /cmd), spoiler + Pix/envio + dados de envio, ajuste Pix/frete, lista de clientes, status na planilha, leilão automático, ofertas do grupo (10h, 15h, 19h), Caça Pokémon e /kdpkm.
 // @match        https://web.whatsapp.com/*
 // @grant        GM_xmlhttpRequest
@@ -17,6 +17,7 @@
 // @updateURL    https://raw.githubusercontent.com/gabmaloristore-ops/malori-whatsapp/main/malori-whatsapp-tudo.user.js
 // @downloadURL  https://raw.githubusercontent.com/gabmaloristore-ops/malori-whatsapp/main/malori-whatsapp-tudo.user.js
 // ==/UserScript==
+// v2.65 (06/12/2026): pagamento do leilão chega no PV também de quem não está salvo nos contatos ("~ Nome") — acha a pessoa entre os participantes do grupo.
 // v2.64 (06/12/2026): encerramento do leilão no grupo só agradece e avisa que os arrematantes recebem no privado (sem lista de cartas).
 // v2.63 (06/12/2026): leilão — lembrete na metade marcando todos; faltando 1 h, responde a foto de cada carta sem lance ("Sem lance! Na Liga X e aqui a partir de Y"), sem marcar. Divulgação: LYF = "LYF CARDS 🌳🐸🦎" (nome exato).
 // v2.62 (06/12/2026): divulgação no Arremates só de segunda a sexta.
@@ -90,7 +91,7 @@
 
 const U=typeof unsafeWindow!=='undefined'?unsafeWindow:window;
 if(U.__maloriTudo)return;
-const TUDO=U.__maloriTudo={versao:'2.64',partes:{}};
+const TUDO=U.__maloriTudo={versao:'2.65',partes:{}};
 const parte=(nome,fn)=>{try{fn();TUDO.partes[nome]='ok';}catch(e){TUDO.partes[nome]='ERRO: '+e;try{console.error('[malori] parte '+nome+' falhou',e);}catch(x){}}};
 // v2.13: nome que aparece no GRUPO = só o primeiro nome ("Bruna trubby 0770 Ramos" → "Bruna"; "~ João" → "João"; só número → reserva)
 const pNome=(n,reserva)=>{if(n==='Você')return 'Gabriel';const w=String(n||'').replace(/^[~\s]+/,'').split(/\s+/).map(x=>x.replace(/[^\p{L}'-]/gu,'')).find(x=>x.length>=2);return w?w[0].toUpperCase()+w.slice(1).toLowerCase():(reserva||'Alguém');};
@@ -138,6 +139,17 @@ H.responder=async(alvo,acha,txt)=>{const chat=H.chat(alvo),M=mod('WAWebSendTextM
  const q=ms[ms.length-1];if(!q)throw 'mensagem pra citar não está carregada';
  const r=await M.sendTextMsgToChat(chat,txt,{quotedMsg:q});
  if(!r||r.messageSendResult!=='OK')throw 'envio não confirmado ('+String(JSON.stringify(r)).slice(0,80)+')';return 'citando';};
+// v2.65: manda no PRIVADO de alguém do grupo pelo nome que aparece no voto ("Mario Eduardo cliente 8199" ou "~ Lucas Costa"),
+// mesmo sem contato salvo (acha pelo nome salvo ou pelo nome do perfil entre os participantes; abre a conversa se não existir)
+H.pvMembro=async(grupo,nome,txt)=>{const g=H.chat(grupo),C=mod('WAWebCollections'),M=mod('WAWebSendTextMsgChatAction'),F=mod('WAWebFindChatAction'),WF=mod('WAWebWidFactory');
+ const alvoN=nrm(String(nome).replace(/^[~\s]+/,''));if(!alvoN)throw 'nome vazio';
+ const P=g.groupMetadata&&g.groupMetadata.participants,ps=P&&P.getModelsArray?P.getModelsArray():[];
+ const hits=ps.filter(p=>{const c=C.Contact.get(p.id);if(!c)return false;return [c.name,c.pushname,c.notifyName,c.verifiedName].some(x=>x&&nrm(x)===alvoN);});
+ if(hits.length!==1)throw (hits.length?hits.length+' pessoas':'ninguém')+' com o nome "'+nome+'" no grupo';
+ let chat=C.Chat.get(hits[0].id);
+ if(!chat){const fk=F&&Object.keys(F).find(k=>/create/i.test(k));if(!fk)throw 'sem função pra abrir conversa';const r=await F[fk](WF.createWid(hits[0].id._serialized));chat=r&&(r.chat||r);}
+ if(!chat)throw 'não abri a conversa';
+ const r=await M.sendTextMsgToChat(chat,txt);if(!r||r.messageSendResult!=='OK')throw 'envio não confirmado ('+String(JSON.stringify(r)).slice(0,80)+')';return true;};
 });
 // ======== PARTE: Aviso no fim (v1.0, liga já) ========
 // Toda mensagem colada pelos scripts que começa com "🤖 _Mensagem automática da malori TCG_" sai com o aviso no FIM
@@ -1200,7 +1212,10 @@ L.pv = async txt => {
 };
 // v0.3: PV de um arrematante (só com pvDireto). Título do chat = contatos[nome] ou o nome que aparece no voto.
 L.pvPara = async (nome, txt) => {
-  const c = L.cfg(), title = (c.contatos || {})[nome] || nome; await L.closePanel();
+  const c = L.cfg(), title = (c.contatos || {})[nome] || nome;
+  // v2.65: primeiro pelos módulos (funciona com contato não salvo, "~ Nome"); se falhar, jeito antigo pela tela
+  if (U.__hidetag && U.__hidetag.pvMembro && U.__hidetag.ok()) { try { await U.__hidetag.pvMembro(c.grupo, nome, txt); return true; } catch (e) { L.ev({ tipo: 'PV pelos módulos falhou', nome, msg: String(e) }); } }
+  await L.closePanel();
   try {
     if (!await L.openChat(title, title)) return false;
     await L.sendHere(txt, title); return true;
@@ -3366,7 +3381,7 @@ O.cmdTick=async()=>{const nu=N();if(!nu||O.rodando)return;
 //  - quando a página abre numa versão nova, avisa no seu chat "(você)".
 //  - /versao no seu chat: mostra a versão rodando e a publicada.
 quandoPronto(()=>parte('Atualização',()=>{
-const W=U,RAW='https://raw.githubusercontent.com/gabmaloristore-ops/malori-whatsapp/main/malori-whatsapp-tudo.user.js',AQUI='2.64',K='malori_atualiza';
+const W=U,RAW='https://raw.githubusercontent.com/gabmaloristore-ops/malori-whatsapp/main/malori-whatsapp-tudo.user.js',AQUI='2.65',K='malori_atualiza';
 const sleep=x=>new Promise(r=>setTimeout(r,x));
 const jg=()=>{try{return JSON.parse(localStorage[K]||'{}')}catch(e){return {}}},js=o=>{try{localStorage[K]=JSON.stringify(o)}catch(e){}};
 const num=v=>String(v||'0').split('.').map(x=>parseInt(x)||0),maior=(a,b)=>{const x=num(a),y=num(b);for(let i=0;i<Math.max(x.length,y.length);i++){if((x[i]||0)!==(y[i]||0))return (x[i]||0)>(y[i]||0);}return false;};
