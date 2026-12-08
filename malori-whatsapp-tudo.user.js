@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         malori TCG · WhatsApp (tudo num script só)
 // @namespace    malori-tcg
-// @version      2.70
+// @version      2.71
 // @description  Todos os scripts do WhatsApp da malori TCG num arquivo só: Núcleo (um por vez, /pausa, /status, /cmd), spoiler + Pix/envio + dados de envio, ajuste Pix/frete, lista de clientes, status na planilha, leilão automático, ofertas do grupo (10h, 15h, 19h), Caça Pokémon e /kdpkm.
 // @match        https://web.whatsapp.com/*
 // @grant        GM_xmlhttpRequest
@@ -17,6 +17,7 @@
 // @updateURL    https://raw.githubusercontent.com/gabmaloristore-ops/malori-whatsapp/main/malori-whatsapp-tudo.user.js
 // @downloadURL  https://raw.githubusercontent.com/gabmaloristore-ops/malori-whatsapp/main/malori-whatsapp-tudo.user.js
 // ==/UserScript==
+// v2.71 (08/12/2026): atualização — no máximo 4 recargas enquanto o Tampermonkey não instala (antes recarregava a cada versão nova); depois avisa no PV.
 // v2.70 (07/12/2026): caça — /spawnpkm malori solta um Pokémon de teste no MALORI TCG (não salva captura nem pontos, não mexe no horário da próxima).
 // v2.69 (07/12/2026): revisão — divulgação vê pelos módulos se o grupo parceiro está fechado (só admins) e nem abre; "fechado" vai pra planilha 1x por dia;
 //   boas-vindas mandadas pelos módulos (sem abrir o grupo); fotos dos lacrados num arquivo separado no GitHub (script 1,7 MB → 0,4 MB, cópia no navegador);
@@ -98,7 +99,7 @@
 
 const U=typeof unsafeWindow!=='undefined'?unsafeWindow:window;
 if(U.__maloriTudo)return;
-const TUDO=U.__maloriTudo={versao:'2.70',partes:{}};
+const TUDO=U.__maloriTudo={versao:'2.71',partes:{}};
 const parte=(nome,fn)=>{try{fn();TUDO.partes[nome]='ok';}catch(e){TUDO.partes[nome]='ERRO: '+e;try{console.error('[malori] parte '+nome+' falhou',e);}catch(x){}}};
 // v2.13: nome que aparece no GRUPO = só o primeiro nome ("Bruna trubby 0770 Ramos" → "Bruna"; "~ João" → "João"; só número → reserva)
 const pNome=(n,reserva)=>{if(n==='Você')return 'Gabriel';const w=String(n||'').replace(/^[~\s]+/,'').split(/\s+/).map(x=>x.replace(/[^\p{L}'-]/gu,'')).find(x=>x.length>=2);return w?w[0].toUpperCase()+w.slice(1).toLowerCase():(reserva||'Alguém');};
@@ -3440,7 +3441,7 @@ O.cmdTick=async()=>{const nu=N();if(!nu||O.rodando)return;
 //  - quando a página abre numa versão nova, avisa no seu chat "(você)".
 //  - /versao no seu chat: mostra a versão rodando e a publicada.
 quandoPronto(()=>parte('Atualização',()=>{
-const W=U,RAW='https://raw.githubusercontent.com/gabmaloristore-ops/malori-whatsapp/main/malori-whatsapp-tudo.user.js',AQUI='2.70',K='malori_atualiza';
+const W=U,RAW='https://raw.githubusercontent.com/gabmaloristore-ops/malori-whatsapp/main/malori-whatsapp-tudo.user.js',AQUI='2.71',K='malori_atualiza';
 const sleep=x=>new Promise(r=>setTimeout(r,x));
 const jg=()=>{try{return JSON.parse(localStorage[K]||'{}')}catch(e){return {}}},js=o=>{try{localStorage[K]=JSON.stringify(o)}catch(e){}};
 const num=v=>String(v||'0').split('.').map(x=>parseInt(x)||0),maior=(a,b)=>{const x=num(a),y=num(b);for(let i=0;i<Math.max(x.length,y.length);i++){if((x[i]||0)!==(y[i]||0))return (x[i]||0)>(y[i]||0);}return false;};
@@ -3460,10 +3461,11 @@ let esperando=false;
 const checar=async()=>{let r;try{r=await remota();}catch(e){A.erro=String(e);return 'não consegui ver o GitHub ('+e+')';}
  A.ultima={v:r,ts:Date.now()};if(!maior(r,AQUI))return 'já estou na mais nova (v'+AQUI+')';
  // v2.57: se recarregou e o Tampermonkey ainda não tinha instalado, tenta de novo a cada 30 min, até 4 vezes por versão
- const o=jg(),tt=o.tentou&&o.tentou.v===r?o.tentou:null,hm=t=>new Date(t).toLocaleTimeString('pt-BR').slice(0,5);
- if(tt&&(tt.n||1)>=4)return 'v'+r+' publicada, mas o Tampermonkey não instalou depois de 4 recargas (última às '+hm(tt.ts)+'). Com você no PC: /atualizar';
+ // v2.71: as 4 recargas contam pela versão que está RODANDO (antes zerava a cada versão nova no GitHub e recarregava sem parar); depois avisa no PV 1x
+ const o=jg(),tt=o.tentou&&(o.tentou.de||o.tentou.v)===(o.tentou.de?AQUI:r)?o.tentou:null,hm=t=>new Date(t).toLocaleTimeString('pt-BR').slice(0,5);
+ if(tt&&(tt.n||1)>=4){if(o.avisou!==AQUI&&W.__nucleo&&W.__nucleo.pv){o.avisou=AQUI;js(o);W.__nucleo.pv('⚠️ O Tampermonkey não está instalando as atualizações do script (rodando v'+AQUI+', GitHub tem v'+r+'). No PC: abre o link do script no GitHub e clica em Atualizar. Parei de recarregar até lá.').catch(()=>{});}return 'v'+r+' publicada, mas o Tampermonkey não instalou depois de 4 recargas (última às '+hm(tt.ts)+'). Com você no PC: /atualizar';}
  if(tt&&Date.now()-tt.ts<30*60000)return 'v'+r+' publicada; esperando o Tampermonkey instalar (recarreguei às '+hm(tt.ts)+', tento de novo às '+hm(tt.ts+30*60000)+')';
- if(!esperando){esperando=true;(async()=>{while(true){const nu=W.__nucleo;if(!nu||(!nu.trava&&!leilaoCritico()&&!nu.pausado())){const x=jg(),n0=x.tentou&&x.tentou.v===r?(x.tentou.n||1):0;x.tentou={v:r,ts:Date.now(),n:n0+1};js(x);await sleep(2000);location.reload();return;}await sleep(30000);}})();}
+ if(!esperando){esperando=true;(async()=>{while(true){const nu=W.__nucleo;if(!nu||(!nu.trava&&!leilaoCritico()&&!nu.pausado())){const x=jg(),n0=x.tentou&&x.tentou.de===AQUI?(x.tentou.n||1):0;x.tentou={v:r,de:AQUI,ts:Date.now(),n:n0+1};js(x);await sleep(2000);location.reload();return;}await sleep(30000);}})();}
  return 'v'+r+' publicada; recarrego quando a tela ficar livre'+(leilaoCritico()?' (leilão perto de abrir/rodando: espero ele fechar)':'');};
 A.checar=checar;
 // /versao no seu chat
