@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         malori TCG · WhatsApp (tudo num script só)
 // @namespace    malori-tcg
-// @version      2.73
+// @version      2.74
 // @description  Todos os scripts do WhatsApp da malori TCG num arquivo só: Núcleo (um por vez, /pausa, /status, /cmd), spoiler + Pix/envio + dados de envio, ajuste Pix/frete, lista de clientes, status na planilha, leilão automático, ofertas do grupo (10h, 15h, 19h), Caça Pokémon e /kdpkm.
 // @match        https://web.whatsapp.com/*
 // @grant        GM_xmlhttpRequest
@@ -17,6 +17,7 @@
 // @updateURL    https://raw.githubusercontent.com/gabmaloristore-ops/malori-whatsapp/main/malori-whatsapp-tudo.user.js
 // @downloadURL  https://raw.githubusercontent.com/gabmaloristore-ops/malori-whatsapp/main/malori-whatsapp-tudo.user.js
 // ==/UserScript==
+// v2.74 (09/12/2026): divulgação — no dia da live, a live passa na frente do leilão; VIT, PJ (2 posts/dia) e Biludo (até 5) recebem live E o outro tema no mesmo dia.
 // v2.73 (09/12/2026): leilão 0.15.0 — automático sai VALENDO; /iniciarleilao aceita idioma (chines, ingles, japones, portugues) e faixa de lance (-20% +10%).
 // v2.72 (08/12/2026): divulgação — Rota 16 TCG só até as 18h.
 // v2.71 (08/12/2026): atualização — no máximo 4 recargas enquanto o Tampermonkey não instala (antes recarregava a cada versão nova); depois avisa no PV.
@@ -101,7 +102,7 @@
 
 const U=typeof unsafeWindow!=='undefined'?unsafeWindow:window;
 if(U.__maloriTudo)return;
-const TUDO=U.__maloriTudo={versao:'2.73',partes:{}};
+const TUDO=U.__maloriTudo={versao:'2.74',partes:{}};
 const parte=(nome,fn)=>{try{fn();TUDO.partes[nome]='ok';}catch(e){TUDO.partes[nome]='ERRO: '+e;try{console.error('[malori] parte '+nome+' falhou',e);}catch(x){}}};
 // v2.13: nome que aparece no GRUPO = só o primeiro nome ("Bruna trubby 0770 Ramos" → "Bruna"; "~ João" → "João"; só número → reserva)
 const pNome=(n,reserva)=>{if(n==='Você')return 'Gabriel';const w=String(n||'').replace(/^[~\s]+/,'').split(/\s+/).map(x=>x.replace(/[^\p{L}'-]/gu,'')).find(x=>x.length>=2);return w?w[0].toUpperCase()+w.slice(1).toLowerCase():(reserva||'Alguém');};
@@ -1109,7 +1110,7 @@ const ABRE_ATRASO_MIN = 30; // abre sozinho só até 30 min depois do horário d
 const AVISO_GRUPO_MIN = 15; // aviso no PV pra fechar o grupo, X min antes do início
 
 if (W.__leilao && W.__leilao.stop) W.__leilao.stop();
-const L = W.__leilao = { VER: '0.15.0' };
+const L = W.__leilao = { VER: '0.15.1' };
 const ms = W.__ms = W.__ms || { busy: false };
 const sleep = x => new Promise(r => setTimeout(r, x));
 const wait = async (fn, t = 8000) => { const s = Date.now(); while (Date.now() - s < t) { const v = fn(); if (v) return v; await sleep(300); } return null; };
@@ -2216,9 +2217,9 @@ L.simularSorteio = async () => { const S = L.proximoSlot(), n = Math.max(L.cfg()
 // pode: g = nosso grupo · l = leilão · v = live · c = lacrados (aba Parcerias; vazio/"?" = não). semana: temas só 1x por semana.
 // de/ate = horário do grupo (padrão 10h–21h30) · dias: 0=dom … 6=sáb (sem dias = todo dia). Sempre 1 post por dia por grupo.
 const PARCEIROS = [
-  { t: 'VIT STORE TCG', k: 'vit store', pode: 'glvc' }, { t: 'PJ TCG | Chat da Resenha', k: 'chat da resenha', pode: 'glvc' },
+  { t: 'VIT STORE TCG', k: 'vit store', pode: 'glvc', max: 2 }, { t: 'PJ TCG | Chat da Resenha', k: 'chat da resenha', pode: 'glvc', max: 2 },
   { t: 'LYF CARDS', k: 'lyf cards', titulo: 'LYF CARDS 🌳🐸🦎', busca: 'lyf', pode: 'glc' }, { t: 'Pikeno TCG', k: 'pikeno', pode: 'gl' }, { t: 'King TCG', k: 'king tcg', pode: 'glvc' },
-  { t: 'Trio de Kanto TCG', k: 'trio de kanto', pode: 'glv' }, { t: "Nacc's Hub TCG", k: 'nacc', tem: 'hub', busca: 'nacc', pode: 'gl' }, { t: 'Biludo TCG', k: 'biludo', pode: 'glvc' },
+  { t: 'Trio de Kanto TCG', k: 'trio de kanto', pode: 'glv' }, { t: "Nacc's Hub TCG", k: 'nacc', tem: 'hub', busca: 'nacc', pode: 'gl' }, { t: 'Biludo TCG', k: 'biludo', pode: 'glvc', max: 5 },
   { t: 'LIMA CARDS', k: 'lima cards', pode: 'glvc', semana: 'vc' }, { t: 'Trubby Cards', k: 'trubby', pode: 'gl' }, { t: 'TPP POKÉMONS', k: 'tpp', pode: 'gl' },
   { t: 'Rota 16 TCG', k: 'rota 16', pode: 'gl', ate: 18 }, { t: 'Leilão Giik House', k: 'giik house', pode: 'gl' }, { t: 'Psymaniack', k: 'psymaniack', tem: 'leilao', pode: 'gl' },
   { t: 'ARREMATES TCG', k: 'arremates', busca: 'arremates', pode: 'gl', de: 10, ate: 18, dias: [1, 2, 3, 4, 5] }, { t: 'AmourahTCG', k: 'amourahtcg 24h grupo 2', tem: 'leilao', busca: 'amourah', pode: 'gl', de: 10, ate: 18, dias: [1, 2, 3, 4, 5, 6] },
@@ -2293,10 +2294,13 @@ L.divJanela = tema => { const agora = Date.now();
   if (tema === 'live') { const lv = L.live(); return lv && hojeKey(lv.ts) === hojeKey() ? [lv.ts - 2 * 3600000, lv.ts - 60 * 60000] : null; }
   return [agora, horaHoje(23.98)]; };
 // melhor tema possível hoje pra este grupo: {tema, a, b} ou null
-L.divOpcao = (p, dv) => {
+// v0.15.1 (09/12, Gabriel): no dia da live, live > leilão > grupo > lacrados. "sem" = tema que já tem post hoje (2º post de quem libera mais de 1).
+const PRIO = ['live', 'leilao', 'grupo', 'lacrado'];
+L.divOpcao = (p, dv, semTema) => {
   if (p.dias && !p.dias.includes(new Date().getDay())) return null;
   const agora = Date.now(), sem = jL('malori_div_semana', {})[p.t] || {};
-  for (const tema of TEMAS) {
+  for (const tema of PRIO) {
+    if (tema === semTema) continue;
     if (!(p.pode || '').includes(LETRA[tema])) continue;
     if ((p.semana || '').includes(LETRA[tema]) && agora - (sem[tema] || 0) < 7 * 864e5) continue;
     if (tema === 'lacrado' && !(dv.lacrados || []).length) continue;
@@ -2351,12 +2355,21 @@ L.checaFechado = async nome => { await L.closePanel();
   const aberto = await L.openChat(nome, nome); await sleep(800); if (await L.avisoIndisp()) throw 'INDISPONIVEL';
   if (!aberto || !(W.__nucleo ? W.__nucleo.noChat(nome) : header().startsWith(nome))) throw 'nao abriu ' + nome; if (!document.querySelector('footer [contenteditable=true]') && /somente (os )?admin|apenas (os )?admin|only admins/i.test((document.querySelector('#main footer') || document.querySelector('#main')).innerText || '')) throw 'FECHADO'; };
 // atualiza o plano do dia (sem mexer na tela). Devolve true se mudou algo.
+const SEG2 = ' (2º post)';
 L.divAtualizar = dv => { let mud = false; dv.plano = dv.plano || {};
   for (const p of PARCEIROS) { const e = dv.plano[p.t]; if (e && (e.feito || e.desistiu || e.forcado || e.tudo)) continue;
     const o = L.divOpcao(p, dv);
     if (!o) { if (e) { delete dv.plano[p.t]; mud = true; } continue; }
     if (e && e.tema === o.tema && e.t <= o.b) continue; // continua igual
     dv.plano[p.t] = { tema: o.tema, t: Math.round(o.a + Math.random() * (o.b - o.a)), ok: false }; mud = true; }
+  // v0.15.1: grupo que libera 2+ posts por dia (VIT, PJ, Biludo) e tem live hoje → live + o melhor outro tema, em horários separados
+  for (const p of PARCEIROS) { if ((p.max || 1) < 2) continue; const k2 = p.t + SEG2, e1 = dv.plano[p.t], e2 = dv.plano[k2];
+    if (e2 && (e2.feito || e2.desistiu || e2.forcado)) continue;
+    let o = null; if (e1 && !e1.desistiu) { if (e1.tema === 'live') o = L.divOpcao(p, dv, 'live'); else { const o1 = L.divOpcao(p, dv); if (o1 && o1.tema === 'live') o = o1; } } // 1º já foi outro tema (ex.: leilão postado antes do /live) → o 2º é a live
+    if (!o) { if (e2) { delete dv.plano[k2]; mud = true; } continue; }
+    if (e2 && e2.tema === o.tema && e2.t <= o.b) continue;
+    let tt = 0; for (let i = 0; i < 8; i++) { tt = Math.round(o.a + Math.random() * (o.b - o.a)); if (Math.abs(tt - e1.t) >= 90 * 60000) break; }
+    dv.plano[k2] = { tema: o.tema, t: tt, ok: false, g: p.t }; mud = true; }
   return mud; };
 L.divTick = async () => {
   if (W.__nucleo && W.__nucleo.parado && W.__nucleo.parado('divulga')) return null; // /pausa divulga
@@ -2477,7 +2490,7 @@ L.divCmdTick = async () => {
       const e = dv.plano[p.t];
       if (acao === 'cancelar') {
         if (e && e.feito) return resp2(`o ${p.t} já recebeu o post de hoje (${String(e.feito).split(' ').pop().slice(0, 5)}); não dá pra desfazer.`);
-        dv.plano[p.t] = { ...(e || { tema: '-', t: 0 }), ok: false, desistiu: 'cancelado por você' }; L.divSet(dv); L.ev({ tipo: 'DIVULGAÇÃO cancelada pelo comando', grupo: p.t });
+        dv.plano[p.t] = { ...(e || { tema: '-', t: 0 }), ok: false, desistiu: 'cancelado por você' }; { const x2 = dv.plano[p.t + SEG2]; if (x2 && !x2.feito) dv.plano[p.t + SEG2] = { ...x2, ok: false, desistiu: 'cancelado por você' }; } L.divSet(dv); L.ev({ tipo: 'DIVULGAÇÃO cancelada pelo comando', grupo: p.t });
         return resp2(`❌ ${p.t} fora da divulgação de hoje. Amanhã ele volta na prévia.`); }
       if (!e || e.desistiu === 'cancelado por você') {
         if (e) { delete dv.plano[p.t]; L.divAtualizar(dv); }
@@ -3464,7 +3477,7 @@ O.cmdTick=async()=>{const nu=N();if(!nu||O.rodando)return;
 //  - quando a página abre numa versão nova, avisa no seu chat "(você)".
 //  - /versao no seu chat: mostra a versão rodando e a publicada.
 quandoPronto(()=>parte('Atualização',()=>{
-const W=U,RAW='https://raw.githubusercontent.com/gabmaloristore-ops/malori-whatsapp/main/malori-whatsapp-tudo.user.js',AQUI='2.73',K='malori_atualiza';
+const W=U,RAW='https://raw.githubusercontent.com/gabmaloristore-ops/malori-whatsapp/main/malori-whatsapp-tudo.user.js',AQUI='2.74',K='malori_atualiza';
 const sleep=x=>new Promise(r=>setTimeout(r,x));
 const jg=()=>{try{return JSON.parse(localStorage[K]||'{}')}catch(e){return {}}},js=o=>{try{localStorage[K]=JSON.stringify(o)}catch(e){}};
 const num=v=>String(v||'0').split('.').map(x=>parseInt(x)||0),maior=(a,b)=>{const x=num(a),y=num(b);for(let i=0;i<Math.max(x.length,y.length);i++){if((x[i]||0)!==(y[i]||0))return (x[i]||0)>(y[i]||0);}return false;};
