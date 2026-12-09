@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         malori TCG · WhatsApp (tudo num script só)
 // @namespace    malori-tcg
-// @version      2.72
+// @version      2.73
 // @description  Todos os scripts do WhatsApp da malori TCG num arquivo só: Núcleo (um por vez, /pausa, /status, /cmd), spoiler + Pix/envio + dados de envio, ajuste Pix/frete, lista de clientes, status na planilha, leilão automático, ofertas do grupo (10h, 15h, 19h), Caça Pokémon e /kdpkm.
 // @match        https://web.whatsapp.com/*
 // @grant        GM_xmlhttpRequest
@@ -17,6 +17,7 @@
 // @updateURL    https://raw.githubusercontent.com/gabmaloristore-ops/malori-whatsapp/main/malori-whatsapp-tudo.user.js
 // @downloadURL  https://raw.githubusercontent.com/gabmaloristore-ops/malori-whatsapp/main/malori-whatsapp-tudo.user.js
 // ==/UserScript==
+// v2.73 (09/12/2026): leilão 0.15.0 — automático sai VALENDO; /iniciarleilao aceita idioma (chines, ingles, japones, portugues) e faixa de lance (-20% +10%).
 // v2.72 (08/12/2026): divulgação — Rota 16 TCG só até as 18h.
 // v2.71 (08/12/2026): atualização — no máximo 4 recargas enquanto o Tampermonkey não instala (antes recarregava a cada versão nova); depois avisa no PV.
 // v2.70 (07/12/2026): caça — /spawnpkm malori solta um Pokémon de teste no MALORI TCG (não salva captura nem pontos, não mexe no horário da próxima).
@@ -100,7 +101,7 @@
 
 const U=typeof unsafeWindow!=='undefined'?unsafeWindow:window;
 if(U.__maloriTudo)return;
-const TUDO=U.__maloriTudo={versao:'2.72',partes:{}};
+const TUDO=U.__maloriTudo={versao:'2.73',partes:{}};
 const parte=(nome,fn)=>{try{fn();TUDO.partes[nome]='ok';}catch(e){TUDO.partes[nome]='ERRO: '+e;try{console.error('[malori] parte '+nome+' falhou',e);}catch(x){}}};
 // v2.13: nome que aparece no GRUPO = só o primeiro nome ("Bruna trubby 0770 Ramos" → "Bruna"; "~ João" → "João"; só número → reserva)
 const pNome=(n,reserva)=>{if(n==='Você')return 'Gabriel';const w=String(n||'').replace(/^[~\s]+/,'').split(/\s+/).map(x=>x.replace(/[^\p{L}'-]/gu,'')).find(x=>x.length>=2);return w?w[0].toUpperCase()+w.slice(1).toLowerCase():(reserva||'Alguém');};
@@ -407,7 +408,7 @@ N.textoCmds=()=>['🤖 *Comandos dos scripts*','',
  '• /cmd · esta lista','',
  '_Leilão_',
  '• /iniciarleilao 20 sexta 20h · sorteia e manda a prévia',
- '   (qtde · quando: agora, 21h, amanha 20h, sexta 20h, 05/12 20h · duração: 30min, 2h, 24h · teste/valendo · semspoiler · + cartas fixas separadas por ;)',
+ '   (qtde · quando: agora, 21h, amanha 20h, sexta 20h, 05/12 20h · duração: 30min, 2h, 24h · teste/valendo · chines/ingles/japones · lances -20% +10% · semspoiler · + cartas fixas separadas por ;)',
  '• /ok N · aprova o leilão N',
  '• /tira N · troca a carta N (até o spoiler sair)',
  '• /cancelarleilao N · cancela antes de abrir',
@@ -1108,7 +1109,7 @@ const ABRE_ATRASO_MIN = 30; // abre sozinho só até 30 min depois do horário d
 const AVISO_GRUPO_MIN = 15; // aviso no PV pra fechar o grupo, X min antes do início
 
 if (W.__leilao && W.__leilao.stop) W.__leilao.stop();
-const L = W.__leilao = { VER: '0.14.17' };
+const L = W.__leilao = { VER: '0.15.0' };
 const ms = W.__ms = W.__ms || { busy: false };
 const sleep = x => new Promise(r => setTimeout(r, x));
 const wait = async (fn, t = 8000) => { const s = Date.now(); while (Date.now() - s < t) { const v = fn(); if (v) return v; await sleep(300); } return null; };
@@ -1173,6 +1174,15 @@ L.calcOpcoes = liga => {
   if (liga < 5) { const b = liga <= 1 ? 0.5 : liga <= 3 ? 2 : 4.5; return [0, 1, 2, 3, 4, 5].map(i => b + i * 0.5); }
   const meio = liga < 30, r = v => meio ? Math.round(v * 2) / 2 : Math.round(v), passo = meio ? 0.5 : 1;
   const o = [0.85, 0.91, 0.97, 1.03, 1.09, 1.15].map(f => r(liga * f));
+  for (let i = 1; i < 6; i++) if (o[i] <= o[i - 1]) o[i] = o[i - 1] + passo;
+  return o;
+};
+// v0.15.0: lances de de% a ate% da Liga (ex.: -20, +10), 6 opções em degraus iguais. Liga < R$ 5 continua com os degraus fixos.
+L.calcOpcoesFaixa = (liga, de, ate) => {
+  liga = Number(liga); if (!(liga > 0)) return null;
+  if (liga < 5) return L.calcOpcoes(liga);
+  const meio = liga < 30, r = v => meio ? Math.round(v * 2) / 2 : Math.round(v), passo = meio ? 0.5 : 1, a = 1 + de / 100, b = 1 + ate / 100;
+  const o = [0, 1, 2, 3, 4, 5].map(i => Math.max(passo, r(liga * (a + (b - a) * i / 5))));
   for (let i = 1; i < 6; i++) if (o[i] <= o[i - 1]) o[i] = o[i - 1] + passo;
   return o;
 };
@@ -1888,7 +1898,7 @@ const AUTO_DEF = {
   dias: [2, 5], hora: 20, minuto: 0, duracaoH: 24,   // terça e sexta às 20h, 24 h
   spoilerDias: 2, previaHora: 10,                     // spoiler 2 dias antes (mesma hora); sorteio + prévia às 10h do dia do spoiler
   antecedenciaMinH: 24,                               // não monta leilão com menos de 24 h até o início (pula pro próximo dia)
-  grupo: 'Trubby x Malori 🧬', gchk: 'Trubby x Malori', teste: true, pvDireto: true, // teste: true até o Gabriel mandar valer; pvDireto: pagamento direto no PV de cada arrematante (combinado 24/11)
+  grupo: 'Trubby x Malori 🧬', gchk: 'Trubby x Malori', teste: false, pvDireto: true, // v0.15.0 (09/12): Gabriel mandou valer (antes teste: true); pvDireto: pagamento direto no PV de cada arrematante (combinado 24/11)
   faixas: [ // CONFIRMADO 18/11: 20 cartas; lucro mínimo no lance inicial
     { id: 'destaque', min: 100, max: 1e9, qtd: 4, lucro: 5 },
     { id: 'média', min: 30, max: 100, qtd: 6, lucro: 5 },
@@ -1898,6 +1908,8 @@ const AUTO_DEF = {
   ],
   semRepetirDias: 7, voltaDepois: 2, maxSemLance: 3, foraOrigem: 'walsh|consignad',
 };
+// v0.15.0: config salva no navegador com teste:true deixava o automático em teste → vale a partir de 09/12 (1x só)
+try { if (!localStorage.malori_leilao_valendo_0912) { const a = JSON.parse(localStorage.malori_leilao_auto || '{}'); if ('teste' in a) { a.teste = false; localStorage.malori_leilao_auto = JSON.stringify(a); } localStorage.malori_leilao_valendo_0912 = '1'; } } catch (e) {}
 L.auto = () => { try { const o = JSON.parse(localStorage.malori_leilao_auto || '{}'); return { ...AUTO_DEF, ...o }; } catch (e) { return AUTO_DEF; } };
 L.configAuto = o => { let cur = {}; try { cur = JSON.parse(localStorage.malori_leilao_auto || '{}'); } catch (e) {} localStorage.malori_leilao_auto = JSON.stringify({ ...cur, ...o }); return L.auto(); };
 const csvParse = t => { const rows = []; let row = [], f = '', q = false;
@@ -1930,10 +1942,11 @@ L.registrarHist = r => {
   localStorage.malori_leilao_hist = JSON.stringify(H);
 };
 // cartas que podem entrar, já com faixa, lucro e prioridade (nunca leiloada > mais tempo parada > mais lucro)
-L.elegiveis = (cands, n) => {
+L.elegiveis = (cands, n, op = {}) => {
   const A = L.auto(), H = L.hist(), agora = Date.now(), fora = new RegExp(A.foraOrigem, 'i'), vistos = new Set(), out = [];
   for (const r of cands) {
     if (!(r.liga > 0) || r.reservado === 'sim' || fora.test(r.origem)) continue;
+    if (op.idioma && r.idioma !== op.idioma) continue; // v0.15.0
     const chave = L.chave(r.codigo, r.estado, r.idioma); if (vistos.has(chave)) continue; // 1 cópia por carta
     const h = (H[chave] || []).filter(x => !x.teste), sl = h.filter(x => x.res === 'sem lance');
     if (h.some(x => x.res === 'arrematada')) continue;
@@ -1941,7 +1954,7 @@ L.elegiveis = (cands, n) => {
     if (sl.length >= A.maxSemLance) continue;
     if (sl.length && n - Math.max(...sl.map(x => x.n)) <= A.voltaDepois) continue;
     const f = A.faixas.find(f => r.liga >= f.min && r.liga < f.max); if (!f) continue;
-    const o = L.calcOpcoes(r.liga); if (!o) continue;
+    const o = op.lance ? L.calcOpcoesFaixa(r.liga, op.lance.de, op.lance.ate) : L.calcOpcoes(r.liga); if (!o) continue;
     const custo = r.custo || 0, lucro = Math.round((o[0] - custo) * 100) / 100;
     if (o[0] < custo || lucro < f.lucro) continue;
     vistos.add(chave);
@@ -1974,9 +1987,9 @@ L.distribuir = total => { const fx = L.auto().faixas, soma = fx.reduce((a, f) =>
   const out = {}; fx.forEach((f, i) => { out[f.id] = q[i]; }); return out; };
 // v0.10: cartas fixas pedidas no /iniciarleilao (depois do "+"). Busca em todas as cartas em estoque não reservadas,
 // por todas as palavras em carta+código+origem, ou "linha N". Ignora faixa/repetição/origem; precisa de Liga e imagem.
-L.acharFixas = async (termos, n) => {
+L.acharFixas = async (termos, n, op = {}) => {
   const nz = s => String(s || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
-  let cands; try { cands = (await L.candidatas()).filter(r => r.reservado !== 'sim'); } catch (e) { return { cartas: [], notas: ['⚠️ não consegui ler a planilha pras cartas fixas (' + e + ')'] }; }
+  let cands; try { cands = (await L.candidatas()).filter(r => r.reservado !== 'sim' && (!op.idioma || r.idioma === op.idioma)); } catch (e) { return { cartas: [], notas: ['⚠️ não consegui ler a planilha pras cartas fixas (' + e + ')'] }; }
   const cartas = [], notas = [], usadas = new Set();
   for (const t of termos) {
     const todas = /^(todas|tudo|todos)\b/.test(nz(t).trim()), t2 = todas ? nz(t).trim().replace(/^(todas|tudo|todos)\s*(as|os)?\s*/, '') : t; // v0.12: "todas consignado ney"
@@ -1988,7 +2001,7 @@ L.acharFixas = async (termos, n) => {
     for (const r0 of (todas ? ops : [ops[0]])) {
     const r = { ...r0, carta: r0.carta.replace(/\s*\([^)]*\)/g, '').replace(/\s+[—–-]\s+.*$/, '').trim() || r0.carta }, ch = L.chave(r.codigo, r.estado, r.idioma), nome = `${r.carta} ${r.codigo} (linha ${r.linha}${r.origem ? ', ' + r.origem : ''})`;
     if (!(r.liga > 0)) { notas.push(`❌ "${t}" → ${nome}: sem preço da Liga na planilha, não entrou.`); continue; }
-    const consig = /consignad/i.test(r.origem || ''), o = consig ? L.calcOpcoesConsig(r.liga) : L.calcOpcoes(r.liga); if (!o) { notas.push(`❌ "${t}" → ${nome}: não consegui montar os lances.`); continue; }
+    const consig = /consignad/i.test(r.origem || ''), o = op.lance ? L.calcOpcoesFaixa(r.liga, op.lance.de, op.lance.ate) : consig ? L.calcOpcoesConsig(r.liga) : L.calcOpcoes(r.liga); if (!o) { notas.push(`❌ "${t}" → ${nome}: não consegui montar os lances.`); continue; }
     const img = await L.ligaImgDe(r.carta, r.codigo); if (!img) { notas.push(`❌ "${t}" → ${nome}: não achei a carta na Liga (corrige nome/código na Compras Cartas).`); continue; }
     const A = L.auto(), f = A.faixas.find(f => r.liga >= f.min && r.liga < f.max), custo = consig ? 0 : (r.custo || 0), lucro = Math.round((o[0] - custo) * 100) / 100;
     usadas.add(ch); cartas.push(L.cartaCfg({ ...r, chave: ch, faixa: f ? f.id : null }, img));
@@ -2003,26 +2016,29 @@ L.acharFixas = async (termos, n) => {
 // op (v0.6, comando /iniciarleilao): {total, teste, durMin, semSpoiler, manual, fixas}
 L.montarLeilao = async (S, rapido, op = {}) => {
   const A = L.auto(), c0 = L.cfg(), n = Math.max(c0.n || 0, L.log().n || 0) + 1;
-  let pool; try { pool = L.elegiveis(await L.candidatas(), n); }
+  let pool; try { pool = L.elegiveis(await L.candidatas(), n, op); }
   catch (e) { L.ev({ tipo: 'ERRO sorteio', msg: String(e) }); if (!L.avisoCsv) { L.avisoCsv = 1; await L.pv(`🤖 Leilão automático: não consegui ler a aba "Leilão candidatas" (${e}). Confere se ela está publicada na web em CSV.`); } return 'sorteio falhou'; }
   const usados = new Set(), escolhidas = [], faltas = [];
-  const fx = op.fixas && op.fixas.length ? await L.acharFixas(op.fixas, n) : { cartas: [], notas: [] };
+  const fx = op.fixas && op.fixas.length ? await L.acharFixas(op.fixas, n, op) : { cartas: [], notas: [] };
   for (const cd of fx.cartas) { usados.add(cd.chave); escolhidas.push(cd); }
   const dist = op.total ? L.distribuir(Math.max(0, op.total - fx.cartas.length)) : null;
   for (const f of A.faixas) { const qtd = dist ? dist[f.id] : rapido ? (rapido.qtd[f.id] || 0) : f.qtd; let k = 0; for (let i = 0; i < qtd; i++) { const cd = await L.pegar(pool, f.id, usados); if (!cd) break; escolhidas.push(cd); k++; }
     if (k < qtd && !fx.cartas.length) faltas.push(`Faixa ${f.id}: só achei ${k} de ${qtd} cartas (com lucro e imagem).`); }
   if (!escolhidas.length) { await L.pv('🤖 Leilão automático: nenhuma carta elegível. Não montei leilão.'); return 'sem cartas'; }
+  if (op.lance) for (const cd of escolhidas) { cd.opcoes = L.calcOpcoesFaixa(cd.liga, op.lance.de, op.lance.ate); delete cd.max; } // v0.15.0: faixa de lance do comando vale pra todas (consignado também)
   escolhidas.sort((a, b) => b.liga - a.liga);
   const cartas = {}; escolhidas.forEach((cd, i) => { cartas[i + 1] = cd; });
   const spo = rapido ? Date.now() : Math.max(S - A.spoilerDias * 864e5, Date.now()), durMs = op.durMin ? op.durMin * 60000 : A.duracaoH * 3600000;
   if (rapido) S = Date.now() + 60 * 60000; // provisório: no /ok vira "agora + 3 min"
   const cfg = { n, auto: true, teste: op.teste !== undefined ? !!op.teste : rapido ? true : !!A.teste, manual: op.manual || undefined, rapido: rapido ? { min: rapido.min, abreEmMin: rapido.abreEmMin, semSpoiler: !!rapido.semSpoiler } : undefined, pvDireto: !!A.pvDireto, postar: true, grupo: op.loja ? GRUPO_LOJA.grupo : (A.grupo || c0.grupo), gchk: op.loja ? GRUPO_LOJA.gchk : (A.gchk || c0.gchk),
     inicio: isoLocal(S), fim: isoLocal(S + (rapido ? rapido.min * 60000 : durMs)), spoiler: (rapido && rapido.semSpoiler) || op.semSpoiler ? false : isoLocal(spo), intervaloSeg: c0.intervaloSeg || 30, missclickMin: c0.missclickMin || 2.5,
-    prazoDias: c0.prazoDias || 7, contatos: c0.contatos || {}, faltas, vetos: [], cartas };
+    prazoDias: c0.prazoDias || 7, contatos: c0.contatos || {}, faltas, vetos: [], cartas, idiomaSo: op.idioma || undefined, lance: op.lance || undefined };
   localStorage.malori_leilao_cfg = JSON.stringify(cfg); L.initLog();
   L.ev({ tipo: 'SORTEIO', cartas: escolhidas.length, inicio: cfg.inicio });
   const durTxt = m => m >= 60 && m % 60 === 0 ? (m / 60) + ' h' : m + ' min';
   if (fx.notas.length) await L.pv(`🤖 Cartas fixas do leilão #${n}:\n` + fx.notas.join('\n'));
+  const pct = v => (v > 0 ? '+' : '') + v + '%', extraTxt = [op.idioma ? 'só cartas em ' + (IDIOMA[op.idioma] || op.idioma) : '', op.lance ? `lances de ${pct(op.lance.de)} a ${pct(op.lance.ate)} da Liga` : ''].filter(Boolean).join(' · ');
+  if (op.manual && extraTxt) await L.pv(`🤖 Leilão #${n}: ${extraTxt}.`);
   if (op.manual) await L.pv(`🤖 ${fx.cartas.length ? `${fx.cartas.length} fixa(s) + sorteei ${escolhidas.length - fx.cartas.length}, total ${escolhidas.length}` : `Sorteei ${escolhidas.length}`} cartas pro leilão #${n}${cfg.teste ? ' (TESTE)' : ''} — ${rapido ? `abre ${rapido.abreEmMin} min depois do seu /ok ${n}` : `abre ${fmtDia(S)}`}, dura ${durTxt(rapido ? rapido.min : durMs / 60000)}${cfg.spoiler === false ? ', sem spoiler' : `, spoiler ${fmtDia(T(cfg.spoiler))} (ou logo depois do /ok, se aprovar depois disso)`}. A prévia vem em seguida.`);
   else await L.pv(rapido ? `🤖 TESTE RÁPIDO: sorteei ${escolhidas.length} cartas pro leilão #${n} (TESTE, ${rapido.min} min). A prévia vem em seguida; quando você mandar /ok ${n}, ${rapido.semSpoiler ? 'o leilão abre' : 'o spoiler sai na hora e o leilão abre'} ${rapido.abreEmMin} min depois e dura ${rapido.min} min.`
     : `🤖 Sorteei as ${escolhidas.length} cartas do leilão #${n}${cfg.teste ? ' (TESTE)' : ''} (${fmtDia(S)}). A prévia vem em seguida.`);
@@ -2097,13 +2113,14 @@ L.tirar = async nums => {
 };
 // ---------- v0.6: comandos no seu chat — /iniciarleilao [qtde] [quando] [duração] [teste|valendo] [semspoiler] · /cancelarleilao N ----------
 const DIA_N = { domingo: 0, segunda: 1, terca: 2, quarta: 3, quinta: 4, sexta: 5, sabado: 6, dom: 0, seg: 1, ter: 2, qua: 3, qui: 4, sex: 5, sab: 6 };
-const AJUDA_CMD = ['Exemplos:', '/iniciarleilao 10 agora 30min', '/iniciarleilao 20 21h', '/iniciarleilao 15 amanha 20h', '/iniciarleilao 20 sexta 20h 24h valendo', '/iniciarleilao 8 05/12 19h30 2h teste semspoiler', '/iniciarleilao 10 agora 10h + brock henrique; 199/165; linha 87', '/iniciarleilao 24 quinta 20h 24h valendo malori + todas consignado ney',
-  '', 'qtde = nº de cartas (padrão 20) · quando = agora, 21h, hoje 21h, amanha 20h, sexta 20h ou 05/12 20h · duração = 30min, 2h, 24h (padrão 24h) · teste/valendo (padrão: ' + (AUTO_DEF.teste ? 'teste' : 'valendo') + ') · malori = no grupo da loja · semspoiler · depois de "+": cartas fixas (nome, código, origem ou "linha N" da Compras Cartas), separadas por ; ("todas ..." pega todas as que batem)'].join('\n');
+const AJUDA_CMD = ['Exemplos:', '/iniciarleilao 10 agora 30min', '/iniciarleilao 20 21h', '/iniciarleilao 15 amanha 20h', '/iniciarleilao 20 sexta 20h 24h valendo', '/iniciarleilao 8 05/12 19h30 2h teste semspoiler', '/iniciarleilao 10 agora 10h + brock henrique; 199/165; linha 87', '/iniciarleilao 24 quinta 20h 24h valendo malori + todas consignado ney', '/iniciarleilao 15 sexta 20h valendo chines -20% +10%',
+  '', 'qtde = nº de cartas (padrão 20) · quando = agora, 21h, hoje 21h, amanha 20h, sexta 20h ou 05/12 20h · duração = 30min, 2h, 24h (padrão 24h) · teste/valendo (padrão: ' + (AUTO_DEF.teste ? 'teste' : 'valendo') + ') · idioma: chines, ingles, japones, portugues (só cartas desse idioma) · lances: -20% +10% (início e fim em % da Liga; padrão -15% a +15%, consignado -20% a 0%) · malori = no grupo da loja · semspoiler · depois de "+": cartas fixas (nome, código, origem ou "linha N" da Compras Cartas), separadas por ; ("todas ..." pega todas as que batem)'].join('\n');
 L.parseIniciar = txt => {
-  const ip = String(txt).indexOf('+'), fixas = ip < 0 ? [] : String(txt).slice(ip + 1).split(/[;,]|\s+e\s+|\s\+\s*/).map(x => x.trim()).filter(Boolean);
+  const ip = String(txt).search(/\+(?!\s*\d+\s*%)/), fixas = ip < 0 ? [] : String(txt).slice(ip + 1).split(/[;,]|\s+e\s+|\s\+\s*/).map(x => x.trim()).filter(Boolean);
   if (ip >= 0) txt = String(txt).slice(0, ip);
   const A = L.auto(), toks = String(txt).toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/^\s*\/iniciarleilao/, '').trim().split(/\s+/).filter(Boolean);
-  const o = { total: 20, teste: undefined, durMin: null, agora: false, semSpoiler: false, fixas };
+  const o = { total: 20, teste: undefined, durMin: null, agora: false, semSpoiler: false, fixas }, pcts = [];
+  const IDI = { chines: 'CN', chinesa: 'CN', chinesas: 'CN', cn: 'CN', ingles: 'EN', inglesa: 'EN', en: 'EN', japones: 'JP', japonesa: 'JP', jp: 'JP', portugues: 'PT', pt: 'PT', ptbr: 'PT', coreano: 'KR', coreana: 'KR', kr: 'KR' };
   let totalOk = false, dataT = null, diaOff = null, wd = null, hh = null, mm = 0;
   for (let t of toks) {
     t = t.replace(/-feira$/, '').replace(/[.,;]$/, '');
@@ -2111,6 +2128,9 @@ L.parseIniciar = txt => {
     if (/^\d+$/.test(t) && !totalOk) { o.total = +t; totalOk = true; continue; }
     if (t === 'malori' || t === 'loja' || t === 'grupo') { o.loja = true; continue; } // v0.12: posta no grupo da loja
     if (t === 'teste') { o.teste = true; continue; }
+    if (t in IDI) { o.idioma = IDI[t]; continue; } // v0.15.0
+    if ((m = t.match(/^([+-]?\d{1,2})%$/))) { pcts.push(+m[1]); continue; } // v0.15.0: -20% +10%
+    if (t === 'lance' || t === 'lances' || t === 'a' || t === 'ate') continue;
     if (t === 'valendo' || t === 'real') { o.teste = false; continue; }
     if (/^sem-?spoiler$/.test(t)) { o.semSpoiler = true; continue; }
     if (t === 'agora' || t === 'ja') { o.agora = true; continue; }
@@ -2123,6 +2143,8 @@ L.parseIniciar = txt => {
     if ((m = t.match(/^(\d+)h$/))) { o.durMin = +m[1] * 60; continue; }
     return { erro: `não entendi "${t}".` };
   }
+  if (pcts.length > 2) return { erro: 'faixa de lance: manda no máximo 2 porcentagens (início e fim), ex.: -20% +10%.' };
+  if (pcts.length) { const de = pcts[0], ate = pcts.length > 1 ? pcts[1] : 15; if (!(de < ate)) return { erro: `faixa de lance: o início (${de}%) tem que ser menor que o fim (${ate}%).` }; if (de < -60 || ate > 60) return { erro: 'faixa de lance: use de -60% a +60%.' }; o.lance = { de, ate }; }
   if (fixas.length > o.total) o.total = fixas.length;
   if (!(o.total >= 1 && o.total <= 40)) return { erro: 'a quantidade de cartas tem que ser de 1 a 40.' };
   if (o.durMin !== null && !(o.durMin >= 5 && o.durMin <= 7 * 1440)) return { erro: 'a duração tem que ser de 5 min a 7 dias.' };
@@ -2167,7 +2189,7 @@ L.cmdTick = async () => {
   const o = L.parseIniciar(cmd);
   if (o.erro) return L.lock(() => L.pv('🤖 /iniciarleilao: ' + o.erro + '\n\n' + AJUDA_CMD));
   const rapido = o.agora ? { min: o.durMin, abreEmMin: 1, semSpoiler: true } : null;
-  return L.lock(() => L.montarLeilao(o.agora ? null : o.inicio, rapido, { total: o.total, teste: o.teste, durMin: o.durMin, semSpoiler: o.semSpoiler, manual: true, fixas: o.fixas, loja: o.loja }));
+  return L.lock(() => L.montarLeilao(o.agora ? null : o.inicio, rapido, { total: o.total, teste: o.teste, durMin: o.durMin, semSpoiler: o.semSpoiler, manual: true, fixas: o.fixas, loja: o.loja, idioma: o.idioma, lance: o.lance }));
 };
 
 // na abertura: carta vendida/reservada depois do sorteio não é postada
@@ -3442,7 +3464,7 @@ O.cmdTick=async()=>{const nu=N();if(!nu||O.rodando)return;
 //  - quando a página abre numa versão nova, avisa no seu chat "(você)".
 //  - /versao no seu chat: mostra a versão rodando e a publicada.
 quandoPronto(()=>parte('Atualização',()=>{
-const W=U,RAW='https://raw.githubusercontent.com/gabmaloristore-ops/malori-whatsapp/main/malori-whatsapp-tudo.user.js',AQUI='2.72',K='malori_atualiza';
+const W=U,RAW='https://raw.githubusercontent.com/gabmaloristore-ops/malori-whatsapp/main/malori-whatsapp-tudo.user.js',AQUI='2.73',K='malori_atualiza';
 const sleep=x=>new Promise(r=>setTimeout(r,x));
 const jg=()=>{try{return JSON.parse(localStorage[K]||'{}')}catch(e){return {}}},js=o=>{try{localStorage[K]=JSON.stringify(o)}catch(e){}};
 const num=v=>String(v||'0').split('.').map(x=>parseInt(x)||0),maior=(a,b)=>{const x=num(a),y=num(b);for(let i=0;i<Math.max(x.length,y.length);i++){if((x[i]||0)!==(y[i]||0))return (x[i]||0)>(y[i]||0);}return false;};
