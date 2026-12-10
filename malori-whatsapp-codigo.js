@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         malori TCG · WhatsApp (tudo num script só)
 // @namespace    malori-tcg
-// @version      2.85
+// @version      2.86
 // @description  Todos os scripts do WhatsApp da malori TCG num arquivo só: Núcleo (um por vez, /pausa, /status, /cmd), spoiler + Pix/envio + dados de envio, ajuste Pix/frete, lista de clientes, status na planilha, leilão automático, ofertas do grupo (10h, 15h, 19h), Caça Pokémon e /kdpkm.
 // @match        https://web.whatsapp.com/*
 // @grant        GM_xmlhttpRequest
@@ -25,6 +25,7 @@
 // v2.76 (09/12/2026): abrir conversa — se a busca pelo nome inteiro não acha (emoji, "/" no nome, ex.: "🌊 Mar de Cartas/Grifo Geek", "VIT STORE TCG 💎🔥"), busca pelo pedaço de texto do nome e confere pelo título.
 // v2.75 (09/12/2026): atualização sem o Tampermonkey checar — o script instalado vira um carregador (v3.0) que puxa este arquivo (malori-whatsapp-codigo.js) por @require; com "Recursos externos → Intervalo de atualizações: Sempre" no Tampermonkey, a versão nova entra na próxima recarga.
 // v2.74 (09/12/2026): divulgação — no dia da live, a live passa na frente do leilão; VIT, PJ (2 posts/dia) e Biludo (até 5) recebem live E o outro tema no mesmo dia.
+// v2.86 (10/12/2026): leilão 0.17.2 — o automático vai pro grupo MALORI TCG (não mais Trubby x Malori). O leilão atual, se ainda não teve spoiler, muda junto.
 // v2.85 (10/12/2026): leilão 0.17.1 — o automático começa sempre 3 dias depois do sorteio, às 20h (sorteio + prévia às 10h; spoiler 2 dias antes do início). Não usa mais terça/sexta.
 // v2.84 (09/12/2026): checa o GitHub a cada 5 min (era 30) e, se recarregou e a versão não entrou, tenta de novo em 10 min (era 30). /atualiza e /atualizar funcionam (a v2.79 só entendia /atualizar). A busca-e-roda da v2.83 foi tirada (CSP do WhatsApp bloqueia eval).
 // v2.82 (09/12/2026): leilão 0.17.0 — foto da carta vem primeiro do SITE (cópia no GitHub fotos/cartas + indice.json), Liga só se o site não tiver.
@@ -112,7 +113,7 @@ const __corpo=function(){
 
 const U=typeof unsafeWindow!=='undefined'?unsafeWindow:window;
 if(U.__maloriTudo)return;
-const TUDO=U.__maloriTudo={versao:'2.85',partes:{}};
+const TUDO=U.__maloriTudo={versao:'2.86',partes:{}};
 const parte=(nome,fn)=>{try{fn();TUDO.partes[nome]='ok';}catch(e){TUDO.partes[nome]='ERRO: '+e;try{console.error('[malori] parte '+nome+' falhou',e);}catch(x){}}};
 // v2.13: nome que aparece no GRUPO = só o primeiro nome ("Bruna trubby 0770 Ramos" → "Bruna"; "~ João" → "João"; só número → reserva)
 const pNome=(n,reserva)=>{if(n==='Você')return 'Gabriel';const w=String(n||'').replace(/^[~\s]+/,'').split(/\s+/).map(x=>x.replace(/[^\p{L}'-]/gu,'')).find(x=>x.length>=2);return w?w[0].toUpperCase()+w.slice(1).toLowerCase():(reserva||'Alguém');};
@@ -1121,7 +1122,7 @@ const ABRE_ATRASO_MIN = 30; // abre sozinho só até 30 min depois do horário d
 const AVISO_GRUPO_MIN = 15; // aviso no PV pra fechar o grupo, X min antes do início
 
 if (W.__leilao && W.__leilao.stop) W.__leilao.stop();
-const L = W.__leilao = { VER: '0.17.1' };
+const L = W.__leilao = { VER: '0.17.2' };
 const ms = W.__ms = W.__ms || { busy: false };
 const sleep = x => new Promise(r => setTimeout(r, x));
 const wait = async (fn, t = 8000) => { const s = Date.now(); while (Date.now() - s < t) { const v = fn(); if (v) return v; await sleep(300); } return null; };
@@ -1940,7 +1941,8 @@ const AUTO_DEF = {
   diasAFrente: 3,                                     // v0.17.1 (10/12, Gabriel): o leilão automático começa SEMPRE 3 dias depois do sorteio, às 20h (não usa mais dia fixo da semana)
   spoilerDias: 2, previaHora: 10,                     // spoiler 2 dias antes (mesma hora); sorteio + prévia às 10h do dia do spoiler
   antecedenciaMinH: 24,                               // não monta leilão com menos de 24 h até o início (pula pro próximo dia)
-  grupo: 'Trubby x Malori 🧬', gchk: 'Trubby x Malori', teste: false, pvDireto: true, // v0.15.0 (09/12): Gabriel mandou valer (antes teste: true); pvDireto: pagamento direto no PV de cada arrematante (combinado 24/11)
+  grupo: GRUPO_LOJA.grupo, gchk: GRUPO_LOJA.gchk, teste: false, pvDireto: true, // v0.17.2 (10/12, Gabriel): automático vai pro grupo da loja (MALORI TCG); antes ia pro Trubby x Malori (5 pessoas)
+ /* antigo: grupo Trubby x Malori */ // v0.15.0 (09/12): Gabriel mandou valer (antes teste: true); pvDireto: pagamento direto no PV de cada arrematante (combinado 24/11)
   faixas: [ // CONFIRMADO 18/11: 20 cartas; lucro mínimo no lance inicial
     { id: 'destaque', min: 100, max: 1e9, qtd: 4, lucro: 5 },
     { id: 'média', min: 30, max: 100, qtd: 6, lucro: 5 },
@@ -1951,6 +1953,11 @@ const AUTO_DEF = {
   semRepetirDias: 7, voltaDepois: 2, maxSemLance: 3, foraOrigem: 'walsh|consignad',
 };
 // v0.15.0: config salva no navegador com teste:true deixava o automático em teste → vale a partir de 09/12 (1x só)
+// v0.17.2: 1x — leilão atual (valendo, ainda sem spoiler/abertura) no Trubby x Malori passa pro grupo da loja; config salva do automático também
+try { if (!localStorage.malori_auto_loja_1012) { const c = JSON.parse(localStorage.malori_leilao_cfg || '{}'), l = JSON.parse(localStorage.malori_leilao_log || '{}'), p = (l && l.post) || {};
+  if (c && /^Trubby x Malori/.test(c.grupo || '') && !c.teste && !p.spoiler && !p.comecou) { c.grupo = GRUPO_LOJA.grupo; c.gchk = GRUPO_LOJA.gchk; localStorage.malori_leilao_cfg = JSON.stringify(c); }
+  const a = JSON.parse(localStorage.malori_leilao_auto || '{}'); if ('grupo' in a || 'gchk' in a) { delete a.grupo; delete a.gchk; localStorage.malori_leilao_auto = JSON.stringify(a); }
+  localStorage.malori_auto_loja_1012 = '1'; } } catch (e) {}
 try { if (!localStorage.malori_leilao_valendo_0912) { const a = JSON.parse(localStorage.malori_leilao_auto || '{}'); if ('teste' in a) { a.teste = false; localStorage.malori_leilao_auto = JSON.stringify(a); } localStorage.malori_leilao_valendo_0912 = '1'; } } catch (e) {}
 L.auto = () => { try { const o = JSON.parse(localStorage.malori_leilao_auto || '{}'); return { ...AUTO_DEF, ...o }; } catch (e) { return AUTO_DEF; } };
 L.configAuto = o => { let cur = {}; try { cur = JSON.parse(localStorage.malori_leilao_auto || '{}'); } catch (e) {} localStorage.malori_leilao_auto = JSON.stringify({ ...cur, ...o }); return L.auto(); };
@@ -3582,7 +3589,7 @@ O.cmdTick=async()=>{const nu=N();if(!nu||O.rodando)return;
 //  - quando a página abre numa versão nova, avisa no seu chat "(você)".
 //  - /versao no seu chat: mostra a versão rodando e a publicada.
 quandoPronto(()=>parte('Atualização',()=>{
-const W=U,RAW='https://raw.githubusercontent.com/gabmaloristore-ops/malori-whatsapp/main/malori-whatsapp-codigo.js',AQUI='2.85',K='malori_atualiza';
+const W=U,RAW='https://raw.githubusercontent.com/gabmaloristore-ops/malori-whatsapp/main/malori-whatsapp-codigo.js',AQUI='2.86',K='malori_atualiza';
 const sleep=x=>new Promise(r=>setTimeout(r,x));
 const jg=()=>{try{return JSON.parse(localStorage[K]||'{}')}catch(e){return {}}},js=o=>{try{localStorage[K]=JSON.stringify(o)}catch(e){}};
 const num=v=>String(v||'0').split('.').map(x=>parseInt(x)||0),maior=(a,b)=>{const x=num(a),y=num(b);for(let i=0;i<Math.max(x.length,y.length);i++){if((x[i]||0)!==(y[i]||0))return (x[i]||0)>(y[i]||0);}return false;};
