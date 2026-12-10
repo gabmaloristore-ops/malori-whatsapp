@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         malori TCG · WhatsApp (tudo num script só)
 // @namespace    malori-tcg
-// @version      2.76
+// @version      2.77
 // @description  Todos os scripts do WhatsApp da malori TCG num arquivo só: Núcleo (um por vez, /pausa, /status, /cmd), spoiler + Pix/envio + dados de envio, ajuste Pix/frete, lista de clientes, status na planilha, leilão automático, ofertas do grupo (10h, 15h, 19h), Caça Pokémon e /kdpkm.
 // @match        https://web.whatsapp.com/*
 // @grant        GM_xmlhttpRequest
@@ -17,6 +17,7 @@
 // @updateURL    https://raw.githubusercontent.com/gabmaloristore-ops/malori-whatsapp/main/malori-whatsapp-tudo.user.js
 // @downloadURL  https://raw.githubusercontent.com/gabmaloristore-ops/malori-whatsapp/main/malori-whatsapp-tudo.user.js
 // ==/UserScript==
+// v2.77 (09/12/2026): leilão 0.16.0 — no último dia do prazo de pagamento (fim + 7 dias), lembrete no seu PV com quem ainda não pagou (aba Leilões da planilha).
 // v2.76 (09/12/2026): abrir conversa — se a busca pelo nome inteiro não acha (emoji, "/" no nome, ex.: "🌊 Mar de Cartas/Grifo Geek", "VIT STORE TCG 💎🔥"), busca pelo pedaço de texto do nome e confere pelo título.
 // v2.75 (09/12/2026): atualização sem o Tampermonkey checar — o script instalado vira um carregador (v3.0) que puxa este arquivo (malori-whatsapp-codigo.js) por @require; com "Recursos externos → Intervalo de atualizações: Sempre" no Tampermonkey, a versão nova entra na próxima recarga.
 // v2.74 (09/12/2026): divulgação — no dia da live, a live passa na frente do leilão; VIT, PJ (2 posts/dia) e Biludo (até 5) recebem live E o outro tema no mesmo dia.
@@ -104,7 +105,7 @@
 
 const U=typeof unsafeWindow!=='undefined'?unsafeWindow:window;
 if(U.__maloriTudo)return;
-const TUDO=U.__maloriTudo={versao:'2.76',partes:{}};
+const TUDO=U.__maloriTudo={versao:'2.77',partes:{}};
 const parte=(nome,fn)=>{try{fn();TUDO.partes[nome]='ok';}catch(e){TUDO.partes[nome]='ERRO: '+e;try{console.error('[malori] parte '+nome+' falhou',e);}catch(x){}}};
 // v2.13: nome que aparece no GRUPO = só o primeiro nome ("Bruna trubby 0770 Ramos" → "Bruna"; "~ João" → "João"; só número → reserva)
 const pNome=(n,reserva)=>{if(n==='Você')return 'Gabriel';const w=String(n||'').replace(/^[~\s]+/,'').split(/\s+/).map(x=>x.replace(/[^\p{L}'-]/gu,'')).find(x=>x.length>=2);return w?w[0].toUpperCase()+w.slice(1).toLowerCase():(reserva||'Alguém');};
@@ -415,7 +416,8 @@ N.textoCmds=()=>['🤖 *Comandos dos scripts*','',
  '• /ok N · aprova o leilão N',
  '• /tira N · troca a carta N (até o spoiler sair)',
  '• /cancelarleilao N · cancela antes de abrir',
- '• /envia N · manda as cobranças no PV dos arrematantes','',
+ '• /envia N · manda as cobranças no PV dos arrematantes',
+ '• /cobranca · lista no seu PV quem ainda não pagou os leilões (aba Leilões). No último dia do prazo eu lembro sozinho.','',
  '_Divulgação nos parceiros_',
  '• /divulga ok · libera os posts da prévia (leilão > live > nosso grupo > lacrados)',
  '• /divulga vit ok · libera só esse grupo · /divulga vit cancelar · tira esse grupo hoje',
@@ -1112,7 +1114,7 @@ const ABRE_ATRASO_MIN = 30; // abre sozinho só até 30 min depois do horário d
 const AVISO_GRUPO_MIN = 15; // aviso no PV pra fechar o grupo, X min antes do início
 
 if (W.__leilao && W.__leilao.stop) W.__leilao.stop();
-const L = W.__leilao = { VER: '0.15.1' };
+const L = W.__leilao = { VER: '0.16.0' };
 const ms = W.__ms = W.__ms || { busy: false };
 const sleep = x => new Promise(r => setTimeout(r, x));
 const wait = async (fn, t = 8000) => { const s = Date.now(); while (Date.now() - s < t) { const v = fn(); if (v) return v; await sleep(300); } return null; };
@@ -2858,6 +2860,68 @@ L.bloqueiaCaca = () => {
   } catch (x) { return false; }
 };
 L.busyOthers = () => ms.busy || W.__kdpkm?.on || W.__caca?.on;
+// ---------- v0.16.0 (09/12/2026): lembrete de cobrança no PV ----------
+// Lê a aba "Leilões" da planilha (publicada em CSV). Leilão = nº antes do ";" no "Item #"; fim = coluna Data.
+// No último dia do prazo (fim + prazoDias, padrão 7), a partir das 10h, manda no seu PV quem ainda não está pago
+// (Situação ≠ pago ou Falta > 0), por arrematante. 1x por leilão. Se o PC estava desligado no dia, manda até 3 dias depois ("venceu").
+// Só lembra VOCÊ; não manda nada pra cliente. Comando: /cobranca no seu chat → lista agora tudo que está em aberto.
+const CSV_LEILOES = 'https://docs.google.com/spreadsheets/d/e/2PACX-1vT4gw0G6BFki1o1M77xIMkXc3N6-ozP2y1bYqkEdIqLe6c8aOUQSTtcZtdMYBrOJb09hJpekU9CgLpH/pub?gid=1108613220&single=true&output=csv';
+const COB_KEY = 'malori_cobranca';
+L.cobrancaDados = async () => {
+  const txt = await gmText(CSV_LEILOES + '&t=' + Date.now());
+  if (/<html/i.test(txt.slice(0, 300))) throw 'aba Leilões não está publicada em CSV';
+  const rows = csvParse(txt), hi = rows.findIndex(r => chaveN(r[0]) === 'data' && r.some(x => chaveN(x) === 'arrematante'));
+  if (hi < 0) throw 'aba Leilões com cabeçalho inesperado';
+  const h = rows[hi].map(x => chaveN(String(x).split('\n')[0])), ix = n => h.indexOf(n);
+  const iD = ix('data'), iI = ix('item'), iC = ix('carta'), iCod = ix('codigo'), iV = ix('valor arrematado'), iA = ix('arrematante'), iP = ix('pago'), iS = ix('situacao'), iF = ix('falta');
+  const out = [];
+  for (const r of rows.slice(hi + 1)) {
+    const item = String(r[iI] || '').trim(), m = item.match(/^#?\s*(\d+)\s*;/), d = String(r[iD] || '').match(/^(\d{1,2})\/(\d{1,2})\/(\d{2,4})/);
+    if (!m || !d || !(r[iA] || '').trim()) continue;
+    const ano = +d[3] < 100 ? 2000 + +d[3] : +d[3], fim = new Date(ano, +d[2] - 1, +d[1]).getTime();
+    const sit = chaveN(r[iS] || ''), falta = iF < 0 ? null : dinheiro(r[iF]), valor = dinheiro(r[iV]) || 0, pago = dinheiro(r[iP]) || 0;
+    const aberto = falta != null ? falta > 0.009 : (sit !== 'pago' && pago < valor - 0.009);
+    out.push({ n: +m[1], item, fim, carta: [(r[iC] || '').trim(), (r[iCod] || '').trim()].filter(Boolean).join(' '), quem: (r[iA] || '').replace(/^~\s*/, '').trim(), valor, falta: falta != null ? falta : valor - pago, aberto });
+  }
+  return out;
+};
+L.cobrancaTexto = (linhas, titulo) => {
+  const porQuem = {}; for (const x of linhas) (porQuem[x.quem] = porQuem[x.quem] || []).push(x);
+  const total = linhas.reduce((s, x) => s + x.falta, 0);
+  return [titulo, '', ...Object.entries(porQuem).sort((a, b) => b[1].reduce((s, x) => s + x.falta, 0) - a[1].reduce((s, x) => s + x.falta, 0)).map(([q, xs]) =>
+    `• *${q}* · falta ${brl(xs.reduce((s, x) => s + x.falta, 0))}\n   ` + xs.map(x => `${x.carta} (${brl(x.falta)})`).join(' · ')),
+    '', `Total em aberto: *${brl(total)}* · ${Object.keys(porQuem).length} pessoa${Object.keys(porQuem).length === 1 ? '' : 's'}.`,
+    'Quando pagarem, marca o valor na coluna J (Pago) da aba Leilões.'].join('\n');
+};
+L.cobrancaTick = async () => {
+  if (W.__nucleo && W.__nucleo.parado && W.__nucleo.parado('cobranca')) return null;
+  const agora = Date.now();
+  // comando /cobranca no seu chat
+  { const p = L.previaSelf ? L.previaSelf() : [], cmd = p.find(x => /^\s*\/cobran[cç]a\s*$/i.test(x));
+    const sig = cmd ? cmd + '@' + (p.find(x => /^\d{1,2}:\d{2}$/.test(x)) || '') : '';
+    if (cmd && sig !== L.cobSig) { L.cobSig = sig;
+      return L.lock(async () => { let ls; try { ls = (await L.cobrancaDados()).filter(x => x.aberto); } catch (e) { await L.pv('🤖 Cobrança: não consegui ler a planilha (' + e + ').'); return 'cobrança: erro'; }
+        if (!ls.length) { await L.pv('🤖 Cobrança: nenhum arremate em aberto na aba Leilões. ✅'); return 'cobrança: nada'; }
+        const dias = L.cfg().prazoDias || 7, venc = ls.filter(x => x.fim + dias * 864e5 < agora - 864e5 + 1);
+        await L.pv(L.cobrancaTexto(ls, `🤖 *Leilões · em aberto agora*` + (venc.length ? ` (${venc.length} já passou do prazo)` : ''))); return 'cobrança: lista enviada'; }); } }
+  if (new Date().getHours() < 10 || new Date().getHours() >= 22) return null;
+  if (agora - (L.cobUlt || 0) < 30 * 60000) return null; L.cobUlt = agora;
+  let ls; try { ls = await L.cobrancaDados(); } catch (e) { L.ev({ tipo: 'cobrança: planilha', msg: String(e) }); return null; }
+  const st = jL(COB_KEY, {}), dias = L.cfg().prazoDias || 7, hoje0 = new Date(); hoje0.setHours(0, 0, 0, 0);
+  const porN = {}; for (const x of ls) (porN[x.n] = porN[x.n] || []).push(x);
+  for (const [n, xs] of Object.entries(porN)) {
+    if (st[n]) continue;
+    const prazo = new Date(Math.max(...xs.map(x => x.fim)) + dias * 864e5); prazo.setHours(0, 0, 0, 0);
+    const atraso = Math.round((hoje0 - prazo) / 864e5); if (atraso < 0 || atraso > 3) continue;
+    const ab = xs.filter(x => x.aberto);
+    return L.lock(async () => {
+      const ok = ab.length ? await L.pv(L.cobrancaTexto(ab, `🤖 *Leilão #${n} · ${atraso ? 'prazo venceu ' + dm(prazo.getTime()) : 'HOJE é o último dia pra pagar'}* (${dm(prazo.getTime())})\nAinda não pagaram:`))
+        : await L.pv(`🤖 Leilão #${n}: prazo de pagamento ${atraso ? 'venceu' : 'termina hoje'} (${dm(prazo.getTime())}) e está tudo pago. ✅`);
+      if (ok !== false) { const s2 = jL(COB_KEY, {}); s2[n] = now(); localStorage[COB_KEY] = JSON.stringify(s2); }
+      L.ev({ tipo: 'COBRANÇA: lembrete no PV', leilao: n, abertos: ab.length }); return 'cobrança: lembrete #' + n; });
+  }
+  return null;
+};
 L.tick = async () => {
   L.bloqueiaCaca();
   if (!document.querySelector('#pane-side')) return 'whatsapp nao carregado';
@@ -2871,6 +2935,7 @@ L.tick = async () => {
   { const lv = await L.liveCmdTick(); if (lv) return lv; }
   { const dc = await L.divCmdTick(); if (dc) return dc; }
   { const dv = await L.divTick(); if (dv) return dv; }
+  { const cb = await L.cobrancaTick(); if (cb) return cb; } // v0.16.0
   // v0.5: leilão automático (sorteia o próximo quando não tem leilão em andamento)
   if (L.auto().ligado) { const a = await L.autoTick(); if (a) return a; }
   const c = L.cfg(), l0 = L.log(), fimT = new Date(c.fim).getTime();
@@ -3479,7 +3544,7 @@ O.cmdTick=async()=>{const nu=N();if(!nu||O.rodando)return;
 //  - quando a página abre numa versão nova, avisa no seu chat "(você)".
 //  - /versao no seu chat: mostra a versão rodando e a publicada.
 quandoPronto(()=>parte('Atualização',()=>{
-const W=U,RAW='https://raw.githubusercontent.com/gabmaloristore-ops/malori-whatsapp/main/malori-whatsapp-codigo.js',AQUI='2.76',K='malori_atualiza';
+const W=U,RAW='https://raw.githubusercontent.com/gabmaloristore-ops/malori-whatsapp/main/malori-whatsapp-codigo.js',AQUI='2.77',K='malori_atualiza';
 const sleep=x=>new Promise(r=>setTimeout(r,x));
 const jg=()=>{try{return JSON.parse(localStorage[K]||'{}')}catch(e){return {}}},js=o=>{try{localStorage[K]=JSON.stringify(o)}catch(e){}};
 const num=v=>String(v||'0').split('.').map(x=>parseInt(x)||0),maior=(a,b)=>{const x=num(a),y=num(b);for(let i=0;i<Math.max(x.length,y.length);i++){if((x[i]||0)!==(y[i]||0))return (x[i]||0)>(y[i]||0);}return false;};
