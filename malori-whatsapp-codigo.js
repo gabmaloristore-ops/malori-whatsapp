@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         malori TCG · WhatsApp (tudo num script só)
 // @namespace    malori-tcg
-// @version      2.79
+// @version      2.80
 // @description  Todos os scripts do WhatsApp da malori TCG num arquivo só: Núcleo (um por vez, /pausa, /status, /cmd), spoiler + Pix/envio + dados de envio, ajuste Pix/frete, lista de clientes, status na planilha, leilão automático, ofertas do grupo (10h, 15h, 19h), Caça Pokémon e /kdpkm.
 // @match        https://web.whatsapp.com/*
 // @grant        GM_xmlhttpRequest
@@ -17,6 +17,7 @@
 // @updateURL    https://raw.githubusercontent.com/gabmaloristore-ops/malori-whatsapp/main/malori-whatsapp-tudo.user.js
 // @downloadURL  https://raw.githubusercontent.com/gabmaloristore-ops/malori-whatsapp/main/malori-whatsapp-tudo.user.js
 // ==/UserScript==
+// v2.80 (09/12/2026): /atualiza (ou /atualizar) no seu chat recarrega o WhatsApp na hora (com o carregador, a recarga já traz o código novo do GitHub).
 // v2.79 (09/12/2026): conferência da foto pela 1ª palavra do nome (Uxie LV.55 ↔ Uxie).
 // v2.78 (09/12/2026): leilão 0.16.1 — foto da Liga CONFERIDA: busca sem o que está entre parênteses no nome ("Nidorina (AR, 30th)" → "Nidorina") e só aceita a imagem se a página/lista da Liga for da carta com esse nome (antes vinha Eevee, Bouffalant, Ariados no lugar). Sem foto certa → a carta não entra no sorteio.
 // v2.77 (09/12/2026): leilão 0.16.0 — no último dia do prazo de pagamento (fim + 7 dias), lembrete no seu PV com quem ainda não pagou (aba Leilões da planilha).
@@ -107,7 +108,7 @@
 
 const U=typeof unsafeWindow!=='undefined'?unsafeWindow:window;
 if(U.__maloriTudo)return;
-const TUDO=U.__maloriTudo={versao:'2.79',partes:{}};
+const TUDO=U.__maloriTudo={versao:'2.80',partes:{}};
 const parte=(nome,fn)=>{try{fn();TUDO.partes[nome]='ok';}catch(e){TUDO.partes[nome]='ERRO: '+e;try{console.error('[malori] parte '+nome+' falhou',e);}catch(x){}}};
 // v2.13: nome que aparece no GRUPO = só o primeiro nome ("Bruna trubby 0770 Ramos" → "Bruna"; "~ João" → "João"; só número → reserva)
 const pNome=(n,reserva)=>{if(n==='Você')return 'Gabriel';const w=String(n||'').replace(/^[~\s]+/,'').split(/\s+/).map(x=>x.replace(/[^\p{L}'-]/gu,'')).find(x=>x.length>=2);return w?w[0].toUpperCase()+w.slice(1).toLowerCase():(reserva||'Alguém');};
@@ -3557,7 +3558,7 @@ O.cmdTick=async()=>{const nu=N();if(!nu||O.rodando)return;
 //  - quando a página abre numa versão nova, avisa no seu chat "(você)".
 //  - /versao no seu chat: mostra a versão rodando e a publicada.
 quandoPronto(()=>parte('Atualização',()=>{
-const W=U,RAW='https://raw.githubusercontent.com/gabmaloristore-ops/malori-whatsapp/main/malori-whatsapp-codigo.js',AQUI='2.79',K='malori_atualiza';
+const W=U,RAW='https://raw.githubusercontent.com/gabmaloristore-ops/malori-whatsapp/main/malori-whatsapp-codigo.js',AQUI='2.80',K='malori_atualiza';
 const sleep=x=>new Promise(r=>setTimeout(r,x));
 const jg=()=>{try{return JSON.parse(localStorage[K]||'{}')}catch(e){return {}}},js=o=>{try{localStorage[K]=JSON.stringify(o)}catch(e){}};
 const num=v=>String(v||'0').split('.').map(x=>parseInt(x)||0),maior=(a,b)=>{const x=num(a),y=num(b);for(let i=0;i<Math.max(x.length,y.length);i++){if((x[i]||0)!==(y[i]||0))return (x[i]||0)>(y[i]||0);}return false;};
@@ -3586,10 +3587,15 @@ const checar=async()=>{let r;try{r=await remota();}catch(e){A.erro=String(e);ret
 A.checar=checar;
 // /versao no seu chat
 let ult='';
-const cmd=async()=>{const nu=W.__nucleo;if(!nu||!nu.previaSelf)return;const p=nu.previaSelf(),c=p.find(t=>/^\/(versao|atualizar)\b/i.test(t));if(!c){ult='';return;}
+const cmd=async()=>{const nu=W.__nucleo;if(!nu||!nu.previaSelf)return;const p=nu.previaSelf(),c=p.find(t=>/^\/(versao|atualizar?)\b/i.test(t));if(!c){ult='';return;}
  const sig=c+'@'+(p.find(t=>/^\d{1,2}:\d{2}$/.test(t))||'');if(sig===ult)return;ult=sig;
  // v2.55: /atualizar abre a tela do Tampermonkey com a versão do GitHub (você clica em Atualizar e recarrega)
- if(/atualizar/i.test(c)){try{W.open(RAW+'?t='+Date.now(),'_blank');}catch(e){}await pv('🤖 Abri a tela do Tampermonkey numa aba nova: clica em Atualizar e depois aperta F5 aqui. (Rodando v'+AQUI+'.)');return;}
+ // v2.80: com o carregador (@require), recarregar já traz o código novo → /atualiza recarrega na hora (espera só a tela ficar livre)
+ if(/^\/atualiza/i.test(c)){let r='?';try{r=await remota();}catch(e){}
+  await pv('🤖 Rodando v'+AQUI+(r!=='?'?' · GitHub v'+r:'')+'. '+(r!=='?'&&!maior(r,AQUI)?'Já está na mais nova, mas recarrego mesmo assim.':'Recarregando pra pegar a versão nova…')+' Depois manda /versao pra conferir.');
+  const o=jg();delete o.tentou;delete o.avisou;js(o);
+  for(let i=0;i<120;i++){const nu=W.__nucleo;if(!nu||(!nu.trava&&!leilaoCritico()))break;await sleep(5000);}
+  await sleep(1500);location.reload();return;}
  const r=await checar();await pv('🤖 Rodando v'+AQUI+' · '+r);};
 setTimeout(()=>{checar().catch(()=>{});setInterval(()=>checar().catch(()=>{}),30*60000);},5*60000);
 setInterval(()=>cmd().catch(()=>{}),8000);
