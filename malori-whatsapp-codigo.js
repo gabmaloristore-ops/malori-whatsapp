@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         malori TCG · WhatsApp (tudo num script só)
 // @namespace    malori-tcg
-// @version      2.81
+// @version      2.82
 // @description  Todos os scripts do WhatsApp da malori TCG num arquivo só: Núcleo (um por vez, /pausa, /status, /cmd), spoiler + Pix/envio + dados de envio, ajuste Pix/frete, lista de clientes, status na planilha, leilão automático, ofertas do grupo (10h, 15h, 19h), Caça Pokémon e /kdpkm.
 // @match        https://web.whatsapp.com/*
 // @grant        GM_xmlhttpRequest
@@ -25,6 +25,7 @@
 // v2.76 (09/12/2026): abrir conversa — se a busca pelo nome inteiro não acha (emoji, "/" no nome, ex.: "🌊 Mar de Cartas/Grifo Geek", "VIT STORE TCG 💎🔥"), busca pelo pedaço de texto do nome e confere pelo título.
 // v2.75 (09/12/2026): atualização sem o Tampermonkey checar — o script instalado vira um carregador (v3.0) que puxa este arquivo (malori-whatsapp-codigo.js) por @require; com "Recursos externos → Intervalo de atualizações: Sempre" no Tampermonkey, a versão nova entra na próxima recarga.
 // v2.74 (09/12/2026): divulgação — no dia da live, a live passa na frente do leilão; VIT, PJ (2 posts/dia) e Biludo (até 5) recebem live E o outro tema no mesmo dia.
+// v2.82 (09/12/2026): leilão 0.17.0 — foto da carta vem primeiro do SITE (cópia no GitHub fotos/cartas + indice.json), Liga só se o site não tiver.
 // v2.73 (09/12/2026): leilão 0.15.0 — automático sai VALENDO; /iniciarleilao aceita idioma (chines, ingles, japones, portugues) e faixa de lance (-20% +10%).
 // v2.72 (08/12/2026): divulgação — Rota 16 TCG só até as 18h.
 // v2.71 (08/12/2026): atualização — no máximo 4 recargas enquanto o Tampermonkey não instala (antes recarregava a cada versão nova); depois avisa no PV.
@@ -109,7 +110,7 @@
 
 const U=typeof unsafeWindow!=='undefined'?unsafeWindow:window;
 if(U.__maloriTudo)return;
-const TUDO=U.__maloriTudo={versao:'2.81',partes:{}};
+const TUDO=U.__maloriTudo={versao:'2.82',partes:{}};
 const parte=(nome,fn)=>{try{fn();TUDO.partes[nome]='ok';}catch(e){TUDO.partes[nome]='ERRO: '+e;try{console.error('[malori] parte '+nome+' falhou',e);}catch(x){}}};
 // v2.13: nome que aparece no GRUPO = só o primeiro nome ("Bruna trubby 0770 Ramos" → "Bruna"; "~ João" → "João"; só número → reserva)
 const pNome=(n,reserva)=>{if(n==='Você')return 'Gabriel';const w=String(n||'').replace(/^[~\s]+/,'').split(/\s+/).map(x=>x.replace(/[^\p{L}'-]/gu,'')).find(x=>x.length>=2);return w?w[0].toUpperCase()+w.slice(1).toLowerCase():(reserva||'Alguém');};
@@ -1118,7 +1119,7 @@ const ABRE_ATRASO_MIN = 30; // abre sozinho só até 30 min depois do horário d
 const AVISO_GRUPO_MIN = 15; // aviso no PV pra fechar o grupo, X min antes do início
 
 if (W.__leilao && W.__leilao.stop) W.__leilao.stop();
-const L = W.__leilao = { VER: '0.16.2' };
+const L = W.__leilao = { VER: '0.17.0' };
 const ms = W.__ms = W.__ms || { busy: false };
 const sleep = x => new Promise(r => setTimeout(r, x));
 const wait = async (fn, t = 8000) => { const s = Date.now(); while (Date.now() - s < t) { const v = fn(); if (v) return v; await sleep(300); } return null; };
@@ -1505,9 +1506,26 @@ const idbGet = async k => { const db = await idb(); return new Promise(r => { co
 const idbPut = async (k, v) => { const db = await idb(); return new Promise(r => { const t = db.transaction('img', 'readwrite'); t.objectStore('img').put(v, k); t.oncomplete = () => r(true); t.onerror = () => r(false); }); };
 const idbClear = async () => { const db = await idb(); return new Promise(r => { const t = db.transaction('img', 'readwrite'); t.objectStore('img').clear(); t.oncomplete = () => r(true); t.onerror = () => r(false); }); };
 L.imgs = {}; L.imgFonte = {};
+// v0.17.0 (09/12): fotos do SITE primeiro. Cópia das fotos do site no GitHub (fotos/cartas/) + indice.json (código → [idioma, arquivo, nome]).
+// Só usa a foto do site se o código bate, o idioma bate (quando conhecido) e o nome do Pokémon aparece no nome do produto.
+const SITE_FOTOS = 'https://raw.githubusercontent.com/gabmaloristore-ops/malori-whatsapp/main/fotos/cartas/';
+L.siteIdx = null;
+L.carregarSiteIdx = async (forcar) => {
+  try { const c = JSON.parse(localStorage.malori_site_idx || 'null'); if (!forcar && c && Date.now() - c.ts < 3 * 3600e3) return (L.siteIdx = c.idx); } catch (e) {}
+  try { const t = await gmText(SITE_FOTOS + 'indice.json?t=' + Date.now()); L.siteIdx = JSON.parse(t); localStorage.malori_site_idx = JSON.stringify({ ts: Date.now(), idx: L.siteIdx }); } catch (e) { console.warn('[leilão] índice de fotos do site:', e); }
+  return L.siteIdx;
+};
+const idiomaChave = v => { const s = String(v || 'PT').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toUpperCase(); return /^(CN|CH|ZH)/.test(s) ? 'CN' : /^(JP|JA)/.test(s) ? 'JP' : /^(EN|IN)/.test(s) ? 'EN' : /^(KR|KO|CO)/.test(s) ? 'KR' : 'PT'; };
+L.fotoSiteDe = k => {
+  const idx = L.siteIdx; if (!idx) return null;
+  const [nome, cod] = L.partes(k), cd = L.cfg().cartas[k], lista = idx[String(cod || '').trim()]; if (!lista) return null;
+  const poke = String(nome).replace(/\(.*?\)/g, ' ').trim().split(/\s+/)[0].toLowerCase(), id = idiomaChave(cd.idioma);
+  const ok = lista.filter(([l, , n]) => idiomaChave(l) === id && (!poke || String(n).toLowerCase().includes(poke)));
+  return ok.length ? SITE_FOTOS + ok[0][1] : null;
+};
 L.fontes = k => {
-  const c = L.cfg(), cd = c.cartas[k], out = [].concat(cd.img || []), cod = L.partes(k)[1];
-  if (c.fotoSite && cod) out.push(c.fotoSite.replace('{cod}', cod.replace(/\//g, '-')));
+  const c = L.cfg(), cd = c.cartas[k], out = [].concat(cd.img || []);
+  const site = L.fotoSiteDe(k); if (site) out.push(site);
   if (cd.ligaImg) out.push(cd.ligaImg);
   return out;
 };
@@ -1563,6 +1581,7 @@ L.img = async k => {
   if (L.imgs[k]) return L.imgs[k];
   const key = L.cfg().n + ';' + k + ';' + L.cfg().cartas[k].nome; let blob = null, fonte = 'cache';
   try { blob = await idbGet(key); } catch (e) {}
+  if (!blob && !L.siteIdx) await L.carregarSiteIdx();
   if (!blob) for (const u of L.fontes(k)) {
     try { blob = await gmBlob(u); fonte = u; try { await idbPut(key, blob); } catch (e) {} break; }
     catch (e) { L.ev({ tipo: 'imagem falhou', carta: k, url: u, msg: String(e) }); }
@@ -1571,7 +1590,7 @@ L.img = async k => {
   L.imgFonte[k] = bmp ? fonte : 'sem imagem'; if (bmp) L.imgs[k] = bmp;
   return bmp;
 };
-L.preparar = async () => { const out = {}; for (const k of L.ks()) { await L.img(k); out[k] = L.imgFonte[k]; } return out; };
+L.preparar = async () => { await L.carregarSiteIdx(); const out = {}; for (const k of L.ks()) { await L.img(k); out[k] = L.imgFonte[k]; } return out; };
 L.limparImagens = async () => { L.imgs = {}; L.imgFonte = {}; await idbClear(); return 'imagens apagadas do cache'; };
 
 // ---------- desenho (canvas) ----------
@@ -3559,7 +3578,7 @@ O.cmdTick=async()=>{const nu=N();if(!nu||O.rodando)return;
 //  - quando a página abre numa versão nova, avisa no seu chat "(você)".
 //  - /versao no seu chat: mostra a versão rodando e a publicada.
 quandoPronto(()=>parte('Atualização',()=>{
-const W=U,RAW='https://raw.githubusercontent.com/gabmaloristore-ops/malori-whatsapp/main/malori-whatsapp-codigo.js',AQUI='2.81',K='malori_atualiza';
+const W=U,RAW='https://raw.githubusercontent.com/gabmaloristore-ops/malori-whatsapp/main/malori-whatsapp-codigo.js',AQUI='2.82',K='malori_atualiza';
 const sleep=x=>new Promise(r=>setTimeout(r,x));
 const jg=()=>{try{return JSON.parse(localStorage[K]||'{}')}catch(e){return {}}},js=o=>{try{localStorage[K]=JSON.stringify(o)}catch(e){}};
 const num=v=>String(v||'0').split('.').map(x=>parseInt(x)||0),maior=(a,b)=>{const x=num(a),y=num(b);for(let i=0;i<Math.max(x.length,y.length);i++){if((x[i]||0)!==(y[i]||0))return (x[i]||0)>(y[i]||0);}return false;};
