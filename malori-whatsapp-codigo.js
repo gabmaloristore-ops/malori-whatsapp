@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         malori TCG · WhatsApp (tudo num script só)
 // @namespace    malori-tcg
-// @version      2.87
+// @version      2.88
 // @description  Todos os scripts do WhatsApp da malori TCG num arquivo só: Núcleo (um por vez, /pausa, /status, /cmd), spoiler + Pix/envio + dados de envio, ajuste Pix/frete, lista de clientes, status na planilha, leilão automático, ofertas do grupo (10h, 15h, 19h), Caça Pokémon e /kdpkm.
 // @match        https://web.whatsapp.com/*
 // @grant        GM_xmlhttpRequest
@@ -25,6 +25,7 @@
 // v2.76 (09/12/2026): abrir conversa — se a busca pelo nome inteiro não acha (emoji, "/" no nome, ex.: "🌊 Mar de Cartas/Grifo Geek", "VIT STORE TCG 💎🔥"), busca pelo pedaço de texto do nome e confere pelo título.
 // v2.75 (09/12/2026): atualização sem o Tampermonkey checar — o script instalado vira um carregador (v3.0) que puxa este arquivo (malori-whatsapp-codigo.js) por @require; com "Recursos externos → Intervalo de atualizações: Sempre" no Tampermonkey, a versão nova entra na próxima recarga.
 // v2.74 (09/12/2026): divulgação — no dia da live, a live passa na frente do leilão; VIT, PJ (2 posts/dia) e Biludo (até 5) recebem live E o outro tema no mesmo dia.
+// v2.88 (10/12/2026): /divulga refazer — refaz o plano de divulgação de hoje dos grupos que ainda não receberam (ex.: plano feito sem leilão, agora tem). Prévia nova + /divulga ok.
 // v2.87 (10/12/2026): /pausa sorteio (ou /pausa auto) para só o sorteio do leilão automático; o leilão que já existe continua normal. /volta sorteio religa.
 // v2.86 (10/12/2026): leilão 0.17.2 — o automático vai pro grupo MALORI TCG (não mais Trubby x Malori). O leilão atual, se ainda não teve spoiler, muda junto.
 // v2.85 (10/12/2026): leilão 0.17.1 — o automático começa sempre 3 dias depois do sorteio, às 20h (sorteio + prévia às 10h; spoiler 2 dias antes do início). Não usa mais terça/sexta.
@@ -114,7 +115,7 @@ const __corpo=function(){
 
 const U=typeof unsafeWindow!=='undefined'?unsafeWindow:window;
 if(U.__maloriTudo)return;
-const TUDO=U.__maloriTudo={versao:'2.87',partes:{}};
+const TUDO=U.__maloriTudo={versao:'2.88',partes:{}};
 const parte=(nome,fn)=>{try{fn();TUDO.partes[nome]='ok';}catch(e){TUDO.partes[nome]='ERRO: '+e;try{console.error('[malori] parte '+nome+' falhou',e);}catch(x){}}};
 // v2.13: nome que aparece no GRUPO = só o primeiro nome ("Bruna trubby 0770 Ramos" → "Bruna"; "~ João" → "João"; só número → reserva)
 const pNome=(n,reserva)=>{if(n==='Você')return 'Gabriel';const w=String(n||'').replace(/^[~\s]+/,'').split(/\s+/).map(x=>x.replace(/[^\p{L}'-]/gu,'')).find(x=>x.length>=2);return w?w[0].toUpperCase()+w.slice(1).toLowerCase():(reserva||'Alguém');};
@@ -432,6 +433,7 @@ N.textoCmds=()=>['🤖 *Comandos dos scripts*','',
  '• /divulga vit ok · libera só esse grupo · /divulga vit cancelar · tira esse grupo hoje',
  '• /parceiros · lista os grupos parceiros, o que cada um libera e como está hoje',
  '• /divulga tudo agora · manda pra todos os parceiros que faltam hoje, 1 por minuto',
+ '• /divulga refazer · refaz o plano de hoje dos grupos que ainda não receberam (ex.: agora tem leilão)',
  '• /divulga vit leilao agora · /divulga biludo live 18h · força um post (temas: leilao, live, grupo, lacrado; "mesmo assim" no fim passa por cima das regras do grupo)',
  '• /live hoje 20h · /live sexta 19h30 · /live 05/12 20h · marca live (divulga 1 a 2 h antes)',
  '• /live cancela · desmarca a live','',
@@ -1123,7 +1125,7 @@ const ABRE_ATRASO_MIN = 30; // abre sozinho só até 30 min depois do horário d
 const AVISO_GRUPO_MIN = 15; // aviso no PV pra fechar o grupo, X min antes do início
 
 if (W.__leilao && W.__leilao.stop) W.__leilao.stop();
-const L = W.__leilao = { VER: '0.17.3' };
+const L = W.__leilao = { VER: '0.17.4' };
 const ms = W.__ms = W.__ms || { busy: false };
 const sleep = x => new Promise(r => setTimeout(r, x));
 const wait = async (fn, t = 8000) => { const s = Date.now(); while (Date.now() - s < t) { const v = fn(); if (v) return v; await sleep(300); } return null; };
@@ -2510,6 +2512,22 @@ L.divCmdTick = async () => {
   const linhas = L.previaSelf(), cmd = linhas.find(t => /^\/divulga\s+\S/i.test(t) && !/^\s*\/divulga\s+(ok|sim|#?\d+)\s*$/i.test(t)); if (!cmd) return null;
   const sig = cmd + ' @' + (linhas.find(t => /^\d{1,2}:\d{2}$/.test(t)) || '');
   if (sig === localStorage.malori_divcmd_ult) return null; localStorage.malori_divcmd_ult = sig; L.ev({ tipo: 'COMANDO', cmd });
+  // v0.17.4 (10/12, Gabriel): /divulga refazer → refaz o plano de hoje dos grupos que AINDA NÃO receberam (ex.: plano feito sem leilão, agora tem leilão).
+  // Os já postados hoje ficam (1 post por dia por grupo). Prévia nova vem no seu PV e precisa de /divulga ok.
+  if (/^\s*\/divulga\s+(refazer|refaz|atualizar|atualiza|recalcular)\s*$/i.test(cmd)) {
+    const dv = L.divGet(), hoje = hojeKey(); if (dv.dia !== hoje) { dv.dia = hoje; dv.plano = {}; }
+    const antes = {}, feitos = []; for (const [g, e] of Object.entries(dv.plano || {})) {
+      if (e.feito) { feitos.push(g); continue; } if (e.desistiu === 'cancelado por você') continue;
+      antes[g] = e.tema; delete dv.plano[g]; }
+    delete dv.pedido; L.divAtualizar(dv); L.divSet(dv);
+    const mud = [], cont = {}; for (const [g, e] of Object.entries(dv.plano)) { if (e.feito) continue; cont[e.tema] = (cont[e.tema] || 0) + 1; if (antes[g] && antes[g] !== e.tema) mud.push(`${g}: ${TEMA_NOME[antes[g]]} → ${TEMA_NOME[e.tema]}`); }
+    const pq = L.divPorqueNao(); L.ev({ tipo: 'DIVULGAÇÃO: /divulga refazer', temas: cont });
+    return L.lock(() => L.pv(['🤖 Divulgação de hoje refeita.',
+      Object.keys(cont).length ? 'Agora: ' + Object.entries(cont).map(([t, n]) => `${TEMA_ICO[t]} ${TEMA_NOME[t]} ${n}`).join(' · ') : 'Nenhum grupo pra mandar hoje.',
+      ...(mud.length ? ['', 'Mudou:', ...mud.slice(0, 25).map(x => '• ' + x)] : []),
+      ...(feitos.length ? ['', `Já receberam hoje (ficam como estão): ${feitos.join(', ')}`] : []),
+      ...(pq ? ['', `⚠️ Leilão ainda não entra: ${pq}. Quando resolver, o plano troca sozinho pro leilão e vem prévia nova.`] : []),
+      '', 'A prévia nova vem em seguida. Libera com /divulga ok.'].join('\n'))); }
   // v0.14.18: /divulga tudo agora → todos os parceiros que ainda não receberam hoje, 1 por minuto, com o melhor tema que cada um libera AGORA
   if (/^\s*\/divulga\s+(tudo|todos)(\s+agora)?\s*$/i.test(cmd)) {
     const dv = L.divGet(), hoje = hojeKey(); if (dv.dia !== hoje) { dv.dia = hoje; dv.plano = {}; }
@@ -3591,7 +3609,7 @@ O.cmdTick=async()=>{const nu=N();if(!nu||O.rodando)return;
 //  - quando a página abre numa versão nova, avisa no seu chat "(você)".
 //  - /versao no seu chat: mostra a versão rodando e a publicada.
 quandoPronto(()=>parte('Atualização',()=>{
-const W=U,RAW='https://raw.githubusercontent.com/gabmaloristore-ops/malori-whatsapp/main/malori-whatsapp-codigo.js',AQUI='2.87',K='malori_atualiza';
+const W=U,RAW='https://raw.githubusercontent.com/gabmaloristore-ops/malori-whatsapp/main/malori-whatsapp-codigo.js',AQUI='2.88',K='malori_atualiza';
 const sleep=x=>new Promise(r=>setTimeout(r,x));
 const jg=()=>{try{return JSON.parse(localStorage[K]||'{}')}catch(e){return {}}},js=o=>{try{localStorage[K]=JSON.stringify(o)}catch(e){}};
 const num=v=>String(v||'0').split('.').map(x=>parseInt(x)||0),maior=(a,b)=>{const x=num(a),y=num(b);for(let i=0;i<Math.max(x.length,y.length);i++){if((x[i]||0)!==(y[i]||0))return (x[i]||0)>(y[i]||0);}return false;};
