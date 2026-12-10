@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         malori TCG · WhatsApp (tudo num script só)
 // @namespace    malori-tcg
-// @version      2.88
+// @version      2.89
 // @description  Todos os scripts do WhatsApp da malori TCG num arquivo só: Núcleo (um por vez, /pausa, /status, /cmd), spoiler + Pix/envio + dados de envio, ajuste Pix/frete, lista de clientes, status na planilha, leilão automático, ofertas do grupo (10h, 15h, 19h), Caça Pokémon e /kdpkm.
 // @match        https://web.whatsapp.com/*
 // @grant        GM_xmlhttpRequest
@@ -25,6 +25,7 @@
 // v2.76 (09/12/2026): abrir conversa — se a busca pelo nome inteiro não acha (emoji, "/" no nome, ex.: "🌊 Mar de Cartas/Grifo Geek", "VIT STORE TCG 💎🔥"), busca pelo pedaço de texto do nome e confere pelo título.
 // v2.75 (09/12/2026): atualização sem o Tampermonkey checar — o script instalado vira um carregador (v3.0) que puxa este arquivo (malori-whatsapp-codigo.js) por @require; com "Recursos externos → Intervalo de atualizações: Sempre" no Tampermonkey, a versão nova entra na próxima recarga.
 // v2.74 (09/12/2026): divulgação — no dia da live, a live passa na frente do leilão; VIT, PJ (2 posts/dia) e Biludo (até 5) recebem live E o outro tema no mesmo dia.
+// v2.89 (10/12/2026): divulgação — + parceiro Kingdom TCG Store (grupo MERCADO DO REINO da comunidade), 1x/dia, leilão e nosso grupo.
 // v2.88 (10/12/2026): /divulga refazer — refaz o plano de divulgação de hoje dos grupos que ainda não receberam (ex.: plano feito sem leilão, agora tem). Prévia nova + /divulga ok.
 // v2.87 (10/12/2026): /pausa sorteio (ou /pausa auto) para só o sorteio do leilão automático; o leilão que já existe continua normal. /volta sorteio religa.
 // v2.86 (10/12/2026): leilão 0.17.2 — o automático vai pro grupo MALORI TCG (não mais Trubby x Malori). O leilão atual, se ainda não teve spoiler, muda junto.
@@ -2278,7 +2279,8 @@ const PARCEIROS = [
   { t: 'ARREMATES TCG', k: 'arremates', busca: 'arremates', pode: 'gl', de: 10, ate: 18, dias: [1, 2, 3, 4, 5] }, { t: 'AmourahTCG', k: 'amourahtcg 24h grupo 2', tem: 'leilao', busca: 'amourah', pode: 'gl', de: 10, ate: 18, dias: [1, 2, 3, 4, 5, 6] },
   { t: 'Taberna Chapéu de palha', k: 'taberna chapeu', pode: 'glvc' },
   { t: 'Mar de Cartas', k: 'mar de cartas', busca: 'mar de cartas', pode: 'glv', de: 10, ate: 18, dias: [1, 2, 3, 4, 5] }, { t: 'Buba Card Store', k: 'buba', pode: 'glv', de: 10, ate: 18, dias: [1, 2, 3, 4, 5] },
-  { t: '[ARX] Pokémon TCG - Leilões', k: 'arx pokemon', busca: 'arx', pode: 'gl' }];
+  { t: '[ARX] Pokémon TCG - Leilões', k: 'arx pokemon', busca: 'arx', pode: 'gl' },
+  { t: 'MERCADO DO REINO', k: 'mercado do reino', busca: 'reino', pode: 'gl' }]; // v2.89: Kingdom TCG Store (comunidade), 1x/dia, leilão e nosso grupo
 const chaveN = s => String(s || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^\p{L}\p{N} ]/gu, ' ').replace(/\s+/g, ' ').trim();
 // acha o nome atual do grupo pela chave: busca na lista de conversas; se achar mais de um grupo diferente, não arrisca
 L.acharParceiro = async p => {
