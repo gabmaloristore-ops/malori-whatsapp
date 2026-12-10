@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         malori TCG · WhatsApp (tudo num script só)
 // @namespace    malori-tcg
-// @version      2.80
+// @version      2.81
 // @description  Todos os scripts do WhatsApp da malori TCG num arquivo só: Núcleo (um por vez, /pausa, /status, /cmd), spoiler + Pix/envio + dados de envio, ajuste Pix/frete, lista de clientes, status na planilha, leilão automático, ofertas do grupo (10h, 15h, 19h), Caça Pokémon e /kdpkm.
 // @match        https://web.whatsapp.com/*
 // @grant        GM_xmlhttpRequest
@@ -17,6 +17,7 @@
 // @updateURL    https://raw.githubusercontent.com/gabmaloristore-ops/malori-whatsapp/main/malori-whatsapp-tudo.user.js
 // @downloadURL  https://raw.githubusercontent.com/gabmaloristore-ops/malori-whatsapp/main/malori-whatsapp-tudo.user.js
 // ==/UserScript==
+// v2.81 (09/12/2026): foto da Liga em página de lista: só imagem de carta (pokemon_bkp/cd/), e o nome tem que estar DEPOIS da imagem (antes pegava o ícone da edição: Arceus/Uxie viraram ícone, Meloetta virou "BLK").
 // v2.80 (09/12/2026): /atualiza (ou /atualizar) no seu chat recarrega o WhatsApp na hora (com o carregador, a recarga já traz o código novo do GitHub).
 // v2.79 (09/12/2026): conferência da foto pela 1ª palavra do nome (Uxie LV.55 ↔ Uxie).
 // v2.78 (09/12/2026): leilão 0.16.1 — foto da Liga CONFERIDA: busca sem o que está entre parênteses no nome ("Nidorina (AR, 30th)" → "Nidorina") e só aceita a imagem se a página/lista da Liga for da carta com esse nome (antes vinha Eevee, Bouffalant, Ariados no lugar). Sem foto certa → a carta não entra no sorteio.
@@ -108,7 +109,7 @@
 
 const U=typeof unsafeWindow!=='undefined'?unsafeWindow:window;
 if(U.__maloriTudo)return;
-const TUDO=U.__maloriTudo={versao:'2.80',partes:{}};
+const TUDO=U.__maloriTudo={versao:'2.81',partes:{}};
 const parte=(nome,fn)=>{try{fn();TUDO.partes[nome]='ok';}catch(e){TUDO.partes[nome]='ERRO: '+e;try{console.error('[malori] parte '+nome+' falhou',e);}catch(x){}}};
 // v2.13: nome que aparece no GRUPO = só o primeiro nome ("Bruna trubby 0770 Ramos" → "Bruna"; "~ João" → "João"; só número → reserva)
 const pNome=(n,reserva)=>{if(n==='Você')return 'Gabriel';const w=String(n||'').replace(/^[~\s]+/,'').split(/\s+/).map(x=>x.replace(/[^\p{L}'-]/gu,'')).find(x=>x.length>=2);return w?w[0].toUpperCase()+w.slice(1).toLowerCase():(reserva||'Alguém');};
@@ -1117,7 +1118,7 @@ const ABRE_ATRASO_MIN = 30; // abre sozinho só até 30 min depois do horário d
 const AVISO_GRUPO_MIN = 15; // aviso no PV pra fechar o grupo, X min antes do início
 
 if (W.__leilao && W.__leilao.stop) W.__leilao.stop();
-const L = W.__leilao = { VER: '0.16.1' };
+const L = W.__leilao = { VER: '0.16.2' };
 const ms = W.__ms = W.__ms || { busy: false };
 const sleep = x => new Promise(r => setTimeout(r, x));
 const wait = async (fn, t = 8000) => { const s = Date.now(); while (Date.now() - s < t) { const v = fn(); if (v) return v; await sleep(300); } return null; };
@@ -1546,8 +1547,8 @@ L.ligaImgDe = async (carta, cod) => {
       const tit = ((h.match(/<title>([^<]*)/i) || [])[1] || '').replace(/&amp;/g, '&');
       if (/^\s*Busca/i.test(tit) || !h.includes('container-zoom')) {
         // página de LISTA (a Liga não tem a carta exata com esse código): só aceita imagem cujo trecho tenha o nome da carta
-        const re = /(\/\/repositorio\.sbrauble\.com\/arquivos\/in\/[^'")\s]+\.(?:jpg|png|webp))/gi, ms = [...h.matchAll(re)];
-        for (let j = 0; j < ms.length; j++) { const tr = h.slice(Math.max(0, ms[j].index - 600), j + 1 < ms.length ? ms[j + 1].index : ms[j].index + 1500).replace(/<[^>]+>/g, ' ');
+        const corpo = h.slice(Math.max(0, h.search(/Itens encontrados/i))), re = /(\/\/repositorio\.sbrauble\.com\/arquivos\/in\/pokemon_bkp\/cd\/[^'")\s]+\.(?:jpg|png|webp))/gi, ms = [...corpo.matchAll(re)].filter((m, j, a) => !j || m[1] !== a[j - 1][1]);
+        for (let j = 0; j < ms.length; j++) { const ate = j + 1 < ms.length ? ms[j + 1].index : ms[j].index + 6000, lc = corpo.toLowerCase().indexOf('lista de compras', ms[j].index), tr = corpo.slice(ms[j].index, lc > 0 && lc < ate ? lc : ate).replace(/<[^>]+>/g, ' ');
           if (bate(tr) && tr.includes(String(cod).split('/')[0])) return 'https:' + ms[j][1]; }
         L.ev({ tipo: 'Liga: carta não encontrada (lista sem essa carta)', carta: cartaOrig, cod }); return null; }
       if (!bate(tit)) { L.ev({ tipo: 'Liga: página é de outra carta', carta: cartaOrig, cod, pagina: tit.slice(0, 80) }); return null; }
@@ -3558,7 +3559,7 @@ O.cmdTick=async()=>{const nu=N();if(!nu||O.rodando)return;
 //  - quando a página abre numa versão nova, avisa no seu chat "(você)".
 //  - /versao no seu chat: mostra a versão rodando e a publicada.
 quandoPronto(()=>parte('Atualização',()=>{
-const W=U,RAW='https://raw.githubusercontent.com/gabmaloristore-ops/malori-whatsapp/main/malori-whatsapp-codigo.js',AQUI='2.80',K='malori_atualiza';
+const W=U,RAW='https://raw.githubusercontent.com/gabmaloristore-ops/malori-whatsapp/main/malori-whatsapp-codigo.js',AQUI='2.81',K='malori_atualiza';
 const sleep=x=>new Promise(r=>setTimeout(r,x));
 const jg=()=>{try{return JSON.parse(localStorage[K]||'{}')}catch(e){return {}}},js=o=>{try{localStorage[K]=JSON.stringify(o)}catch(e){}};
 const num=v=>String(v||'0').split('.').map(x=>parseInt(x)||0),maior=(a,b)=>{const x=num(a),y=num(b);for(let i=0;i<Math.max(x.length,y.length);i++){if((x[i]||0)!==(y[i]||0))return (x[i]||0)>(y[i]||0);}return false;};
