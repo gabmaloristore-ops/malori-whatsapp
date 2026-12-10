@@ -1531,7 +1531,7 @@ const LIGA_EDICAO = [
 L.ligaImgDe = async (carta, cod) => {
   // v0.16.1: nome sem parênteses e conferência do nome na página da Liga
   const cartaOrig = carta; carta = String(carta || '').replace(/\s*\([^)]*\)/g, '').replace(/\s+/g, ' ').trim() || String(cartaOrig || '');
-  const alvo = chaveN(carta), bate = txt => chaveN(txt).includes(alvo);
+  const alvo = chaveN(carta).split(' ')[0] || chaveN(carta), bate = txt => (' ' + chaveN(txt) + ' ').includes(' ' + alvo + ' '); // 1ª palavra (nome do Pokémon): "Uxie LV.55" ↔ "Uxie", "Arceus VSTAR" ↔ "Arceus-VSTAR"
   for (let i = 0; i < 3; i++) {
     const esp = (L.ultLiga || 0) + 1200 - Date.now(); if (esp > 0) await sleep(esp); L.ultLiga = Date.now();
     try { const h = await gmText(L.ligaPage(carta, cod));
