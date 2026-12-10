@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         malori TCG · WhatsApp (tudo num script só)
 // @namespace    malori-tcg
-// @version      2.83
+// @version      2.84
 // @description  Todos os scripts do WhatsApp da malori TCG num arquivo só: Núcleo (um por vez, /pausa, /status, /cmd), spoiler + Pix/envio + dados de envio, ajuste Pix/frete, lista de clientes, status na planilha, leilão automático, ofertas do grupo (10h, 15h, 19h), Caça Pokémon e /kdpkm.
 // @match        https://web.whatsapp.com/*
 // @grant        GM_xmlhttpRequest
@@ -25,7 +25,7 @@
 // v2.76 (09/12/2026): abrir conversa — se a busca pelo nome inteiro não acha (emoji, "/" no nome, ex.: "🌊 Mar de Cartas/Grifo Geek", "VIT STORE TCG 💎🔥"), busca pelo pedaço de texto do nome e confere pelo título.
 // v2.75 (09/12/2026): atualização sem o Tampermonkey checar — o script instalado vira um carregador (v3.0) que puxa este arquivo (malori-whatsapp-codigo.js) por @require; com "Recursos externos → Intervalo de atualizações: Sempre" no Tampermonkey, a versão nova entra na próxima recarga.
 // v2.74 (09/12/2026): divulgação — no dia da live, a live passa na frente do leilão; VIT, PJ (2 posts/dia) e Biludo (até 5) recebem live E o outro tema no mesmo dia.
-// v2.83 (09/12/2026): atualização não depende mais do Tampermonkey — ao abrir, o script busca a versão do GitHub e roda ela se for mais nova; checa a cada 5 min (era 30); /atualiza recarrega sempre.
+// v2.84 (09/12/2026): checa o GitHub a cada 5 min (era 30) e, se recarregou e a versão não entrou, tenta de novo em 10 min (era 30). /atualiza e /atualizar funcionam (a v2.79 só entendia /atualizar). A busca-e-roda da v2.83 foi tirada (CSP do WhatsApp bloqueia eval).
 // v2.82 (09/12/2026): leilão 0.17.0 — foto da carta vem primeiro do SITE (cópia no GitHub fotos/cartas + indice.json), Liga só se o site não tiver.
 // v2.73 (09/12/2026): leilão 0.15.0 — automático sai VALENDO; /iniciarleilao aceita idioma (chines, ingles, japones, portugues) e faixa de lance (-20% +10%).
 // v2.72 (08/12/2026): divulgação — Rota 16 TCG só até as 18h.
@@ -111,7 +111,7 @@ const __corpo=function(){
 
 const U=typeof unsafeWindow!=='undefined'?unsafeWindow:window;
 if(U.__maloriTudo)return;
-const TUDO=U.__maloriTudo={versao:'2.83',partes:{}};
+const TUDO=U.__maloriTudo={versao:'2.84',partes:{}};
 const parte=(nome,fn)=>{try{fn();TUDO.partes[nome]='ok';}catch(e){TUDO.partes[nome]='ERRO: '+e;try{console.error('[malori] parte '+nome+' falhou',e);}catch(x){}}};
 // v2.13: nome que aparece no GRUPO = só o primeiro nome ("Bruna trubby 0770 Ramos" → "Bruna"; "~ João" → "João"; só número → reserva)
 const pNome=(n,reserva)=>{if(n==='Você')return 'Gabriel';const w=String(n||'').replace(/^[~\s]+/,'').split(/\s+/).map(x=>x.replace(/[^\p{L}'-]/gu,'')).find(x=>x.length>=2);return w?w[0].toUpperCase()+w.slice(1).toLowerCase():(reserva||'Alguém');};
@@ -3579,7 +3579,7 @@ O.cmdTick=async()=>{const nu=N();if(!nu||O.rodando)return;
 //  - quando a página abre numa versão nova, avisa no seu chat "(você)".
 //  - /versao no seu chat: mostra a versão rodando e a publicada.
 quandoPronto(()=>parte('Atualização',()=>{
-const W=U,RAW='https://raw.githubusercontent.com/gabmaloristore-ops/malori-whatsapp/main/malori-whatsapp-codigo.js',AQUI='2.83',K='malori_atualiza';
+const W=U,RAW='https://raw.githubusercontent.com/gabmaloristore-ops/malori-whatsapp/main/malori-whatsapp-codigo.js',AQUI='2.84',K='malori_atualiza';
 const sleep=x=>new Promise(r=>setTimeout(r,x));
 const jg=()=>{try{return JSON.parse(localStorage[K]||'{}')}catch(e){return {}}},js=o=>{try{localStorage[K]=JSON.stringify(o)}catch(e){}};
 const num=v=>String(v||'0').split('.').map(x=>parseInt(x)||0),maior=(a,b)=>{const x=num(a),y=num(b);for(let i=0;i<Math.max(x.length,y.length);i++){if((x[i]||0)!==(y[i]||0))return (x[i]||0)>(y[i]||0);}return false;};
@@ -4339,28 +4339,4 @@ ev('script carregado (v1.4 · lista com '+lista().length+' Pokémon · foto '+(C
 });
 });
 };
-// ======== AUTO-CARREGAR (v2.83) ========
-// Não depende mais do Tampermonkey baixar o @require de novo: ao abrir o WhatsApp, esta cópia busca no GitHub a versão publicada.
-// Se a do GitHub for mais nova, roda ELA no lugar desta (e guarda no navegador pra próxima vez). Se der erro/demorar, roda esta mesma.
-(function(){
- const U=typeof unsafeWindow!=='undefined'?unsafeWindow:window;
- if(U.__maloriBoot){__corpo();return;} // já sou a cópia baixada
- U.__maloriBoot={de:'2.83'};
- const RAW='https://raw.githubusercontent.com/gabmaloristore-ops/malori-whatsapp/main/malori-whatsapp-codigo.js';
- const verDe=t=>(String(t||'').match(/@version\s+(\S+)/)||[])[1]||'0';
- const num=v=>String(v).split('.').map(x=>parseInt(x)||0),maior=(a,b)=>{const x=num(a),y=num(b);for(let i=0;i<Math.max(x.length,y.length);i++){if((x[i]||0)!==(y[i]||0))return (x[i]||0)>(y[i]||0);}return false;};
- const MEU=verDe('// @version      2.83');
- const rodar=(cod,ori)=>{try{new Function('GM_xmlhttpRequest','unsafeWindow',cod)(typeof GM_xmlhttpRequest!=='undefined'?GM_xmlhttpRequest:undefined,U);U.__maloriBoot.rodando=verDe(cod);U.__maloriBoot.fonte=ori;return true;}catch(e){U.__maloriBoot.erro=String(e);try{console.error('[malori] não consegui rodar a versão baixada',e);}catch(x){}return false;}};
- let feito=false;const fim=(cod,ori)=>{if(feito)return;feito=true;
-  if(cod&&maior(verDe(cod),MEU)&&rodar(cod,ori))return;
-  U.__maloriBoot.rodando=MEU;U.__maloriBoot.fonte='instalada';__corpo();};
- // cópia guardada (mais nova que a instalada) serve se o GitHub não responder
- let guard=null;try{guard=localStorage.malori_codigo_cache||null;}catch(e){}
- const t=setTimeout(()=>fim(guard,'guardada'),10000);
- if(typeof GM_xmlhttpRequest==='undefined'){clearTimeout(t);fim(guard,'guardada');return;}
- GM_xmlhttpRequest({method:'GET',url:RAW+'?t='+Date.now(),timeout:9000,headers:{'Cache-Control':'no-cache'},
-  onload:r=>{clearTimeout(t);const c=r.status===200?String(r.responseText||''):'';
-   if(c&&/@version/.test(c)&&c.length>100000){try{if(maior(verDe(c),MEU))localStorage.malori_codigo_cache=c;else delete localStorage.malori_codigo_cache;}catch(e){}fim(c,'github');}
-   else fim(guard,'guardada');},
-  onerror:()=>{clearTimeout(t);fim(guard,'guardada');},ontimeout:()=>{clearTimeout(t);fim(guard,'guardada');}});
-})();
+__corpo();
