@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         malori TCG · WhatsApp (tudo num script só)
 // @namespace    malori-tcg
-// @version      2.86
+// @version      2.87
 // @description  Todos os scripts do WhatsApp da malori TCG num arquivo só: Núcleo (um por vez, /pausa, /status, /cmd), spoiler + Pix/envio + dados de envio, ajuste Pix/frete, lista de clientes, status na planilha, leilão automático, ofertas do grupo (10h, 15h, 19h), Caça Pokémon e /kdpkm.
 // @match        https://web.whatsapp.com/*
 // @grant        GM_xmlhttpRequest
@@ -25,6 +25,7 @@
 // v2.76 (09/12/2026): abrir conversa — se a busca pelo nome inteiro não acha (emoji, "/" no nome, ex.: "🌊 Mar de Cartas/Grifo Geek", "VIT STORE TCG 💎🔥"), busca pelo pedaço de texto do nome e confere pelo título.
 // v2.75 (09/12/2026): atualização sem o Tampermonkey checar — o script instalado vira um carregador (v3.0) que puxa este arquivo (malori-whatsapp-codigo.js) por @require; com "Recursos externos → Intervalo de atualizações: Sempre" no Tampermonkey, a versão nova entra na próxima recarga.
 // v2.74 (09/12/2026): divulgação — no dia da live, a live passa na frente do leilão; VIT, PJ (2 posts/dia) e Biludo (até 5) recebem live E o outro tema no mesmo dia.
+// v2.87 (10/12/2026): /pausa sorteio (ou /pausa auto) para só o sorteio do leilão automático; o leilão que já existe continua normal. /volta sorteio religa.
 // v2.86 (10/12/2026): leilão 0.17.2 — o automático vai pro grupo MALORI TCG (não mais Trubby x Malori). O leilão atual, se ainda não teve spoiler, muda junto.
 // v2.85 (10/12/2026): leilão 0.17.1 — o automático começa sempre 3 dias depois do sorteio, às 20h (sorteio + prévia às 10h; spoiler 2 dias antes do início). Não usa mais terça/sexta.
 // v2.84 (09/12/2026): checa o GitHub a cada 5 min (era 30) e, se recarregou e a versão não entrou, tenta de novo em 10 min (era 30). /atualiza e /atualizar funcionam (a v2.79 só entendia /atualizar). A busca-e-roda da v2.83 foi tirada (CSP do WhatsApp bloqueia eval).
@@ -113,7 +114,7 @@ const __corpo=function(){
 
 const U=typeof unsafeWindow!=='undefined'?unsafeWindow:window;
 if(U.__maloriTudo)return;
-const TUDO=U.__maloriTudo={versao:'2.86',partes:{}};
+const TUDO=U.__maloriTudo={versao:'2.87',partes:{}};
 const parte=(nome,fn)=>{try{fn();TUDO.partes[nome]='ok';}catch(e){TUDO.partes[nome]='ERRO: '+e;try{console.error('[malori] parte '+nome+' falhou',e);}catch(x){}}};
 // v2.13: nome que aparece no GRUPO = só o primeiro nome ("Bruna trubby 0770 Ramos" → "Bruna"; "~ João" → "João"; só número → reserva)
 const pNome=(n,reserva)=>{if(n==='Você')return 'Gabriel';const w=String(n||'').replace(/^[~\s]+/,'').split(/\s+/).map(x=>x.replace(/[^\p{L}'-]/gu,'')).find(x=>x.length>=2);return w?w[0].toUpperCase()+w.slice(1).toLowerCase():(reserva||'Alguém');};
@@ -240,7 +241,7 @@ const ms=W.__ms=W.__ms||{};
 ms.__nucleo=true;
 const PRIO={nucleo:0,leilao:1,spoiler:2,pix:3,kdpkm:4,caca:4};
 const MAXMIN={nucleo:15,leilao:90,spoiler:10,pix:5,kdpkm:8,caca:12};
-const NOME={nucleo:'núcleo',leilao:'leilão',spoiler:'spoiler',pix:'Pix/envio',kdpkm:'jogo /kdpkm',caca:'Caça Pokémon',divulga:'divulgação nos parceiros',oferta:'ofertas do grupo'};
+const NOME={nucleo:'núcleo',leilao:'leilão',sorteio:'sorteio automático do leilão',spoiler:'spoiler',pix:'Pix/envio',kdpkm:'jogo /kdpkm',caca:'Caça Pokémon',divulga:'divulgação nos parceiros',oferta:'ofertas do grupo'};
 const DESEJO_MS=45000; // quem pediu a tela e não conseguiu fica na fila por 45 s (renova a cada tentativa)
 const agora=()=>Date.now();
 const sleep=x=>new Promise(r=>setTimeout(r,x));
@@ -263,8 +264,8 @@ const naFrente=(dono,prio)=>{const t=agora();for(const d of Object.keys(N.desejo
 N.pausa=()=>{const p=jget('malori_nucleo_pausa',null);if(p&&p.ate>agora())return p;if(p)localStorage.removeItem('malori_nucleo_pausa');return null;};
 N.pausado=()=>!!N.pausa();
 // v1.2: pausa por parte. {dono:{desde,ate(null = até /volta),via}}
-const ALIAS={leilao:'leilao',leiloes:'leilao',divulga:'divulga',divulgacao:'divulga',parceiros:'divulga',oferta:'oferta',ofertas:'oferta',spoiler:'spoiler',pix:'pix',envio:'pix',auto:'pix',caca:'caca',cacapokemon:'caca',kdpkm:'kdpkm',jogo:'kdpkm',quemeessepokemon:'kdpkm'};
-N.PARTES=['leilao','divulga','oferta','spoiler','pix','caca','kdpkm'];
+const ALIAS={leilao:'leilao',leiloes:'leilao',divulga:'divulga',divulgacao:'divulga',parceiros:'divulga',oferta:'oferta',ofertas:'oferta',spoiler:'spoiler',pix:'pix',envio:'pix',auto:'sorteio',sorteio:'sorteio',sorteioauto:'sorteio',leilaoauto:'sorteio',automatico:'sorteio',caca:'caca',cacapokemon:'caca',kdpkm:'kdpkm',jogo:'kdpkm',quemeessepokemon:'kdpkm'};
+N.PARTES=['leilao','sorteio','divulga','oferta','spoiler','pix','caca','kdpkm'];
 N.parteDe=t=>ALIAS[String(t||'').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g,'').replace(/[^a-z]/g,'')]||null;
 N.pausas=()=>{const p=jget('malori_nucleo_pausas',{}),o={};let mudou=false;for(const d in p){if(p[d]&&(p[d].ate==null||p[d].ate>agora()))o[d]=p[d];else mudou=true;}if(mudou)jset('malori_nucleo_pausas',o);return o;};
 N.parado=d=>!!N.pausas()[d];
@@ -414,7 +415,7 @@ N.textoCmds=()=>['🤖 *Comandos dos scripts*','',
  '• /status · como estão os scripts',
  '• /pausa · /pausa 30min · /pausa 2h · pausa tudo (padrão 1 h)',
  '• /pausa caca · /pausa leilao 2h · para só uma parte (sem tempo = até /volta dela)',
- '   partes: leilao, divulga, spoiler, pix, caca, kdpkm',
+ '   partes: leilao, sorteio (só o leilão automático: não sorteia leilão novo), divulga, spoiler, pix, caca, kdpkm',
  '• /volta caca · religa só essa parte',
  '• /volta · religa tudo',
  '• /cmd · esta lista','',
@@ -1122,7 +1123,7 @@ const ABRE_ATRASO_MIN = 30; // abre sozinho só até 30 min depois do horário d
 const AVISO_GRUPO_MIN = 15; // aviso no PV pra fechar o grupo, X min antes do início
 
 if (W.__leilao && W.__leilao.stop) W.__leilao.stop();
-const L = W.__leilao = { VER: '0.17.2' };
+const L = W.__leilao = { VER: '0.17.3' };
 const ms = W.__ms = W.__ms || { busy: false };
 const sleep = x => new Promise(r => setTimeout(r, x));
 const wait = async (fn, t = 8000) => { const s = Date.now(); while (Date.now() - s < t) { const v = fn(); if (v) return v; await sleep(300); } return null; };
@@ -2105,6 +2106,7 @@ L.autoTick = async () => {
     return 'cancelado';
   }
   if (+(localStorage.malori_auto_espera || 0) > agora) return null; // v0.14.16
+  if (W.__nucleo && W.__nucleo.parado && W.__nucleo.parado('sorteio')) return 'sorteio automático pausado (/volta sorteio)'; // v0.17.3
   const A = L.auto();
   // teste rápido novo: se o leilão atual é um teste rápido que ainda não abriu, cancela ele e monta o novo
   if (A.rapido && localStorage.malori_leilao_rapido_feito !== A.rapido.id && c.rapido && l.n === c.n && !(l.post || {}).comecou && !l.cancelado) {
@@ -3589,7 +3591,7 @@ O.cmdTick=async()=>{const nu=N();if(!nu||O.rodando)return;
 //  - quando a página abre numa versão nova, avisa no seu chat "(você)".
 //  - /versao no seu chat: mostra a versão rodando e a publicada.
 quandoPronto(()=>parte('Atualização',()=>{
-const W=U,RAW='https://raw.githubusercontent.com/gabmaloristore-ops/malori-whatsapp/main/malori-whatsapp-codigo.js',AQUI='2.86',K='malori_atualiza';
+const W=U,RAW='https://raw.githubusercontent.com/gabmaloristore-ops/malori-whatsapp/main/malori-whatsapp-codigo.js',AQUI='2.87',K='malori_atualiza';
 const sleep=x=>new Promise(r=>setTimeout(r,x));
 const jg=()=>{try{return JSON.parse(localStorage[K]||'{}')}catch(e){return {}}},js=o=>{try{localStorage[K]=JSON.stringify(o)}catch(e){}};
 const num=v=>String(v||'0').split('.').map(x=>parseInt(x)||0),maior=(a,b)=>{const x=num(a),y=num(b);for(let i=0;i<Math.max(x.length,y.length);i++){if((x[i]||0)!==(y[i]||0))return (x[i]||0)>(y[i]||0);}return false;};
