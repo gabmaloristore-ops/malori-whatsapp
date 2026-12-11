@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         malori TCG · WhatsApp (tudo num script só)
 // @namespace    malori-tcg
-// @version      2.92
+// @version      2.93
 // @description  Todos os scripts do WhatsApp da malori TCG num arquivo só: Núcleo (um por vez, /pausa, /status, /cmd), spoiler + Pix/envio + dados de envio, ajuste Pix/frete, lista de clientes, status na planilha, leilão automático, ofertas do grupo (10h, 15h, 19h), Caça Pokémon e /kdpkm.
 // @match        https://web.whatsapp.com/*
 // @grant        GM_xmlhttpRequest
@@ -25,6 +25,7 @@
 // v2.76 (09/12/2026): abrir conversa — se a busca pelo nome inteiro não acha (emoji, "/" no nome, ex.: "🌊 Mar de Cartas/Grifo Geek", "VIT STORE TCG 💎🔥"), busca pelo pedaço de texto do nome e confere pelo título.
 // v2.75 (09/12/2026): atualização sem o Tampermonkey checar — o script instalado vira um carregador (v3.0) que puxa este arquivo (malori-whatsapp-codigo.js) por @require; com "Recursos externos → Intervalo de atualizações: Sempre" no Tampermonkey, a versão nova entra na próxima recarga.
 // v2.74 (09/12/2026): divulgação — no dia da live, a live passa na frente do leilão; VIT, PJ (2 posts/dia) e Biludo (até 5) recebem live E o outro tema no mesmo dia.
+// v2.93 (10/12/2026): /etiqueta enviar fulano → prévia no seu PV da mensagem automática com o rastreio; /etiqueta ok manda no privado do cliente (número da aba Clientes).
 // v2.92 (10/12/2026): /etiqueta — caixas com nome (/etiqueta caixa lacrado 10x15x20 0.5; depois /etiqueta fulano 300 lacrado) ou medidas no fim do comando. 2x11x16 0.1 continua o padrão das cartas.
 // v2.91 (10/12/2026): leilão 0.18.0 — /etiqueta: cria etiqueta da SuperFrete no carrinho (API oficial) com dados da aba Clientes e declaração de conteúdo; não paga; avisa rastreio + PDF depois de paga.
 // v2.90 (10/12/2026): conserta o loop de recarga — a v2.89 tinha @version 2.89 mas AQUI/versao 2.88. Agora a versão rodando vem do @version lido pelo carregador 4.0.
@@ -119,7 +120,7 @@ const __corpo=function(){
 
 const U=typeof unsafeWindow!=='undefined'?unsafeWindow:window;
 if(U.__maloriTudo)return;
-const TUDO=U.__maloriTudo={versao:((U.__maloriCarregador||{}).codigo)||'2.92',partes:{}};
+const TUDO=U.__maloriTudo={versao:((U.__maloriCarregador||{}).codigo)||'2.93',partes:{}};
 const parte=(nome,fn)=>{try{fn();TUDO.partes[nome]='ok';}catch(e){TUDO.partes[nome]='ERRO: '+e;try{console.error('[malori] parte '+nome+' falhou',e);}catch(x){}}};
 // v2.13: nome que aparece no GRUPO = só o primeiro nome ("Bruna trubby 0770 Ramos" → "Bruna"; "~ João" → "João"; só número → reserva)
 const pNome=(n,reserva)=>{if(n==='Você')return 'Gabriel';const w=String(n||'').replace(/^[~\s]+/,'').split(/\s+/).map(x=>x.replace(/[^\p{L}'-]/gu,'')).find(x=>x.length>=2);return w?w[0].toUpperCase()+w.slice(1).toLowerCase():(reserva||'Alguém');};
@@ -193,6 +194,13 @@ H.pvMembro=async(grupo,nome,txt)=>{const g=H.chat(grupo),C=mod('WAWebCollections
  if(!chat){const fk=F&&Object.keys(F).find(k=>/create/i.test(k));if(!fk)throw 'sem função pra abrir conversa';const r=await F[fk](WF.createWid(hits[0].id._serialized));chat=r&&(r.chat||r);}
  if(!chat)throw 'não abri a conversa';
  const r=await M.sendTextMsgToChat(chat,H.fim(txt));if(!r||r.messageSendResult!=='OK')throw 'envio não confirmado ('+String(JSON.stringify(r)).slice(0,80)+')';return true;};
+ // v2.93: manda no privado de um NÚMERO (com DDD; sem +55 assume Brasil). Abre a conversa se não existir.
+ H.pvNumero=async(numero,txt)=>{const C=mod('WAWebCollections'),M=mod('WAWebSendTextMsgChatAction'),F=mod('WAWebFindChatAction'),WF=mod('WAWebWidFactory');
+  let d=String(numero||'').replace(/\D/g,'');if(!/^\+/.test(String(numero).trim())&&(d.length===10||d.length===11))d='55'+d;if(d.length<10)throw 'número inválido ('+numero+')';
+  const wid=WF.createWid(d+'@c.us');let chat=C.Chat.get(wid);
+  if(!chat){const fk=F&&Object.keys(F).find(k=>/create/i.test(k));if(!fk)throw 'sem função pra abrir conversa';const r=await F[fk](wid);chat=r&&(r.chat||r);}
+  if(!chat)throw 'não abri a conversa com '+d;
+  const r=await M.sendTextMsgToChat(chat,H.fim?H.fim(txt):txt);if(!r||r.messageSendResult!=='OK')throw 'envio não confirmado ('+String(JSON.stringify(r)).slice(0,80)+')';return d;};
 });
 // ======== PARTE: Aviso no fim (v1.0, liga já) ========
 // Toda mensagem colada pelos scripts que começa com "🤖 _Mensagem automática da malori TCG_" sai com o aviso no FIM
@@ -1130,7 +1138,7 @@ const ABRE_ATRASO_MIN = 30; // abre sozinho só até 30 min depois do horário d
 const AVISO_GRUPO_MIN = 15; // aviso no PV pra fechar o grupo, X min antes do início
 
 if (W.__leilao && W.__leilao.stop) W.__leilao.stop();
-const L = W.__leilao = { VER: '0.18.1' };
+const L = W.__leilao = { VER: '0.18.2' };
 const ms = W.__ms = W.__ms || { busy: false };
 const sleep = x => new Promise(r => setTimeout(r, x));
 const wait = async (fn, t = 8000) => { const s = Date.now(); while (Date.now() - s < t) { const v = fn(); if (v) return v; await sleep(300); } return null; };
@@ -3013,6 +3021,33 @@ L.etiquetaTick = async () => {
   const sig = cmd ? cmd + '@' + (p.find(x => /^\d{1,2}:\d{2}$/.test(x)) || '') : '';
   if (cmd && sig !== localStorage.malori_sf_sig) { localStorage.malori_sf_sig = sig; L.ev({ tipo: 'COMANDO', cmd });
     const arg = cmd.replace(/^\s*\/etiquetas?\s*/i, '').trim();
+    // v0.18.2: /etiqueta enviar <cliente> [rastreio] → monta a mensagem pro cliente com o rastreio e manda a PRÉVIA no seu PV; /etiqueta ok envia.
+    let me = arg.match(/^enviar\s+(.+?)(?:\s+([A-Z]{2}\d{9}[A-Z]{2}|[A-Z0-9]{10,20}))?$/i);
+    if (me) return L.lock(async () => {
+      try {
+        const H = W.__hidetag; if (!H || !H.pvNumero) throw 'o envio pelo WhatsApp não está pronto (recarrega a página)';
+        const cs = L.sfAchar(await L.sfClientes(), me[1]);
+        if (!cs.length) throw `não achei "${me[1]}" na aba Clientes`;
+        if (cs.length > 1) throw `"${me[1]}" bate com ${cs.length} clientes: ${cs.slice(0, 6).map(c => c.apelido).join(', ')}.`;
+        const c = cs[0]; if (!String(c.zap || '').replace(/\D/g, '')) throw `${c.apelido} está sem WhatsApp na aba Clientes`;
+        const pend = L.sfPend(), e = [...pend].reverse().find(x => semAc(x.cli) === semAc(c.apelido));
+        let cod = me[2] ? me[2].toUpperCase() : (e && e.rastreio) || '', serv = (e && e.serv) || '';
+        if (!cod && e) { try { const i = await L.sf('GET', '/order/info/' + e.id); cod = i.tracking || ''; if (cod) { e.rastreio = cod; L.sfSetPend(pend); } } catch (x) {} }
+        if (!cod) throw `ainda não tenho o rastreio do ${c.apelido}` + (e ? ' (a etiqueta ' + (e.fim ? 'está paga, mas a SuperFrete não deu o código ainda' : 'ainda não foi paga') + ')' : ' (não achei etiqueta dele criada pelo /etiqueta)') + '. Se você tiver o código: /etiqueta enviar ' + c.apelido + ' CODIGO';
+        const pn = String(c.nome || c.apelido).trim().split(/\s+/)[0], Pn = pn.charAt(0).toUpperCase() + pn.slice(1).toLowerCase();
+        const txt = ['🤖 _Mensagem automática da malori TCG_', '', `Oi, ${Pn}! Seu pedido da malori TCG foi enviado 📦`, '', `Código de rastreio${serv ? ' (' + serv + ')' : ''}: *${cod}*`, 'Dá pra acompanhar no site ou no app dos Correios.', '', 'Qualquer coisa é só chamar aqui. Obrigado pela compra! 💛'].join('\n');
+        localStorage.malori_sf_env = JSON.stringify({ cli: c.apelido, zap: c.zap, txt, cod, ts: Date.now() });
+        await L.pv(`🤖 *Prévia pro ${c.apelido}* (${c.zap}):\n\n${txt.replace('🤖 _Mensagem automática da malori TCG_\n\n', '')}\n🤖 _Mensagem automática da malori TCG_\n\nPra mandar: /etiqueta ok`);
+        return 'etiqueta: prévia envio';
+      } catch (x) { await L.pv('🤖 Etiqueta: ' + x); return 'etiqueta: erro'; } });
+    if (/^ok$/i.test(arg)) return L.lock(async () => {
+      let pe = null; try { pe = JSON.parse(localStorage.malori_sf_env || 'null'); } catch (x) {}
+      if (!pe || Date.now() - pe.ts > 6 * 3600e3) { await L.pv('🤖 Etiqueta: não tem mensagem esperando aprovação (manda /etiqueta enviar fulano).'); return 'etiqueta: nada'; }
+      try { const H = W.__hidetag, num = await H.pvNumero(pe.zap, pe.txt); delete localStorage.malori_sf_env;
+        const pend = L.sfPend(), e = [...pend].reverse().find(x => semAc(x.cli) === semAc(pe.cli)); if (e) { e.avisado = Date.now(); L.sfSetPend(pend); }
+        L.ev({ tipo: 'ETIQUETA: rastreio enviado', cli: pe.cli, cod: pe.cod });
+        await L.pv(`🤖 Mandei o rastreio pro ${pe.cli} (${num}) ✅`); return 'etiqueta: enviado'; }
+      catch (x) { await L.pv('🤖 Etiqueta: não consegui mandar pro ' + pe.cli + ' (' + x + ').'); return 'etiqueta: erro envio'; } });
     if (/^token$/i.test(arg)) {
       const tk = (window.prompt('Cole aqui o token da SuperFrete (Integrações → Desenvolvedores). Ele fica guardado só neste navegador.') || '').trim();
       if (!tk) return L.lock(() => L.pv('🤖 Etiqueta: nenhum token colado.'));
@@ -3026,7 +3061,7 @@ L.etiquetaTick = async () => {
       localStorage.malori_sf_caixa = JSON.stringify(cx);
       return L.lock(() => L.pv(`🤖 Etiqueta: caixa padrão (cartas) agora ${cx.height}x${cx.width}x${cx.length} cm, ${cx.weight} kg.`)); }
     if (!arg || /^(ajuda|help)$/i.test(arg)) { const cx = L.sfCaixa();
-      return L.lock(() => L.pv(['🤖 *Etiqueta SuperFrete*', '• /etiqueta fulano 150 · cria a etiqueta (mais barata) no carrinho da SuperFrete', '• /etiqueta fulano 150 sedex · escolhe o serviço (pac, sedex, mini)', '• /etiqueta caixa 2x11x16 0.1 · caixa padrão das cartas (alt x larg x comp em cm, peso em kg)', '• /etiqueta caixa lacrado 10x15x20 0.5 · salva uma caixa com nome', '• /etiqueta fulano 300 lacrado · usa a caixa com nome (ou 10x15x20 0.5 direto no fim)', '• /etiqueta token · cola o token', 'Caixas salvas: ' + (Object.entries(L.sfCaixas()).map(([k, v]) => `${k} ${v.height}x${v.width}x${v.length} ${v.weight}kg`).join(' · ') || 'nenhuma'), `Padrão (cartas): ${cx.height}x${cx.width}x${cx.length} cm, ${cx.weight} kg. Eu NÃO pago: você paga no site e eu te mando rastreio + PDF.`].join('\n'))); }
+      return L.lock(() => L.pv(['🤖 *Etiqueta SuperFrete*', '• /etiqueta fulano 150 · cria a etiqueta (mais barata) no carrinho da SuperFrete', '• /etiqueta fulano 150 sedex · escolhe o serviço (pac, sedex, mini)', '• /etiqueta caixa 2x11x16 0.1 · caixa padrão das cartas (alt x larg x comp em cm, peso em kg)', '• /etiqueta caixa lacrado 10x15x20 0.5 · salva uma caixa com nome', '• /etiqueta fulano 300 lacrado · usa a caixa com nome (ou 10x15x20 0.5 direto no fim)', '• /etiqueta enviar fulano · prévia da mensagem com o rastreio pro cliente; /etiqueta ok manda','• /etiqueta token · cola o token', 'Caixas salvas: ' + (Object.entries(L.sfCaixas()).map(([k, v]) => `${k} ${v.height}x${v.width}x${v.length} ${v.weight}kg`).join(' · ') || 'nenhuma'), `Padrão (cartas): ${cx.height}x${cx.width}x${cx.length} cm, ${cx.weight} kg. Eu NÃO pago: você paga no site e eu te mando rastreio + PDF.`].join('\n'))); }
     let resto = arg, cxEsc = null, cxNome = '', serv = null, x;
     if ((x = resto.match(new RegExp('\\s+' + SF_DIM.source + '\\s*$', 'i')))) { cxEsc = sfDim(x); cxNome = 'na hora'; resto = resto.slice(0, x.index).trim(); }
     for (let k = 0; k < 2; k++) { const w = resto.match(/\s+([a-zà-ú]+)$/i); if (!w) break; const t = w[1].toLowerCase();
@@ -3064,7 +3099,7 @@ L.etiquetaTick = async () => {
         if (/cancel/i.test(st)) { e.fim = 'cancelada'; continue; }
         if (/released|posted|delivered|paid/i.test(st)) { let url = i.print && i.print.url; if (!url) { try { url = (await L.sf('POST', '/tag/print', { orders: [e.id] })).url; } catch (x) {} }
           e.fim = st; e.rastreio = i.tracking || ''; L.ev({ tipo: 'ETIQUETA paga', cli: e.cli, rastreio: e.rastreio });
-          await L.lock(() => L.pv([`🤖 *Etiqueta paga* · ${e.nome} (${e.cli})`, `${e.serv} · ${sfBrl(e.preco)}`, e.rastreio ? `Rastreio: ${e.rastreio}` : 'Rastreio: ainda não saiu (vem na postagem)', url ? `PDF: ${url}` : ''].filter(Boolean).join('\n'))); }
+          await L.lock(() => L.pv([`🤖 *Etiqueta paga* · ${e.nome} (${e.cli})`, `${e.serv} · ${sfBrl(e.preco)}`, e.rastreio ? `Rastreio: ${e.rastreio}` : 'Rastreio: ainda não saiu (vem na postagem)', url ? `PDF: ${url}` : '', `Pra avisar o cliente: /etiqueta enviar ${e.cli}`].filter(Boolean).join('\n'))); }
       } catch (x) { L.ev({ tipo: 'etiqueta: consulta', id: e.id, msg: String(x) }); }
     }
     L.sfSetPend(pend); }
@@ -3725,7 +3760,7 @@ quandoPronto(()=>parte('Atualização',()=>{
 const W=U,RAW='https://raw.githubusercontent.com/gabmaloristore-ops/malori-whatsapp/main/malori-whatsapp-codigo.js',K='malori_atualiza';
 // v2.90: a versão "rodando" vem do próprio cabeçalho (@version) que o carregador 4.0 leu; o número fixo abaixo é só reserva.
 // (10/12: a v2.89 subiu o @version mas esqueceu este número → achava que estava velha e recarregava sem parar.)
-let AQUI='2.92';{const cc=(U.__maloriCarregador||{}).codigo;if(cc&&cc!=='?')AQUI=cc;}
+let AQUI='2.93';{const cc=(U.__maloriCarregador||{}).codigo;if(cc&&cc!=='?')AQUI=cc;}
 const sleep=x=>new Promise(r=>setTimeout(r,x));
 const jg=()=>{try{return JSON.parse(localStorage[K]||'{}')}catch(e){return {}}},js=o=>{try{localStorage[K]=JSON.stringify(o)}catch(e){}};
 const num=v=>String(v||'0').split('.').map(x=>parseInt(x)||0),maior=(a,b)=>{const x=num(a),y=num(b);for(let i=0;i<Math.max(x.length,y.length);i++){if((x[i]||0)!==(y[i]||0))return (x[i]||0)>(y[i]||0);}return false;};
