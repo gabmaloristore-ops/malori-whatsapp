@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         malori TCG · WhatsApp (tudo num script só)
 // @namespace    malori-tcg
-// @version      2.90
+// @version      2.91
 // @description  Todos os scripts do WhatsApp da malori TCG num arquivo só: Núcleo (um por vez, /pausa, /status, /cmd), spoiler + Pix/envio + dados de envio, ajuste Pix/frete, lista de clientes, status na planilha, leilão automático, ofertas do grupo (10h, 15h, 19h), Caça Pokémon e /kdpkm.
 // @match        https://web.whatsapp.com/*
 // @grant        GM_xmlhttpRequest
@@ -25,6 +25,7 @@
 // v2.76 (09/12/2026): abrir conversa — se a busca pelo nome inteiro não acha (emoji, "/" no nome, ex.: "🌊 Mar de Cartas/Grifo Geek", "VIT STORE TCG 💎🔥"), busca pelo pedaço de texto do nome e confere pelo título.
 // v2.75 (09/12/2026): atualização sem o Tampermonkey checar — o script instalado vira um carregador (v3.0) que puxa este arquivo (malori-whatsapp-codigo.js) por @require; com "Recursos externos → Intervalo de atualizações: Sempre" no Tampermonkey, a versão nova entra na próxima recarga.
 // v2.74 (09/12/2026): divulgação — no dia da live, a live passa na frente do leilão; VIT, PJ (2 posts/dia) e Biludo (até 5) recebem live E o outro tema no mesmo dia.
+// v2.91 (10/12/2026): leilão 0.18.0 — /etiqueta: cria etiqueta da SuperFrete no carrinho (API oficial) com dados da aba Clientes e declaração de conteúdo; não paga; avisa rastreio + PDF depois de paga.
 // v2.90 (10/12/2026): conserta o loop de recarga — a v2.89 tinha @version 2.89 mas AQUI/versao 2.88. Agora a versão rodando vem do @version lido pelo carregador 4.0.
 // v2.89 (10/12/2026): divulgação — + parceiro Kingdom TCG Store (grupo MERCADO DO REINO da comunidade), 1x/dia, leilão e nosso grupo.
 // v2.88 (10/12/2026): /divulga refazer — refaz o plano de divulgação de hoje dos grupos que ainda não receberam (ex.: plano feito sem leilão, agora tem). Prévia nova + /divulga ok.
@@ -117,7 +118,7 @@ const __corpo=function(){
 
 const U=typeof unsafeWindow!=='undefined'?unsafeWindow:window;
 if(U.__maloriTudo)return;
-const TUDO=U.__maloriTudo={versao:((U.__maloriCarregador||{}).codigo)||'2.90',partes:{}};
+const TUDO=U.__maloriTudo={versao:((U.__maloriCarregador||{}).codigo)||'2.91',partes:{}};
 const parte=(nome,fn)=>{try{fn();TUDO.partes[nome]='ok';}catch(e){TUDO.partes[nome]='ERRO: '+e;try{console.error('[malori] parte '+nome+' falhou',e);}catch(x){}}};
 // v2.13: nome que aparece no GRUPO = só o primeiro nome ("Bruna trubby 0770 Ramos" → "Bruna"; "~ João" → "João"; só número → reserva)
 const pNome=(n,reserva)=>{if(n==='Você')return 'Gabriel';const w=String(n||'').replace(/^[~\s]+/,'').split(/\s+/).map(x=>x.replace(/[^\p{L}'-]/gu,'')).find(x=>x.length>=2);return w?w[0].toUpperCase()+w.slice(1).toLowerCase():(reserva||'Alguém');};
@@ -429,7 +430,8 @@ N.textoCmds=()=>['🤖 *Comandos dos scripts*','',
  '• /tira N · troca a carta N (até o spoiler sair)',
  '• /cancelarleilao N · cancela antes de abrir',
  '• /envia N · manda as cobranças no PV dos arrematantes',
- '• /cobranca · lista no seu PV quem ainda não pagou os leilões (aba Leilões). No último dia do prazo eu lembro sozinho.','',
+ '• /cobranca · lista no seu PV quem ainda não pagou os leilões (aba Leilões). No último dia do prazo eu lembro sozinho.',
+ '• /etiqueta fulano 150 · etiqueta da SuperFrete no carrinho (pac/sedex/mini no fim pra escolher) · /etiqueta pra ver tudo','',
  '_Divulgação nos parceiros_',
  '• /divulga ok · libera os posts da prévia (leilão > live > nosso grupo > lacrados)',
  '• /divulga vit ok · libera só esse grupo · /divulga vit cancelar · tira esse grupo hoje',
@@ -1127,7 +1129,7 @@ const ABRE_ATRASO_MIN = 30; // abre sozinho só até 30 min depois do horário d
 const AVISO_GRUPO_MIN = 15; // aviso no PV pra fechar o grupo, X min antes do início
 
 if (W.__leilao && W.__leilao.stop) W.__leilao.stop();
-const L = W.__leilao = { VER: '0.17.4' };
+const L = W.__leilao = { VER: '0.18.0' };
 const ms = W.__ms = W.__ms || { busy: false };
 const sleep = x => new Promise(r => setTimeout(r, x));
 const wait = async (fn, t = 8000) => { const s = Date.now(); while (Date.now() - s < t) { const v = fn(); if (v) return v; await sleep(300); } return null; };
@@ -2961,6 +2963,101 @@ L.cobrancaTexto = (linhas, titulo) => {
     '', `Total em aberto: *${brl(total)}* · ${Object.keys(porQuem).length} pessoa${Object.keys(porQuem).length === 1 ? '' : 's'}.`,
     'Quando pagarem, marca o valor na coluna J (Pago) da aba Leilões.'].join('\n');
 };
+// ===== v0.18.0 (10/12/2026): ETIQUETA na SuperFrete (API oficial) =====
+// /etiqueta token → abre uma caixinha pra colar o token (fica só neste navegador, nunca no GitHub).
+// /etiqueta <cliente> <valor> [pac|sedex|mini] → lê nome/endereço/CEP/CPF na aba Clientes (com o seu login do Google, sem publicar a aba),
+//   cota, e cria a etiqueta NO CARRINHO da SuperFrete com declaração de conteúdo (cartas, 1, valor). NÃO paga: você paga no site.
+//   Depois de paga, eu mando no seu PV o rastreio e o link do PDF.
+// /etiqueta caixa 2x11x16 0.1 → muda a caixa padrão (altura x largura x comprimento em cm, peso em kg).
+const SF_API = 'https://api.superfrete.com/api/v0', SF_UA = 'maloriTCG-WhatsApp/1.0';
+const SF_SHEET = 'https://docs.google.com/spreadsheets/d/1Ryr9-9qtVfedK3_iVlz11IJLfQyBdJWlHYa-YsyZq0E/export?format=csv&gid=248692430';
+const SF_FROM = { name: 'Gabriel Malanzuk Oristanio', address: 'Rua Heitor Peixoto', number: '303', district: 'Cambuci', city: 'São Paulo', state_abbr: 'SP', postal_code: '01543000' };
+const SF_SERV = { pac: 1, sedex: 2, mini: 17, minienvios: 17 }, SF_NOME = { 1: 'PAC', 2: 'SEDEX', 17: 'Mini Envios', 3: 'Jadlog', 31: 'Loggi', 33: 'J&T' };
+L.sfCaixa = () => { try { return JSON.parse(localStorage.malori_sf_caixa || 'null') || { height: 2, width: 11, length: 16, weight: 0.1 }; } catch (e) { return { height: 2, width: 11, length: 16, weight: 0.1 }; } };
+L.sf = (met, path, body) => new Promise((res, rej) => {
+  const tk = localStorage.malori_sf_token; if (!tk) return rej('sem token (manda /etiqueta token)');
+  GM_xmlhttpRequest({ method: met, url: SF_API + path, timeout: 30000, data: body ? JSON.stringify(body) : undefined,
+    headers: { Authorization: 'Bearer ' + tk, 'User-Agent': SF_UA, 'Content-Type': 'application/json', Accept: 'application/json' },
+    onload: r => { let j = null; try { j = JSON.parse(r.responseText); } catch (e) {} r.status >= 200 && r.status < 300 ? res(j) : rej('SuperFrete ' + r.status + ': ' + String((j && (j.message || j.error || JSON.stringify(j.errors || ''))) || r.responseText || '').slice(0, 200)); },
+    onerror: () => rej('rede'), ontimeout: () => rej('timeout') }); });
+const semAc = t => String(t || '').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/\s+/g, ' ').trim();
+L.sfClientes = async () => {
+  const t = await gmText(SF_SHEET + '&t=' + Date.now());
+  if (/^\s*<!DOCTYPE|<html/i.test(t)) throw 'o Google pediu login (abre a planilha neste Chrome logado na sua conta e tenta de novo)';
+  const rows = csvParse(t), hi = rows.findIndex(r => semAc(r[0]) === 'cliente'); if (hi < 0) throw 'não achei o cabeçalho da aba Clientes';
+  return rows.slice(hi + 1).filter(r => r[0]).map(r => ({ apelido: r[0], zap: r[1], nome: r[4], end: r[5], cid: r[6], cep: r[7], cpf: r[8], obs: r[9] }));
+};
+L.sfAchar = (cs, q) => { const k = semAc(q); const ex = cs.filter(c => semAc(c.apelido) === k || semAc(c.nome) === k); if (ex.length) return ex;
+  return cs.filter(c => semAc(c.apelido).includes(k) || semAc(c.nome).includes(k)); };
+L.sfDestino = c => {
+  const fal = []; if (!c.nome) fal.push('nome completo'); if (!c.end) fal.push('endereço'); if (!c.cid) fal.push('cidade/UF'); if (!c.cep) fal.push('CEP'); if (!c.cpf) fal.push('CPF');
+  if (fal.length) throw `${c.apelido}: falta ${fal.join(', ')} na aba Clientes`;
+  const p = String(c.end).split(',').map(x => x.trim()).filter(Boolean), [cid, uf] = String(c.cid).split('/').map(x => x.trim());
+  let address = p[0], number = '', resto = p.slice(1);
+  if (resto.length && /^(\d+[a-z]?|s\/?n)$/i.test(resto[0])) { number = resto[0]; resto = resto.slice(1); }
+  const district = resto.length ? resto[resto.length - 1] : 'Centro', complement = resto.slice(0, -1).join(', ');
+  if (!uf || uf.length !== 2) throw `${c.apelido}: Cidade/UF tem que ser tipo "Nova Iguaçu/RJ" (está "${c.cid}")`;
+  return { name: c.nome, address, number, complement: complement || undefined, district, city: cid, state_abbr: uf.toUpperCase(), postal_code: String(c.cep).replace(/\D/g, ''), document: String(c.cpf).replace(/\D/g, '') };
+};
+const sfBrl = v => 'R$ ' + Number(v || 0).toFixed(2).replace('.', ',');
+L.sfPend = () => { try { return JSON.parse(localStorage.malori_sf_pend || '[]'); } catch (e) { return []; } };
+L.sfSetPend = a => { localStorage.malori_sf_pend = JSON.stringify(a.slice(-40)); };
+L.etiquetaTick = async () => {
+  if (W.__nucleo && W.__nucleo.parado && W.__nucleo.parado('etiqueta')) return null;
+  const p = L.previaSelf ? L.previaSelf() : [], cmd = p.find(x => /^\s*\/etiquetas?\b/i.test(x));
+  const sig = cmd ? cmd + '@' + (p.find(x => /^\d{1,2}:\d{2}$/.test(x)) || '') : '';
+  if (cmd && sig !== localStorage.malori_sf_sig) { localStorage.malori_sf_sig = sig; L.ev({ tipo: 'COMANDO', cmd });
+    const arg = cmd.replace(/^\s*\/etiquetas?\s*/i, '').trim();
+    if (/^token$/i.test(arg)) {
+      const tk = (window.prompt('Cole aqui o token da SuperFrete (Integrações → Desenvolvedores). Ele fica guardado só neste navegador.') || '').trim();
+      if (!tk) return L.lock(() => L.pv('🤖 Etiqueta: nenhum token colado.'));
+      localStorage.malori_sf_token = tk;
+      return L.lock(async () => { try { await L.sf('POST', '/calculator', { from: { postal_code: SF_FROM.postal_code }, to: { postal_code: '01543000' }, services: '1,2,17', package: L.sfCaixa() });
+        await L.pv('🤖 Etiqueta: token salvo e testado ✅. Agora é só mandar /etiqueta <cliente> <valor>.'); } catch (e) { await L.pv('🤖 Etiqueta: salvei o token, mas o teste falhou (' + e + ').'); } return 'etiqueta: token'; }); }
+    let m = arg.match(/^caixa\s+(\d+(?:[.,]\d+)?)\s*x\s*(\d+(?:[.,]\d+)?)\s*x\s*(\d+(?:[.,]\d+)?)\s+(\d+(?:[.,]\d+)?)\s*(kg|g)?$/i);
+    if (m) { const n = x => parseFloat(x.replace(',', '.')); let w = n(m[4]); if (/^g$/i.test(m[5] || '') || w > 30) w = w / 1000;
+      const cx = { height: n(m[1]), width: n(m[2]), length: n(m[3]), weight: w }; localStorage.malori_sf_caixa = JSON.stringify(cx);
+      return L.lock(() => L.pv(`🤖 Etiqueta: caixa padrão agora ${cx.height}x${cx.width}x${cx.length} cm, ${cx.weight} kg.`)); }
+    if (!arg || /^(ajuda|help)$/i.test(arg)) { const cx = L.sfCaixa();
+      return L.lock(() => L.pv(['🤖 *Etiqueta SuperFrete*', '• /etiqueta fulano 150 · cria a etiqueta (mais barata) no carrinho da SuperFrete', '• /etiqueta fulano 150 sedex · escolhe o serviço (pac, sedex, mini)', '• /etiqueta caixa 2x11x16 0.1 · caixa padrão (cm e kg)', '• /etiqueta token · cola o token', `Caixa atual: ${cx.height}x${cx.width}x${cx.length} cm, ${cx.weight} kg. Eu NÃO pago: você paga no site e eu te mando rastreio + PDF.`].join('\n'))); }
+    m = arg.match(/^(.+?)\s+(?:r\$\s*)?(\d+(?:[.,]\d{1,2})?)(?:\s+(pac|sedex|mini|minienvios))?$/i);
+    if (!m) return L.lock(() => L.pv('🤖 Etiqueta: não entendi. Ex.: /etiqueta alex carioca 150 (ou /etiqueta pra ver os comandos).'));
+    const quem = m[1], valor = parseFloat(m[2].replace(',', '.')), serv = m[3] ? SF_SERV[m[3].toLowerCase()] : null;
+    return L.lock(async () => {
+      try {
+        if (!localStorage.malori_sf_token) throw 'falta o token: manda /etiqueta token';
+        const cs = L.sfAchar(await L.sfClientes(), quem);
+        if (!cs.length) throw `não achei "${quem}" na aba Clientes`;
+        if (cs.length > 1) throw `"${quem}" bate com ${cs.length} clientes: ${cs.slice(0, 6).map(c => c.apelido).join(', ')}. Manda o nome do jeito que está na coluna Cliente.`;
+        const c = cs[0], to = L.sfDestino(c), cx = L.sfCaixa();
+        const cot = await L.sf('POST', '/calculator', { from: { postal_code: SF_FROM.postal_code }, to: { postal_code: to.postal_code }, services: serv ? String(serv) : '1,2,17', package: cx, options: { insurance_value: null, receipt: false, own_hand: false } });
+        const ops = (Array.isArray(cot) ? cot : []).filter(o => !o.error && o.price).sort((a, b) => a.price - b.price);
+        if (!ops.length) throw 'a SuperFrete não deu nenhum frete pra esse CEP';
+        const o = ops[0], pk = o.packages && o.packages[0], vol = pk && pk.dimensions ? { height: +pk.dimensions.height, width: +pk.dimensions.width, length: +pk.dimensions.length, weight: +pk.weight || cx.weight } : cx;
+        const cart = await L.sf('POST', '/cart', { from: SF_FROM, to, service: o.id, volumes: vol, products: [{ name: 'cartas', quantity: 1, unitary_value: valor }], options: { insurance_value: null, receipt: false, own_hand: false }, platform: 'malori TCG' });
+        const pend = L.sfPend(); pend.push({ id: cart.id, cli: c.apelido, nome: c.nome, valor, serv: SF_NOME[o.id] || o.name, preco: cart.price || o.price, ts: Date.now() }); L.sfSetPend(pend);
+        L.ev({ tipo: 'ETIQUETA no carrinho', cli: c.apelido, id: cart.id });
+        await L.pv([`🤖 *Etiqueta no carrinho da SuperFrete* ✅`, `${c.nome} (${c.apelido})`, `${to.address}${to.number ? ', ' + to.number : ''}${to.complement ? ', ' + to.complement : ''} · ${to.district} · ${to.city}/${to.state_abbr} · CEP ${c.cep}`,
+          `${SF_NOME[o.id] || o.name}: ${sfBrl(cart.price || o.price)} · prazo ${o.delivery_time || (o.delivery_range && o.delivery_range.max) || '?'} dias úteis`, `Declaração: cartas · 1 · ${sfBrl(valor)}`,
+          ops.length > 1 ? 'Outras: ' + ops.slice(1).map(x => `${SF_NOME[x.id] || x.name} ${sfBrl(x.price)}`).join(' · ') : '',
+          '', 'Falta pagar: SuperFrete → Etiquetas → carrinho. Quando pagar, eu mando o rastreio e o PDF aqui.'].filter(x => x !== '').join('\n'));
+        return 'etiqueta: carrinho';
+      } catch (e) { await L.pv('🤖 Etiqueta: ' + e); return 'etiqueta: erro'; } }); }
+  // acompanha as do carrinho: quando forem pagas, manda rastreio + PDF (confere a cada 5 min, por até 7 dias)
+  const pend = L.sfPend(), agora = Date.now();
+  if (pend.some(x => !x.fim) && localStorage.malori_sf_token && agora - (L.sfUlt || 0) > 5 * 60000) { L.sfUlt = agora;
+    for (const e of pend.filter(x => !x.fim)) {
+      if (agora - e.ts > 7 * 864e5) { e.fim = 'expirou'; continue; }
+      try { const i = await L.sf('GET', '/order/info/' + e.id); const st = String(i && i.status || '');
+        if (/cancel/i.test(st)) { e.fim = 'cancelada'; continue; }
+        if (/released|posted|delivered|paid/i.test(st)) { let url = i.print && i.print.url; if (!url) { try { url = (await L.sf('POST', '/tag/print', { orders: [e.id] })).url; } catch (x) {} }
+          e.fim = st; e.rastreio = i.tracking || ''; L.ev({ tipo: 'ETIQUETA paga', cli: e.cli, rastreio: e.rastreio });
+          await L.lock(() => L.pv([`🤖 *Etiqueta paga* · ${e.nome} (${e.cli})`, `${e.serv} · ${sfBrl(e.preco)}`, e.rastreio ? `Rastreio: ${e.rastreio}` : 'Rastreio: ainda não saiu (vem na postagem)', url ? `PDF: ${url}` : ''].filter(Boolean).join('\n'))); }
+      } catch (x) { L.ev({ tipo: 'etiqueta: consulta', id: e.id, msg: String(x) }); }
+    }
+    L.sfSetPend(pend); }
+  return null;
+};
 L.cobrancaTick = async () => {
   if (W.__nucleo && W.__nucleo.parado && W.__nucleo.parado('cobranca')) return null;
   const agora = Date.now();
@@ -3004,6 +3101,7 @@ L.tick = async () => {
   { const dc = await L.divCmdTick(); if (dc) return dc; }
   { const dv = await L.divTick(); if (dv) return dv; }
   { const cb = await L.cobrancaTick(); if (cb) return cb; } // v0.16.0
+  { const et = await L.etiquetaTick(); if (et) return et; } // v0.18.0
   // v0.5: leilão automático (sorteia o próximo quando não tem leilão em andamento)
   if (L.auto().ligado) { const a = await L.autoTick(); if (a) return a; }
   const c = L.cfg(), l0 = L.log(), fimT = new Date(c.fim).getTime();
@@ -3615,7 +3713,7 @@ quandoPronto(()=>parte('Atualização',()=>{
 const W=U,RAW='https://raw.githubusercontent.com/gabmaloristore-ops/malori-whatsapp/main/malori-whatsapp-codigo.js',K='malori_atualiza';
 // v2.90: a versão "rodando" vem do próprio cabeçalho (@version) que o carregador 4.0 leu; o número fixo abaixo é só reserva.
 // (10/12: a v2.89 subiu o @version mas esqueceu este número → achava que estava velha e recarregava sem parar.)
-let AQUI='2.90';{const cc=(U.__maloriCarregador||{}).codigo;if(cc&&cc!=='?')AQUI=cc;}
+let AQUI='2.91';{const cc=(U.__maloriCarregador||{}).codigo;if(cc&&cc!=='?')AQUI=cc;}
 const sleep=x=>new Promise(r=>setTimeout(r,x));
 const jg=()=>{try{return JSON.parse(localStorage[K]||'{}')}catch(e){return {}}},js=o=>{try{localStorage[K]=JSON.stringify(o)}catch(e){}};
 const num=v=>String(v||'0').split('.').map(x=>parseInt(x)||0),maior=(a,b)=>{const x=num(a),y=num(b);for(let i=0;i<Math.max(x.length,y.length);i++){if((x[i]||0)!==(y[i]||0))return (x[i]||0)>(y[i]||0);}return false;};
