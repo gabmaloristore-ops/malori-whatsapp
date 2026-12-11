@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         malori TCG · WhatsApp (tudo num script só)
 // @namespace    malori-tcg
-// @version      2.96
+// @version      2.97
 // @description  Todos os scripts do WhatsApp da malori TCG num arquivo só: Núcleo (um por vez, /pausa, /status, /cmd), spoiler + Pix/envio + dados de envio, ajuste Pix/frete, lista de clientes, status na planilha, leilão automático, ofertas do grupo (10h, 15h, 19h), Caça Pokémon e /kdpkm.
 // @match        https://web.whatsapp.com/*
 // @grant        GM_xmlhttpRequest
@@ -25,6 +25,7 @@
 // v2.76 (09/12/2026): abrir conversa — se a busca pelo nome inteiro não acha (emoji, "/" no nome, ex.: "🌊 Mar de Cartas/Grifo Geek", "VIT STORE TCG 💎🔥"), busca pelo pedaço de texto do nome e confere pelo título.
 // v2.75 (09/12/2026): atualização sem o Tampermonkey checar — o script instalado vira um carregador (v3.0) que puxa este arquivo (malori-whatsapp-codigo.js) por @require; com "Recursos externos → Intervalo de atualizações: Sempre" no Tampermonkey, a versão nova entra na próxima recarga.
 // v2.74 (09/12/2026): divulgação — no dia da live, a live passa na frente do leilão; VIT, PJ (2 posts/dia) e Biludo (até 5) recebem live E o outro tema no mesmo dia.
+// v2.97 (10/12/2026): chave Pix SEMPRE numa mensagem separada, sozinha (resposta automática de Pix, PV do arrematante do leilão e /etiqueta enviar ... valor), pra copiar fácil.
 // v2.96 (10/12/2026): /etiqueta enviar funciona sem rastreio (ex.: /etiqueta enviar fulano valor pra cobrar o frete antes de postar); a mensagem avisa que o código vem depois.
 // v2.95 (10/12/2026): resposta automática de Pix/envio também pra quem está no grupo MALORI TCG (ex.: arrematou no leilão), mesmo sem cadastro na aba Clientes.
 // v2.94 (10/12/2026): /etiqueta enviar fulano valor → a mensagem leva o valor do frete (preço da etiqueta, ou /etiqueta enviar fulano valor 25) e a chave Pix. Sem "valor" vai só o rastreio.
@@ -123,7 +124,7 @@ const __corpo=function(){
 
 const U=typeof unsafeWindow!=='undefined'?unsafeWindow:window;
 if(U.__maloriTudo)return;
-const TUDO=U.__maloriTudo={versao:((U.__maloriCarregador||{}).codigo)||'2.96',partes:{}};
+const TUDO=U.__maloriTudo={versao:((U.__maloriCarregador||{}).codigo)||'2.97',partes:{}};
 const parte=(nome,fn)=>{try{fn();TUDO.partes[nome]='ok';}catch(e){TUDO.partes[nome]='ERRO: '+e;try{console.error('[malori] parte '+nome+' falhou',e);}catch(x){}}};
 // v2.13: nome que aparece no GRUPO = só o primeiro nome ("Bruna trubby 0770 Ramos" → "Bruna"; "~ João" → "João"; só número → reserva)
 const pNome=(n,reserva)=>{if(n==='Você')return 'Gabriel';const w=String(n||'').replace(/^[~\s]+/,'').split(/\s+/).map(x=>x.replace(/[^\p{L}'-]/gu,'')).find(x=>x.length>=2);return w?w[0].toUpperCase()+w.slice(1).toLowerCase():(reserva||'Alguém');};
@@ -659,11 +660,9 @@ A.classify=t=>{const n=A.norm(t).replace(/\s+/g,' ').trim();if(A.RX_PIX_NO.test(
  if(!A.RX_PIX.test(n)&&A.RX_ENV.test(n))return 'envio';return null;};
 A.MSG_PIX=`🤖 _Mensagem automática da malori TCG_
 
-Bora! Segue o Pix 👇
-💳 *Pix (CNPJ):*
-62155261000138
+Bora! 💳 A chave *Pix (CNPJ)* vai na mensagem de baixo, sozinha, pra copiar fácil 👇
 
-Assim que pagar, manda o comprovante aqui 🙏`;
+Assim que pagar, manda o comprovante aqui 🙏`;A.PIX_KEY='62155261000138'; // v2.97: chave sempre em mensagem separada
 // {END} = endereço salvo do cliente (nome, endereço, cidade/UF e CEP), pra ele conferir
 A.MSG_ENV_OK=`🤖 _Mensagem automática da malori TCG_
 
@@ -716,7 +715,7 @@ A.handle=async(title,k,tipo,n)=>{
  let txt=tipo==='pix'?A.MSG_PIX:(comEnd?A.msgEnvOk(c):A.MSG_ENV_NEW);
  const temLista=!!c.temLista,sac=(c.s||[]);
  if(tipo==='envio')txt=A.comSacolinha(txt,c);
- await A.send(title,txt);
+ await A.send(title,txt);if(tipo==='pix'){await ms.sleep(1200);try{await A.send(title,A.PIX_KEY);}catch(e){A.ev('chave Pix separada falhou: '+e);}}
  A.ev('ENVIADO '+tipo+' → '+title+' ('+c.n+') · pediu: '+hit.txt.slice(0,60));
  const sacNota=tipo!=='envio'?'':(!temLista?'\n(lista da planilha ainda não carregou, não sei o que tem guardado)':sac.length?'\n🛍️ Guardado: '+sac.join(' | '):'\n⚠️ *Não tem nada guardado pra '+c.n+'* na planilha (sacolinha/separado). Confere se falta lançar a venda.');
  await ms.pv('🤖 Auto: mandei '+(tipo==='pix'?'a chave Pix':(comEnd?'o pedido de confirmação de envio (com o endereço salvo)':'o pedido de dados de envio'))+' pra *'+title+'* ('+c.n+').\nEscreveu: "'+hit.txt.slice(0,120)+'"'+sacNota);
@@ -1296,11 +1295,12 @@ L.pv = async txt => {
 L.pvPara = async (nome, txt) => {
   const c = L.cfg(), title = (c.contatos || {})[nome] || nome;
   // v2.65: primeiro pelos módulos (funciona com contato não salvo, "~ Nome"); se falhar, jeito antigo pela tela
-  if (U.__hidetag && U.__hidetag.pvMembro && U.__hidetag.ok()) { try { await U.__hidetag.pvMembro(c.grupo, nome, txt); return true; } catch (e) { L.ev({ tipo: 'PV pelos módulos falhou', nome, msg: String(e) }); } }
+  const comPix = /a chave vai na mensagem de baixo/.test(txt); // v2.97: chave Pix sempre sozinha, logo depois
+  if (U.__hidetag && U.__hidetag.pvMembro && U.__hidetag.ok()) { try { await U.__hidetag.pvMembro(c.grupo, nome, txt); if (comPix) { await sleep(1200); await U.__hidetag.pvMembro(c.grupo, nome, PIX); } return true; } catch (e) { L.ev({ tipo: 'PV pelos módulos falhou', nome, msg: String(e) }); } }
   await L.closePanel();
   try {
     if (!await L.openChat(title, title)) return false;
-    await L.sendHere(txt, title); return true;
+    await L.sendHere(txt, title); if (comPix) { await sleep(1200); await L.sendHere(PIX, title); } return true;
   } catch (e) { L.ev({ tipo: 'ERRO PV arrematante', nome, msg: String(e) }); return false; }
   finally { await L.openChat(c.grupo, c.gchk); }
 };
@@ -2816,7 +2816,7 @@ L.msgPagamento = (r, b) => {
   for (const x of b.cartas) ls.push(`🃏 ${x.nome} · ${x.estado} · ${brl(x.v)}`);
   for (const x of b.cartas.filter(x => x.tirou)) ls.push(`_Obs.: você tirou o voto da carta ${x.k} (${x.nome}) depois de arrematar, mas o arremate vale e a carta ficou pra você._`);
   ls.push('', `*Total das cartas: ${brl(b.total)}*`, '',
-    `💳 *Pagamento:* até ${prazo} (${dias} dias)`, `• *Pix (CNPJ):* ${PIX} — Gabriel`, '• Ou cartão parcelado, com a taxa por sua conta. É só pedir o link.', 'Manda o comprovante aqui depois de pagar 🙏', '',
+    `💳 *Pagamento:* até ${prazo} (${dias} dias)`, `• *Pix (CNPJ):* a chave vai na mensagem de baixo, sozinha, pra copiar fácil 👇`, '• Ou cartão parcelado, com a taxa por sua conta. É só pedir o link.', 'Manda o comprovante aqui depois de pagar 🙏', '',
     '📦 *Envio:* me manda seu CEP que eu calculo o frete. Se preferir, deixo na sua *sacolinha* (já pago) e você envia depois junto com outras compras, num frete só.', '',
     '🛒 Aproveita e dá uma olhada no site: tem mais cartas avulsas, lacrados e acessórios, e dá pra mandar junto com o seu arremate:', SITE, '',
     'Qualquer dúvida, é só chamar. Obrigado por participar! 🔨', '', '🤖 _Mensagem automática da malori TCG_'); // v0.11.2: aviso no FIM
@@ -3051,15 +3051,15 @@ L.etiquetaTick = async () => {
         let vFrete = null; if (cobra === 'etiqueta') { vFrete = e && e.preco; if (!vFrete) throw 'não sei o valor da etiqueta dele: manda /etiqueta enviar ' + c.apelido + ' valor 25 (com o número)'; } else if (typeof cobra === 'number') vFrete = cobra;
         const txt = ['🤖 _Mensagem automática da malori TCG_', '', ...(cod ? [`Oi, ${Pn}! Seu pedido da malori TCG foi enviado 📦`, '', `Código de rastreio${serv ? ' (' + serv + ')' : ''}: *${cod}*`, 'Dá pra acompanhar no site ou no app dos Correios.']
             : [`Oi, ${Pn}! A etiqueta do seu pedido da malori TCG já está pronta 📦` + (serv ? ` (${serv})` : ''), 'O código de rastreio eu te mando assim que postar.']),
-          ...(vFrete ? ['', `Valor do frete: *${sfBrl(vFrete)}*`, `Pix (CNPJ): ${PIX}`, 'Manda o comprovante aqui quando pagar 🙏'] : []), '', 'Qualquer coisa é só chamar aqui. Obrigado pela compra! 💛'].join('\n');
-        localStorage.malori_sf_env = JSON.stringify({ cli: c.apelido, zap: c.zap, txt, cod, ts: Date.now() });
-        await L.pv(`🤖 *Prévia pro ${c.apelido}* (${c.zap}):\n\n${txt.replace('🤖 _Mensagem automática da malori TCG_\n\n', '')}\n🤖 _Mensagem automática da malori TCG_\n\nPra mandar: /etiqueta ok`);
+          ...(vFrete ? ['', `Valor do frete: *${sfBrl(vFrete)}*`, '💳 A chave *Pix (CNPJ)* vai na mensagem de baixo, sozinha, pra copiar fácil 👇', 'Manda o comprovante aqui quando pagar 🙏'] : []), '', 'Qualquer coisa é só chamar aqui. Obrigado pela compra! 💛'].join('\n');
+        localStorage.malori_sf_env = JSON.stringify({ cli: c.apelido, zap: c.zap, txt, cod, pix: !!vFrete, ts: Date.now() });
+        await L.pv(`🤖 *Prévia pro ${c.apelido}* (${c.zap}):\n\n${txt.replace('🤖 _Mensagem automática da malori TCG_\n\n', '')}\n🤖 _Mensagem automática da malori TCG_${vFrete ? '\n\n+ mensagem separada só com a chave: ' + PIX : ''}\n\nPra mandar: /etiqueta ok`);
         return 'etiqueta: prévia envio';
       } catch (x) { await L.pv('🤖 Etiqueta: ' + x); return 'etiqueta: erro'; } });
     if (/^ok$/i.test(arg)) return L.lock(async () => {
       let pe = null; try { pe = JSON.parse(localStorage.malori_sf_env || 'null'); } catch (x) {}
       if (!pe || Date.now() - pe.ts > 6 * 3600e3) { await L.pv('🤖 Etiqueta: não tem mensagem esperando aprovação (manda /etiqueta enviar fulano).'); return 'etiqueta: nada'; }
-      try { const H = W.__hidetag, num = await H.pvNumero(pe.zap, pe.txt); delete localStorage.malori_sf_env;
+      try { const H = W.__hidetag, num = await H.pvNumero(pe.zap, pe.txt); if (pe.pix) { await sleep(1200); await H.pvNumero(pe.zap, PIX); } delete localStorage.malori_sf_env;
         const pend = L.sfPend(), e = [...pend].reverse().find(x => semAc(x.cli) === semAc(pe.cli)); if (e) { e.avisado = Date.now(); L.sfSetPend(pend); }
         L.ev({ tipo: 'ETIQUETA: rastreio enviado', cli: pe.cli, cod: pe.cod });
         await L.pv(`🤖 Mandei o rastreio pro ${pe.cli} (${num}) ✅`); return 'etiqueta: enviado'; }
@@ -3776,7 +3776,7 @@ quandoPronto(()=>parte('Atualização',()=>{
 const W=U,RAW='https://raw.githubusercontent.com/gabmaloristore-ops/malori-whatsapp/main/malori-whatsapp-codigo.js',K='malori_atualiza';
 // v2.90: a versão "rodando" vem do próprio cabeçalho (@version) que o carregador 4.0 leu; o número fixo abaixo é só reserva.
 // (10/12: a v2.89 subiu o @version mas esqueceu este número → achava que estava velha e recarregava sem parar.)
-let AQUI='2.96';{const cc=(U.__maloriCarregador||{}).codigo;if(cc&&cc!=='?')AQUI=cc;}
+let AQUI='2.97';{const cc=(U.__maloriCarregador||{}).codigo;if(cc&&cc!=='?')AQUI=cc;}
 const sleep=x=>new Promise(r=>setTimeout(r,x));
 const jg=()=>{try{return JSON.parse(localStorage[K]||'{}')}catch(e){return {}}},js=o=>{try{localStorage[K]=JSON.stringify(o)}catch(e){}};
 const num=v=>String(v||'0').split('.').map(x=>parseInt(x)||0),maior=(a,b)=>{const x=num(a),y=num(b);for(let i=0;i<Math.max(x.length,y.length);i++){if((x[i]||0)!==(y[i]||0))return (x[i]||0)>(y[i]||0);}return false;};
