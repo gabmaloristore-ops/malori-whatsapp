@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         malori TCG · WhatsApp (tudo num script só)
 // @namespace    malori-tcg
-// @version      3.00
+// @version      3.01
 // @description  Todos os scripts do WhatsApp da malori TCG num arquivo só: Núcleo (um por vez, /pausa, /status, /cmd), spoiler + Pix/envio + dados de envio, ajuste Pix/frete, lista de clientes, status na planilha, leilão automático, ofertas do grupo (10h, 15h, 19h), Caça Pokémon e /kdpkm.
 // @match        https://web.whatsapp.com/*
 // @grant        GM_xmlhttpRequest
@@ -25,6 +25,7 @@
 // v2.76 (09/12/2026): abrir conversa — se a busca pelo nome inteiro não acha (emoji, "/" no nome, ex.: "🌊 Mar de Cartas/Grifo Geek", "VIT STORE TCG 💎🔥"), busca pelo pedaço de texto do nome e confere pelo título.
 // v2.75 (09/12/2026): atualização sem o Tampermonkey checar — o script instalado vira um carregador (v3.0) que puxa este arquivo (malori-whatsapp-codigo.js) por @require; com "Recursos externos → Intervalo de atualizações: Sempre" no Tampermonkey, a versão nova entra na próxima recarga.
 // v2.74 (09/12/2026): divulgação — no dia da live, a live passa na frente do leilão; VIT, PJ (2 posts/dia) e Biludo (até 5) recebem live E o outro tema no mesmo dia.
+// v3.01 (10/12/2026): quando o cliente escolhe o frete, o script cria a etiqueta sozinho no carrinho da SuperFrete; declaração = soma da sacolinha dele (abas Vendas e Vendas Cartas). Pagamento continua com você.
 // v3.00 (10/12/2026): depois que a cotação vai pro cliente, se ele responder o serviço ("prefiro sedex", "pac", "mini"), chega aviso no seu PV com o comando da etiqueta pronto.
 // v2.99 (10/12/2026): a cotação de frete que chega no seu PV vem com /etiqueta ok → manda a cotação pro cliente (mensagem automática, ele escolhe o serviço).
 // v2.98 (10/12/2026): quando o cliente pede envio (com endereço salvo) ou manda os dados com CEP, o script cota na SuperFrete (PAC, Mini Envios, SEDEX) e manda a cotação no SEU PV (teste; ainda não vai pro cliente).
@@ -127,7 +128,7 @@ const __corpo=function(){
 
 const U=typeof unsafeWindow!=='undefined'?unsafeWindow:window;
 if(U.__maloriTudo)return;
-const TUDO=U.__maloriTudo={versao:((U.__maloriCarregador||{}).codigo)||'3.00',partes:{}};
+const TUDO=U.__maloriTudo={versao:((U.__maloriCarregador||{}).codigo)||'3.01',partes:{}};
 const parte=(nome,fn)=>{try{fn();TUDO.partes[nome]='ok';}catch(e){TUDO.partes[nome]='ERRO: '+e;try{console.error('[malori] parte '+nome+' falhou',e);}catch(x){}}};
 // v2.13: nome que aparece no GRUPO = só o primeiro nome ("Bruna trubby 0770 Ramos" → "Bruna"; "~ João" → "João"; só número → reserva)
 const pNome=(n,reserva)=>{if(n==='Você')return 'Gabriel';const w=String(n||'').replace(/^[~\s]+/,'').split(/\s+/).map(x=>x.replace(/[^\p{L}'-]/gu,'')).find(x=>x.length>=2);return w?w[0].toUpperCase()+w.slice(1).toLowerCase():(reserva||'Alguém');};
@@ -3049,12 +3050,16 @@ L.sfCotarTexto = async (cep, quem, tit) => {
       fim = 'Pra mandar essa cotação pro cliente: /etiqueta ok'; }
     return [`💰 *Frete pra ${quem || 'o cliente'}* · CEP ${d.slice(0, 5)}-${d.slice(5)} · caixa de cartas ${cx.height}x${cx.width}x${cx.length} cm, ${cx.weight} kg`, ...linhas, '', fim].join('\n');
   } catch (e) { return '💰 Frete: não consegui cotar (' + e + ').'; } };
-L.etiquetaTick = async () => {
-  if (W.__nucleo && W.__nucleo.parado && W.__nucleo.parado('etiqueta')) return null;
-  const p = L.previaSelf ? L.previaSelf() : [], cmd = p.find(x => /^\s*\/etiquetas?\b/i.test(x));
-  const sig = cmd ? cmd + '@' + (p.find(x => /^\d{1,2}:\d{2}$/.test(x)) || '') : '';
-  if (cmd && sig !== localStorage.malori_sf_sig) { localStorage.malori_sf_sig = sig; L.ev({ tipo: 'COMANDO', cmd });
-    const arg = cmd.replace(/^\s*\/etiquetas?\s*/i, '').trim();
+// v3.01: valor da declaração = soma do que está na SACOLINHA do cliente (aba Vendas sem a linha "frete" + aba Vendas Cartas), lido com o seu login do Google
+const SF_BASE = 'https://docs.google.com/spreadsheets/d/1Ryr9-9qtVfedK3_iVlz11IJLfQyBdJWlHYa-YsyZq0E/export?format=csv&gid=';
+const sfNum = v => { const t = String(v || '').replace(/[^\d,.-]/g, ''); return parseFloat(t.replace(/\./g, '').replace(',', '.')) || 0; };
+L.sfSacolinhaTotal = async apelido => {
+  const k = semAc(apelido), out = { total: 0, itens: [] };
+  const ler = async gid => { const t = await gmText(SF_BASE + gid + '&t=' + Date.now()); if (/^\s*<!DOCTYPE|<html/i.test(t)) throw 'o Google pediu login'; const rows = csvParse(t), hi = rows.findIndex(r => /^data/.test(semAc(r[0])) && /cliente/.test(semAc(r[1]))); return hi < 0 ? [] : rows.slice(hi + 1); };
+  for (const r of await ler(614636644)) { if (semAc(r[1]) !== k || !/sacolinha/.test(semAc(r[9])) || /^frete$/.test(semAc(r[3]))) continue; const v = sfNum(r[12]); if (v > 0) { out.total += v; out.itens.push(`${r[4] || 1}x ${r[3]}`); } }
+  let cli = '', ent = ''; for (const r of await ler(1206548691)) { if (r[1]) { cli = r[1]; ent = r[9]; } if (!r[3] || semAc(cli) !== k || !/sacolinha/.test(semAc(ent))) continue; const v = sfNum(r[10]); if (v > 0) { out.total += v; out.itens.push(r[3]); } }
+  out.total = Math.round(out.total * 100) / 100; return out; };
+L.sfComando = async arg => {
     // v0.18.2: /etiqueta enviar <cliente> [rastreio] → monta a mensagem pro cliente com o rastreio e manda a PRÉVIA no seu PV; /etiqueta ok envia.
     // v0.18.3: "valor" no fim → a mensagem leva o valor do frete (o preço da etiqueta, ou o número que vier depois) + chave Pix pra ele pagar
     let argE = arg.replace(/\s+sem\s+(?:valor|frete)\s*$/i, ''), cobra = null; { const v = argE.match(/\s+(?:com\s+)?(?:valor|frete|cobrar)(?:\s+(?:r\$\s*)?(\d+(?:[.,]\d{1,2})?))?\s*$/i);
@@ -3129,7 +3134,14 @@ L.etiquetaTick = async () => {
           ops.length > 1 ? 'Outras: ' + ops.slice(1).map(x => `${SF_NOME[x.id] || x.name} ${sfBrl(x.price)}`).join(' · ') : '',
           '', 'Falta pagar: SuperFrete → Etiquetas → carrinho. Quando pagar, eu mando o rastreio e o PDF aqui.'].filter(x => x !== '').join('\n'));
         return 'etiqueta: carrinho';
-      } catch (e) { await L.pv('🤖 Etiqueta: ' + e); return 'etiqueta: erro'; } }); }
+      } catch (e) { await L.pv('🤖 Etiqueta: ' + e); return 'etiqueta: erro'; } });   return null; };
+L.etiquetaTick = async () => {
+  if (W.__nucleo && W.__nucleo.parado && W.__nucleo.parado('etiqueta')) return null;
+  const p = L.previaSelf ? L.previaSelf() : [], cmd = p.find(x => /^\s*\/etiquetas?\b/i.test(x));
+  const sig = cmd ? cmd + '@' + (p.find(x => /^\d{1,2}:\d{2}$/.test(x)) || '') : '';
+  if (cmd && sig !== localStorage.malori_sf_sig) { localStorage.malori_sf_sig = sig; L.ev({ tipo: 'COMANDO', cmd });
+    const arg = cmd.replace(/^\s*\/etiquetas?\s*/i, '').trim();
+    return L.sfComando(arg); }
   // v3.00: cliente que recebeu a cotação responde "prefiro sedex" / "pac" / "mini" → aviso no seu PV com o comando pronto
   { let ag = {}; try { ag = JSON.parse(localStorage.malori_sf_escolha || '{}'); } catch (x) {}
     const tits = Object.keys(ag).filter(t => Date.now() - ag[t].ts < 3 * 864e5);
@@ -3139,7 +3151,13 @@ L.etiquetaTick = async () => {
       const id = /sedex/.test(mm[1]) ? 2 : /pac/.test(mm[1]) ? 1 : /mini/.test(mm[1]) ? 17 : null, e = ag[t];
       const pr = id && (e.cot || []).find(o => o.id === id); delete ag[t]; localStorage.malori_sf_escolha = JSON.stringify(ag);
       L.ev({ tipo: 'FRETE escolhido', cli: e.cli, serv: mm[1] });
-      return L.lock(async () => { await L.pv([`🤖 *${e.cli}* escolheu *${id ? SF_NOME[id] : mm[1]}*${pr ? ' (' + sfBrl(pr.p) + ')' : ''}.`, `Respondeu: "${(ts[1] || '').slice(0, 120)}"`, '', `Pra criar a etiqueta: /etiqueta ${e.cli} VALOR_DO_PEDIDO ${id === 2 ? 'sedex' : id === 17 ? 'mini' : 'pac'}`, `Depois pra cobrar: /etiqueta enviar ${e.cli} valor`].join('\n')); return 'etiqueta: escolha'; }); } }
+      const sv = id === 2 ? 'sedex' : id === 17 ? 'mini' : 'pac';
+      let sac = null; try { sac = await L.sfSacolinhaTotal(e.cli); } catch (x) { L.ev({ tipo: 'sacolinha: erro', msg: String(x) }); }
+      const auto = !!(id && sac && sac.total > 0);
+      await L.lock(() => L.pv([`🤖 *${e.cli}* escolheu *${id ? SF_NOME[id] : mm[1]}*${pr ? ' (' + sfBrl(pr.p) + ')' : ''}.`, `Respondeu: "${(ts[1] || '').slice(0, 120)}"`,
+        auto ? `Sacolinha: ${sfBrl(sac.total)} (${sac.itens.slice(0, 8).join(', ')}${sac.itens.length > 8 ? '…' : ''}) → criando a etiqueta com esse valor na declaração…` : `⚠️ ${id ? 'Não achei nada na sacolinha dele nas abas Vendas/Vendas Cartas' : 'Esse serviço eu não cotei'}. Cria na mão: /etiqueta ${e.cli} VALOR ${sv}`].join('\n')));
+      if (auto) return L.sfComando(`${e.cli} ${sac.total.toFixed(2)} ${sv}`);
+      return 'etiqueta: escolha'; } }
   // acompanha as do carrinho: quando forem pagas, manda rastreio + PDF (confere a cada 5 min, por até 7 dias)
   const pend = L.sfPend(), agora = Date.now();
   if (pend.some(x => !x.fim) && localStorage.malori_sf_token && agora - (L.sfUlt || 0) > 5 * 60000) { L.sfUlt = agora;
@@ -3810,7 +3828,7 @@ quandoPronto(()=>parte('Atualização',()=>{
 const W=U,RAW='https://raw.githubusercontent.com/gabmaloristore-ops/malori-whatsapp/main/malori-whatsapp-codigo.js',K='malori_atualiza';
 // v2.90: a versão "rodando" vem do próprio cabeçalho (@version) que o carregador 4.0 leu; o número fixo abaixo é só reserva.
 // (10/12: a v2.89 subiu o @version mas esqueceu este número → achava que estava velha e recarregava sem parar.)
-let AQUI='3.00';{const cc=(U.__maloriCarregador||{}).codigo;if(cc&&cc!=='?')AQUI=cc;}
+let AQUI='3.01';{const cc=(U.__maloriCarregador||{}).codigo;if(cc&&cc!=='?')AQUI=cc;}
 const sleep=x=>new Promise(r=>setTimeout(r,x));
 const jg=()=>{try{return JSON.parse(localStorage[K]||'{}')}catch(e){return {}}},js=o=>{try{localStorage[K]=JSON.stringify(o)}catch(e){}};
 const num=v=>String(v||'0').split('.').map(x=>parseInt(x)||0),maior=(a,b)=>{const x=num(a),y=num(b);for(let i=0;i<Math.max(x.length,y.length);i++){if((x[i]||0)!==(y[i]||0))return (x[i]||0)>(y[i]||0);}return false;};
