@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         malori TCG · WhatsApp (tudo num script só)
 // @namespace    malori-tcg
-// @version      3.05
+// @version      3.06
 // @description  Todos os scripts do WhatsApp da malori TCG num arquivo só: Núcleo (um por vez, /pausa, /status, /cmd), spoiler + Pix/envio + dados de envio, ajuste Pix/frete, lista de clientes, status na planilha, leilão automático, ofertas do grupo (10h, 15h, 19h), Caça Pokémon e /kdpkm.
 // @match        https://web.whatsapp.com/*
 // @grant        GM_xmlhttpRequest
@@ -25,6 +25,7 @@
 // v2.76 (09/12/2026): abrir conversa — se a busca pelo nome inteiro não acha (emoji, "/" no nome, ex.: "🌊 Mar de Cartas/Grifo Geek", "VIT STORE TCG 💎🔥"), busca pelo pedaço de texto do nome e confere pelo título.
 // v2.75 (09/12/2026): atualização sem o Tampermonkey checar — o script instalado vira um carregador (v3.0) que puxa este arquivo (malori-whatsapp-codigo.js) por @require; com "Recursos externos → Intervalo de atualizações: Sempre" no Tampermonkey, a versão nova entra na próxima recarga.
 // v2.74 (09/12/2026): divulgação — no dia da live, a live passa na frente do leilão; VIT, PJ (2 posts/dia) e Biludo (até 5) recebem live E o outro tema no mesmo dia.
+// v3.06 (11/12/2026): etiqueta paga avisa em até 1 min (nas primeiras 3 h depois de criada); link do PDF em A6 (térmica) + A4.
 // v3.05 (11/12/2026): /etiqueta aceita loggi e jadlog (ex.: /etiqueta bruna ramim 100 loggi); cotação também mostra Loggi quando a conta tiver.
 // v3.04 (11/12/2026): muito mais formas de pedir frete/envio ("quanto pra mandar", "frete pro meu cep", "me manda as cartas", "pode postar", "fecha o envio"...) e Pix ("quanto te devo", "fecha a conta", "como te pago", "me passa o total", "qual o cnpj"...).
 // v3.03 (10/12/2026): frete mais limpo — cliente com endereço salvo que pede envio recebe UMA mensagem (o que vai no pacote + endereço + opções de frete) só depois do seu /etiqueta ok; sacolinha soma como a aba Clientes zap (sacolinha/separado + leilão); caixa "lacrado" se tiver lacrado; mesmo nome (apelido) em todas as mensagens.
@@ -132,7 +133,7 @@ const __corpo=function(){
 
 const U=typeof unsafeWindow!=='undefined'?unsafeWindow:window;
 if(U.__maloriTudo)return;
-const TUDO=U.__maloriTudo={versao:((U.__maloriCarregador||{}).codigo)||'3.05',partes:{}};
+const TUDO=U.__maloriTudo={versao:((U.__maloriCarregador||{}).codigo)||'3.06',partes:{}};
 const parte=(nome,fn)=>{try{fn();TUDO.partes[nome]='ok';}catch(e){TUDO.partes[nome]='ERRO: '+e;try{console.error('[malori] parte '+nome+' falhou',e);}catch(x){}}};
 // v2.13: nome que aparece no GRUPO = só o primeiro nome ("Bruna trubby 0770 Ramos" → "Bruna"; "~ João" → "João"; só número → reserva)
 const pNome=(n,reserva)=>{if(n==='Você')return 'Gabriel';const w=String(n||'').replace(/^[~\s]+/,'').split(/\s+/).map(x=>x.replace(/[^\p{L}'-]/gu,'')).find(x=>x.length>=2);return w?w[0].toUpperCase()+w.slice(1).toLowerCase():(reserva||'Alguém');};
@@ -3175,14 +3176,15 @@ L.etiquetaTick = async () => {
       return 'etiqueta: escolha'; } }
   // acompanha as do carrinho: quando forem pagas, manda rastreio + PDF (confere a cada 5 min, por até 7 dias)
   const pend = L.sfPend(), agora = Date.now();
-  if (pend.some(x => !x.fim) && localStorage.malori_sf_token && agora - (L.sfUlt || 0) > 5 * 60000) { L.sfUlt = agora;
+  const recente = pend.some(x => !x.fim && agora - x.ts < 3 * 3600e3); // v3.06: etiqueta criada há pouco → confere a cada 1 min
+  if (pend.some(x => !x.fim) && localStorage.malori_sf_token && agora - (L.sfUlt || 0) > (recente ? 60000 : 5 * 60000)) { L.sfUlt = agora;
     for (const e of pend.filter(x => !x.fim)) {
       if (agora - e.ts > 7 * 864e5) { e.fim = 'expirou'; continue; }
       try { const i = await L.sf('GET', '/order/info/' + e.id); const st = String(i && i.status || '');
         if (/cancel/i.test(st)) { e.fim = 'cancelada'; continue; }
-        if (/released|posted|delivered|paid/i.test(st)) { let url = i.print && i.print.url; if (!url) { try { url = (await L.sf('POST', '/tag/print', { orders: [e.id] })).url; } catch (x) {} }
+        if (/released|posted|delivered|paid/i.test(st)) { let url = i.print && i.print.url; if (!url) { try { url = (await L.sf('POST', '/tag/print', { orders: [e.id] })).url; } catch (x) {} } if (url) url = /format=/.test(url) ? url.replace(/format=A4/i, 'format=A6') : url + (url.includes('?') ? '&' : '?') + 'format=A6'; // v3.06: PDF pra impressora térmica (A6)
           e.fim = st; e.rastreio = i.tracking || ''; L.ev({ tipo: 'ETIQUETA paga', cli: e.cli, rastreio: e.rastreio });
-          await L.lock(() => L.pv([`🤖 *Etiqueta paga* · ${e.nome} (${e.cli})`, `${e.serv} · ${sfBrl(e.preco)}`, e.rastreio ? `Rastreio: ${e.rastreio}` : 'Rastreio: ainda não saiu (vem na postagem)', url ? `PDF: ${url}` : '', `Pra avisar o cliente: /etiqueta enviar ${e.cli}`].filter(Boolean).join('\n'))); }
+          await L.lock(() => L.pv([`🤖 *Etiqueta paga* · ${e.nome} (${e.cli})`, `${e.serv} · ${sfBrl(e.preco)}`, e.rastreio ? `Rastreio: ${e.rastreio}` : 'Rastreio: ainda não saiu (vem na postagem)', url ? `PDF (A6, térmica): ${url}\nA4: ${url.replace('format=A6', 'format=A4')}` : '', `Pra avisar o cliente: /etiqueta enviar ${e.cli}`].filter(Boolean).join('\n'))); }
       } catch (x) { L.ev({ tipo: 'etiqueta: consulta', id: e.id, msg: String(x) }); }
     }
     L.sfSetPend(pend); }
@@ -3843,7 +3845,7 @@ quandoPronto(()=>parte('Atualização',()=>{
 const W=U,RAW='https://raw.githubusercontent.com/gabmaloristore-ops/malori-whatsapp/main/malori-whatsapp-codigo.js',K='malori_atualiza';
 // v2.90: a versão "rodando" vem do próprio cabeçalho (@version) que o carregador 4.0 leu; o número fixo abaixo é só reserva.
 // (10/12: a v2.89 subiu o @version mas esqueceu este número → achava que estava velha e recarregava sem parar.)
-let AQUI='3.05';{const cc=(U.__maloriCarregador||{}).codigo;if(cc&&cc!=='?')AQUI=cc;}
+let AQUI='3.06';{const cc=(U.__maloriCarregador||{}).codigo;if(cc&&cc!=='?')AQUI=cc;}
 const sleep=x=>new Promise(r=>setTimeout(r,x));
 const jg=()=>{try{return JSON.parse(localStorage[K]||'{}')}catch(e){return {}}},js=o=>{try{localStorage[K]=JSON.stringify(o)}catch(e){}};
 const num=v=>String(v||'0').split('.').map(x=>parseInt(x)||0),maior=(a,b)=>{const x=num(a),y=num(b);for(let i=0;i<Math.max(x.length,y.length);i++){if((x[i]||0)!==(y[i]||0))return (x[i]||0)>(y[i]||0);}return false;};
