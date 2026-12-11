@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         malori TCG · WhatsApp (tudo num script só)
 // @namespace    malori-tcg
-// @version      2.97
+// @version      2.98
 // @description  Todos os scripts do WhatsApp da malori TCG num arquivo só: Núcleo (um por vez, /pausa, /status, /cmd), spoiler + Pix/envio + dados de envio, ajuste Pix/frete, lista de clientes, status na planilha, leilão automático, ofertas do grupo (10h, 15h, 19h), Caça Pokémon e /kdpkm.
 // @match        https://web.whatsapp.com/*
 // @grant        GM_xmlhttpRequest
@@ -25,6 +25,7 @@
 // v2.76 (09/12/2026): abrir conversa — se a busca pelo nome inteiro não acha (emoji, "/" no nome, ex.: "🌊 Mar de Cartas/Grifo Geek", "VIT STORE TCG 💎🔥"), busca pelo pedaço de texto do nome e confere pelo título.
 // v2.75 (09/12/2026): atualização sem o Tampermonkey checar — o script instalado vira um carregador (v3.0) que puxa este arquivo (malori-whatsapp-codigo.js) por @require; com "Recursos externos → Intervalo de atualizações: Sempre" no Tampermonkey, a versão nova entra na próxima recarga.
 // v2.74 (09/12/2026): divulgação — no dia da live, a live passa na frente do leilão; VIT, PJ (2 posts/dia) e Biludo (até 5) recebem live E o outro tema no mesmo dia.
+// v2.98 (10/12/2026): quando o cliente pede envio (com endereço salvo) ou manda os dados com CEP, o script cota na SuperFrete (PAC, Mini Envios, SEDEX) e manda a cotação no SEU PV (teste; ainda não vai pro cliente).
 // v2.97 (10/12/2026): chave Pix SEMPRE numa mensagem separada, sozinha (resposta automática de Pix, PV do arrematante do leilão e /etiqueta enviar ... valor), pra copiar fácil.
 // v2.96 (10/12/2026): /etiqueta enviar funciona sem rastreio (ex.: /etiqueta enviar fulano valor pra cobrar o frete antes de postar); a mensagem avisa que o código vem depois.
 // v2.95 (10/12/2026): resposta automática de Pix/envio também pra quem está no grupo MALORI TCG (ex.: arrematou no leilão), mesmo sem cadastro na aba Clientes.
@@ -124,7 +125,7 @@ const __corpo=function(){
 
 const U=typeof unsafeWindow!=='undefined'?unsafeWindow:window;
 if(U.__maloriTudo)return;
-const TUDO=U.__maloriTudo={versao:((U.__maloriCarregador||{}).codigo)||'2.97',partes:{}};
+const TUDO=U.__maloriTudo={versao:((U.__maloriCarregador||{}).codigo)||'2.98',partes:{}};
 const parte=(nome,fn)=>{try{fn();TUDO.partes[nome]='ok';}catch(e){TUDO.partes[nome]='ERRO: '+e;try{console.error('[malori] parte '+nome+' falhou',e);}catch(x){}}};
 // v2.13: nome que aparece no GRUPO = só o primeiro nome ("Bruna trubby 0770 Ramos" → "Bruna"; "~ João" → "João"; só número → reserva)
 const pNome=(n,reserva)=>{if(n==='Você')return 'Gabriel';const w=String(n||'').replace(/^[~\s]+/,'').split(/\s+/).map(x=>x.replace(/[^\p{L}'-]/gu,'')).find(x=>x.length>=2);return w?w[0].toUpperCase()+w.slice(1).toLowerCase():(reserva||'Alguém');};
@@ -717,6 +718,7 @@ A.handle=async(title,k,tipo,n)=>{
  if(tipo==='envio')txt=A.comSacolinha(txt,c);
  await A.send(title,txt);if(tipo==='pix'){await ms.sleep(1200);try{await A.send(title,A.PIX_KEY);}catch(e){A.ev('chave Pix separada falhou: '+e);}}
  A.ev('ENVIADO '+tipo+' → '+title+' ('+c.n+') · pediu: '+hit.txt.slice(0,60));
+ if(tipo==='envio'&&comEnd){try{const Lz=window.__leilao,cep=(String(c.e||'').match(/\b\d{5}-?\d{3}\b/)||[])[0];if(Lz&&Lz.sfCotarTexto&&cep){const t=await Lz.sfCotarTexto(cep,c.n||title);if(t)await ms.pv(t);}}catch(e){A.ev('cotação falhou: '+e);}} // v2.98
  const sacNota=tipo!=='envio'?'':(!temLista?'\n(lista da planilha ainda não carregou, não sei o que tem guardado)':sac.length?'\n🛍️ Guardado: '+sac.join(' | '):'\n⚠️ *Não tem nada guardado pra '+c.n+'* na planilha (sacolinha/separado). Confere se falta lançar a venda.');
  await ms.pv('🤖 Auto: mandei '+(tipo==='pix'?'a chave Pix':(comEnd?'o pedido de confirmação de envio (com o endereço salvo)':'o pedido de dados de envio'))+' pra *'+title+'* ('+c.n+').\nEscreveu: "'+hit.txt.slice(0,120)+'"'+sacNota);
  return 'enviado';};
@@ -822,6 +824,7 @@ A.handleDados=async(title)=>{const s=[...document.querySelectorAll('#pane-side s
  A.filaPlanilha(c.n||'',title,dados,(c.s||[]).join(' / '),txt.slice(0,400));
  const sac=c.temLista?(c.s&&c.s.length?'\n\n🛍️ Guardado: '+c.s.join(' | '):'\n\n⚠️ Não tem nada guardado pra ele na planilha.'):'';
  await ms.pv('📦 Auto: *'+title+'*'+(c.n?' ('+c.n+')':'')+' mandou os dados de envio. Respondi que já já passo o frete.\n\n'+A.fmtDados(dados)+sac+'\n\nTexto original: "'+txt.slice(0,300)+'"\n📊 Vai pra aba Dados recebidos da planilha.');
+ try{const Lz=window.__leilao,cep=(JSON.stringify(dados).match(/\b\d{5}-?\d{3}\b/)||String(c.e||'').match(/\b\d{5}-?\d{3}\b/)||[])[0];if(Lz&&Lz.sfCotarTexto&&cep){const t=await Lz.sfCotarTexto(cep,c.n||title);if(t)await ms.pv(t);}}catch(e){A.ev('cotação falhou: '+e);}
  return 'ack';};
 A.tickDados=async()=>{if(ms.busy||!document.querySelector('#pane-side'))return;const p=A.pend();
  for(const r of [...document.querySelectorAll('#pane-side [role=row]')]){const title=r.querySelector('span[title]')?.getAttribute('title');if(!title||!p[title]||p[title].status!=='aguardando dados')continue;
@@ -3025,6 +3028,17 @@ L.sfDestino = c => {
 const sfBrl = v => 'R$ ' + Number(v || 0).toFixed(2).replace('.', ',');
 L.sfPend = () => { try { return JSON.parse(localStorage.malori_sf_pend || '[]'); } catch (e) { return []; } };
 L.sfSetPend = a => { localStorage.malori_sf_pend = JSON.stringify(a.slice(-40)); };
+// v2.98: cotação rápida pra resposta automática de envio (por enquanto só vai pro seu PV, não pro cliente)
+L.sfCotarTexto = async (cep, quem) => {
+  const d = String(cep || '').replace(/\D/g, ''); if (d.length !== 8) return null; if (!localStorage.malori_sf_token) return '💰 Frete: sem token da SuperFrete (manda /etiqueta token).';
+  const cx = L.sfCaixa();
+  try { const cot = await L.sf('POST', '/calculator', { from: { postal_code: SF_FROM.postal_code }, to: { postal_code: d }, services: '1,2,17', package: cx, options: { insurance_value: null, receipt: false, own_hand: false } });
+    const ops = (Array.isArray(cot) ? cot : []).filter(o => !o.error && o.price).sort((a, b) => a.price - b.price);
+    if (!ops.length) return `💰 Frete pra ${quem || 'o cliente'} (CEP ${d.slice(0, 5)}-${d.slice(5)}): a SuperFrete não deu nenhuma opção.`;
+    return [`💰 *Frete pra ${quem || 'o cliente'}* · CEP ${d.slice(0, 5)}-${d.slice(5)} · caixa de cartas ${cx.height}x${cx.width}x${cx.length} cm, ${cx.weight} kg`,
+      ...ops.map(o => `• ${SF_NOME[o.id] || o.name}: ${sfBrl(o.price)} · ${o.delivery_time || (o.delivery_range && o.delivery_range.max) || '?'} dias úteis`),
+      '_(teste: só você vê isso; ainda não mando pro cliente)_'].join('\n');
+  } catch (e) { return '💰 Frete: não consegui cotar (' + e + ').'; } };
 L.etiquetaTick = async () => {
   if (W.__nucleo && W.__nucleo.parado && W.__nucleo.parado('etiqueta')) return null;
   const p = L.previaSelf ? L.previaSelf() : [], cmd = p.find(x => /^\s*\/etiquetas?\b/i.test(x));
@@ -3776,7 +3790,7 @@ quandoPronto(()=>parte('Atualização',()=>{
 const W=U,RAW='https://raw.githubusercontent.com/gabmaloristore-ops/malori-whatsapp/main/malori-whatsapp-codigo.js',K='malori_atualiza';
 // v2.90: a versão "rodando" vem do próprio cabeçalho (@version) que o carregador 4.0 leu; o número fixo abaixo é só reserva.
 // (10/12: a v2.89 subiu o @version mas esqueceu este número → achava que estava velha e recarregava sem parar.)
-let AQUI='2.97';{const cc=(U.__maloriCarregador||{}).codigo;if(cc&&cc!=='?')AQUI=cc;}
+let AQUI='2.98';{const cc=(U.__maloriCarregador||{}).codigo;if(cc&&cc!=='?')AQUI=cc;}
 const sleep=x=>new Promise(r=>setTimeout(r,x));
 const jg=()=>{try{return JSON.parse(localStorage[K]||'{}')}catch(e){return {}}},js=o=>{try{localStorage[K]=JSON.stringify(o)}catch(e){}};
 const num=v=>String(v||'0').split('.').map(x=>parseInt(x)||0),maior=(a,b)=>{const x=num(a),y=num(b);for(let i=0;i<Math.max(x.length,y.length);i++){if((x[i]||0)!==(y[i]||0))return (x[i]||0)>(y[i]||0);}return false;};
