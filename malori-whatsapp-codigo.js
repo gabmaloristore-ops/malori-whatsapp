@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         malori TCG · WhatsApp (tudo num script só)
 // @namespace    malori-tcg
-// @version      3.06
+// @version      3.07
 // @description  Todos os scripts do WhatsApp da malori TCG num arquivo só: Núcleo (um por vez, /pausa, /status, /cmd), spoiler + Pix/envio + dados de envio, ajuste Pix/frete, lista de clientes, status na planilha, leilão automático, ofertas do grupo (10h, 15h, 19h), Caça Pokémon e /kdpkm.
 // @match        https://web.whatsapp.com/*
 // @grant        GM_xmlhttpRequest
@@ -25,6 +25,7 @@
 // v2.76 (09/12/2026): abrir conversa — se a busca pelo nome inteiro não acha (emoji, "/" no nome, ex.: "🌊 Mar de Cartas/Grifo Geek", "VIT STORE TCG 💎🔥"), busca pelo pedaço de texto do nome e confere pelo título.
 // v2.75 (09/12/2026): atualização sem o Tampermonkey checar — o script instalado vira um carregador (v3.0) que puxa este arquivo (malori-whatsapp-codigo.js) por @require; com "Recursos externos → Intervalo de atualizações: Sempre" no Tampermonkey, a versão nova entra na próxima recarga.
 // v2.74 (09/12/2026): divulgação — no dia da live, a live passa na frente do leilão; VIT, PJ (2 posts/dia) e Biludo (até 5) recebem live E o outro tema no mesmo dia.
+// v3.07 (11/12/2026): o cliente pergunta no PV o que tem guardado ("o que tenho guardado?", "minha sacolinha"...) e recebe a lista na hora (só se achar algo no nome dele; senão só avisa você). Comando no seu PV: /guardado fulano (manda pro cliente) · /guardado fulano ver (só pra você).
 // v3.06 (11/12/2026): etiqueta paga avisa em até 1 min (nas primeiras 3 h depois de criada); link do PDF em A6 (térmica) + A4.
 // v3.05 (11/12/2026): /etiqueta aceita loggi e jadlog (ex.: /etiqueta bruna ramim 100 loggi); cotação também mostra Loggi quando a conta tiver.
 // v3.04 (11/12/2026): muito mais formas de pedir frete/envio ("quanto pra mandar", "frete pro meu cep", "me manda as cartas", "pode postar", "fecha o envio"...) e Pix ("quanto te devo", "fecha a conta", "como te pago", "me passa o total", "qual o cnpj"...).
@@ -133,7 +134,7 @@ const __corpo=function(){
 
 const U=typeof unsafeWindow!=='undefined'?unsafeWindow:window;
 if(U.__maloriTudo)return;
-const TUDO=U.__maloriTudo={versao:((U.__maloriCarregador||{}).codigo)||'3.06',partes:{}};
+const TUDO=U.__maloriTudo={versao:((U.__maloriCarregador||{}).codigo)||'3.07',partes:{}};
 const parte=(nome,fn)=>{try{fn();TUDO.partes[nome]='ok';}catch(e){TUDO.partes[nome]='ERRO: '+e;try{console.error('[malori] parte '+nome+' falhou',e);}catch(x){}}};
 // v2.13: nome que aparece no GRUPO = só o primeiro nome ("Bruna trubby 0770 Ramos" → "Bruna"; "~ João" → "João"; só número → reserva)
 const pNome=(n,reserva)=>{if(n==='Você')return 'Gabriel';const w=String(n||'').replace(/^[~\s]+/,'').split(/\s+/).map(x=>x.replace(/[^\p{L}'-]/gu,'')).find(x=>x.length>=2);return w?w[0].toUpperCase()+w.slice(1).toLowerCase():(reserva||'Alguém');};
@@ -457,6 +458,7 @@ N.textoCmds=()=>['🤖 *Comandos dos scripts*','',
  '• /cancelarleilao N · cancela antes de abrir',
  '• /envia N · manda as cobranças no PV dos arrematantes',
  '• /cobranca · lista no seu PV quem ainda não pagou os leilões (aba Leilões). No último dia do prazo eu lembro sozinho.',
+ '• /guardado fulano · manda pro cliente o que está guardado pra ele (· /guardado fulano ver só pra você)',
  '• /etiqueta fulano 150 · etiqueta da SuperFrete no carrinho (pac/sedex/mini no fim pra escolher) · /etiqueta pra ver tudo','',
  '_Divulgação nos parceiros_',
  '• /divulga ok · libera os posts da prévia (leilão > live > nosso grupo > lacrados)',
@@ -725,6 +727,14 @@ A.handle=async(title,k,tipo,n)=>{
  if(tipo==='pix'&&A.recentMine('62155261000138',30))return 'chave ja enviada <30min';
  if(tipo==='envio'&&(A.recentMine('cpf',30)||A.recentMine('endereco',30)))return 'dados ja pedidos <30min';
  const c=(k&&A.CLIENTS[k])||{n:'não cadastrado',d:false};const comEnd=!!(c.d&&c.e);
+ if(tipo==='guardado'){ // v3.07
+  if(A.recentMine('guardado com a gente',30))return 'lista ja enviada <30min';
+  const Lz=window.__leilao;if(!Lz||!Lz.guardadoTexto)return 'modulo de etiqueta nao carregou';
+  const ap=(k&&A.CLIENTS[k])?String(c.n).split(' / ')[0].trim():'';let g=null;if(ap){try{g=await Lz.guardadoTexto(ap,c.s);}catch(e){A.ev('guardado erro '+e);}}
+  if(!g||!g.itens.length){await ms.pv('🤖 Auto: *'+title+'* perguntou o que tem guardado ("'+hit.txt.slice(0,100)+'"), mas '+(ap?'não achei nada guardado no nome de '+ap+' na planilha':'ele não está na aba Clientes')+'. Não respondi.\nSe tiver algo, lança na planilha e manda /guardado '+(ap||'apelido'));return 'nada guardado';}
+  await A.send(title,g.txt);A.ev('ENVIADO guardado → '+title+' ('+ap+')');
+  await ms.pv('🤖 Auto: mandei pra *'+title+'* ('+ap+') o que tem guardado:\n'+g.itens.map(x=>'• '+x).join('\n')+(g.total?'\nTotal: R$ '+g.total.toFixed(2).replace('.',','):'')+'\nEscreveu: "'+hit.txt.slice(0,120)+'"');
+  return 'enviado';}
  if(tipo==='envio'&&comEnd&&localStorage.malori_sf_token&&window.__leilao&&window.__leilao.sfCotarTexto){const cep=(String(c.e||'').match(/\b\d{5}-?\d{3}\b/)||[])[0];if(cep){const t=await window.__leilao.sfCotarTexto(cep,c.n||title,title,{end:c.e,guardado:c.s});if(t&&/etiqueta ok/.test(t)){await ms.pv('📦 *'+title+'* ('+(c.n||'?')+') pediu envio: "'+hit.txt.slice(0,80)+'"\n\n'+t);A.ev('COTAÇÃO no PV (envio) → '+title);return 'cotação no seu PV (esperando /etiqueta ok)';}}} // v3.03: uma mensagem só, depois do seu ok
  let txt=tipo==='pix'?A.MSG_PIX:(comEnd?A.msgEnvOk(c):A.MSG_ENV_NEW);
  const temLista=!!c.temLista,sac=(c.s||[]);
@@ -903,6 +913,9 @@ A.classify = t => {
   if (A.__override) for (const [title, hit] of Object.entries(A.__override)) { const h = A.prevHist[title] || []; if (h[h.length - 1] === t) { const s = A.semCitacao(hit); return s ? frete(s) : null; } }
   return null;
 };
+// v3.07: "o que eu tenho guardado?" → manda a lista da sacolinha (pix/envio têm prioridade: "pode enviar o que tenho guardado" = envio)
+A.RX_GUARD = /\b(o que|oque|oq|q|que|quais|quanto|qnt|qto|qual)\b.{0,30}\b(guardad|separad|sacolinha|reservad)|\b(minha|minhas|na minha|da minha|ver minha|ver a minha) (sacolinha|coisas guardadas|cartas guardadas|coisas separadas)|\b(tenho|tem|ficou|ta|esta) (algo |alguma coisa |coisa |mais alguma coisa |alguma carta |carta |cartas |mais coisa )?(guardad|separad|na sacolinha|reservad)|\blista\b.{0,20}\b(guardad|separad|sacolinha)|^sacolinha\??$/;
+{ const cls2 = A.classify; A.classify = t => { const r0 = cls2(t); if (r0 === 'pix' || r0 === 'envio') return r0; const r = A.semCitacao(t); if (r && A.RX_GUARD.test(A.norm(r).replace(/\s+/g, ' ').trim())) return 'guardado'; return r0; }; }
 const rx = new RegExp(A.RX_DADOS.source, 'i');
 A.RX_DADOS = { test: t => { const r = A.semCitacao(t); return !!r && rx.test(r); }, source: rx.source };
 
@@ -3151,6 +3164,32 @@ L.sfComando = async arg => {
           '', 'Falta pagar: SuperFrete → Etiquetas → carrinho. Quando pagar, eu mando o rastreio e o PDF aqui.'].filter(x => x !== '').join('\n'));
         return 'etiqueta: carrinho';
       } catch (e) { await L.pv('🤖 Etiqueta: ' + e); return 'etiqueta: erro'; } });   return null; };
+// v3.07: lista do que o cliente tem guardado (sacolinha/separado), pra mandar pra ele
+L.guardadoTexto = async (apelido, lista) => {
+  let sac = null; try { sac = await L.sfSacolinhaTotal(apelido); } catch (e) { L.ev({ tipo: 'guardado: erro planilha', msg: String(e) }); }
+  const itens = (lista && lista.length ? lista : (sac ? sac.itens : [])).slice(0, 30); if (!itens.length) return { itens: [], txt: '', total: 0 };
+  const total = sac ? sac.total : 0, Pn = sfPrimeiro(apelido);
+  const txt = ['🤖 _Mensagem automática da malori TCG_', '', `Oi${Pn ? ', ' + Pn : ''}! Isso é o que está guardado com a gente pra você 🛍️`, '', ...itens.map(x => '• ' + x),
+    ...(total > 0 ? ['', `Total das compras: *${sfBrl(total)}*`] : []), '', 'Quando quiser receber, é só falar "pode enviar" que eu já te passo o frete 📦'].join('\n');
+  return { itens, txt, total }; };
+L.guardadoTick = async () => {
+  const p = L.previaSelf ? L.previaSelf() : [], cmd = p.find(x => /^\s*\/(guardado|sacolinha)\b/i.test(x)); if (!cmd) return null;
+  const sig = cmd + '@' + (p.find(x => /^\d{1,2}:\d{2}$/.test(x)) || ''); if (sig === localStorage.malori_guard_sig) return null; localStorage.malori_guard_sig = sig; L.ev({ tipo: 'COMANDO', cmd });
+  let arg = cmd.replace(/^\s*\/(guardado|sacolinha)\s*/i, '').trim(); const ver = /\s+ver$/i.test(arg); arg = arg.replace(/\s+ver$/i, '').trim();
+  return L.lock(async () => {
+    try {
+      if (!arg) { await L.pv('🤖 *Guardado*\n• /guardado fulano · manda pro cliente a lista do que está guardado pra ele\n• /guardado fulano ver · só mostra aqui pra você\n• O cliente também recebe sozinho se perguntar no PV ("o que tenho guardado?", "minha sacolinha").'); return 'guardado: ajuda'; }
+      const cs = L.sfAchar(await L.sfClientes(), arg);
+      if (!cs.length) throw `não achei "${arg}" na aba Clientes`;
+      if (cs.length > 1) throw `"${arg}" bate com ${cs.length} clientes: ${cs.slice(0, 6).map(c => c.apelido).join(', ')}.`;
+      const c = cs[0], A = W.__auto, ck = A && A.key ? A.key(c.zap) : null, lista = ck && A.CLIENTS[ck] ? A.CLIENTS[ck].s : null;
+      const g = await L.guardadoTexto(c.apelido, lista);
+      if (!g.itens.length) throw `não tem nada guardado pra ${c.apelido} na planilha (sacolinha/separado)`;
+      if (ver || !String(c.zap || '').replace(/\D/g, '')) { await L.pv(`🛍️ *Guardado do ${c.apelido}*${ver ? '' : ' (sem WhatsApp na aba Clientes, não mandei)'}\n\n` + g.txt.replace('🤖 _Mensagem automática da malori TCG_\n\n', '')); return 'guardado: ver'; }
+      const H = W.__hidetag; if (!H || !H.pvNumero) throw 'o envio pelo WhatsApp não está pronto (recarrega a página)';
+      const num = await H.pvNumero(c.zap, g.txt); L.ev({ tipo: 'GUARDADO enviado', cli: c.apelido });
+      await L.pv(`🤖 Mandei pro ${c.apelido} (${num || c.zap}) o que está guardado ✅\n` + g.itens.map(x => '• ' + x).join('\n') + (g.total ? '\nTotal: ' + sfBrl(g.total) : '')); return 'guardado: enviado';
+    } catch (x) { await L.pv('🤖 Guardado: ' + x); return 'guardado: erro'; } }); };
 L.etiquetaTick = async () => {
   if (W.__nucleo && W.__nucleo.parado && W.__nucleo.parado('etiqueta')) return null;
   const p = L.previaSelf ? L.previaSelf() : [], cmd = p.find(x => /^\s*\/etiquetas?\b/i.test(x));
@@ -3234,6 +3273,7 @@ L.tick = async () => {
   { const dv = await L.divTick(); if (dv) return dv; }
   { const cb = await L.cobrancaTick(); if (cb) return cb; } // v0.16.0
   { const et = await L.etiquetaTick(); if (et) return et; } // v0.18.0
+  { const gd = await L.guardadoTick(); if (gd) return gd; } // v3.07
   // v0.5: leilão automático (sorteia o próximo quando não tem leilão em andamento)
   if (L.auto().ligado) { const a = await L.autoTick(); if (a) return a; }
   const c = L.cfg(), l0 = L.log(), fimT = new Date(c.fim).getTime();
@@ -3845,7 +3885,7 @@ quandoPronto(()=>parte('Atualização',()=>{
 const W=U,RAW='https://raw.githubusercontent.com/gabmaloristore-ops/malori-whatsapp/main/malori-whatsapp-codigo.js',K='malori_atualiza';
 // v2.90: a versão "rodando" vem do próprio cabeçalho (@version) que o carregador 4.0 leu; o número fixo abaixo é só reserva.
 // (10/12: a v2.89 subiu o @version mas esqueceu este número → achava que estava velha e recarregava sem parar.)
-let AQUI='3.06';{const cc=(U.__maloriCarregador||{}).codigo;if(cc&&cc!=='?')AQUI=cc;}
+let AQUI='3.07';{const cc=(U.__maloriCarregador||{}).codigo;if(cc&&cc!=='?')AQUI=cc;}
 const sleep=x=>new Promise(r=>setTimeout(r,x));
 const jg=()=>{try{return JSON.parse(localStorage[K]||'{}')}catch(e){return {}}},js=o=>{try{localStorage[K]=JSON.stringify(o)}catch(e){}};
 const num=v=>String(v||'0').split('.').map(x=>parseInt(x)||0),maior=(a,b)=>{const x=num(a),y=num(b);for(let i=0;i<Math.max(x.length,y.length);i++){if((x[i]||0)!==(y[i]||0))return (x[i]||0)>(y[i]||0);}return false;};
