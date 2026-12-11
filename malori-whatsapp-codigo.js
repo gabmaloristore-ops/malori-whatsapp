@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         malori TCG · WhatsApp (tudo num script só)
 // @namespace    malori-tcg
-// @version      3.01
+// @version      3.02
 // @description  Todos os scripts do WhatsApp da malori TCG num arquivo só: Núcleo (um por vez, /pausa, /status, /cmd), spoiler + Pix/envio + dados de envio, ajuste Pix/frete, lista de clientes, status na planilha, leilão automático, ofertas do grupo (10h, 15h, 19h), Caça Pokémon e /kdpkm.
 // @match        https://web.whatsapp.com/*
 // @grant        GM_xmlhttpRequest
@@ -25,6 +25,7 @@
 // v2.76 (09/12/2026): abrir conversa — se a busca pelo nome inteiro não acha (emoji, "/" no nome, ex.: "🌊 Mar de Cartas/Grifo Geek", "VIT STORE TCG 💎🔥"), busca pelo pedaço de texto do nome e confere pelo título.
 // v2.75 (09/12/2026): atualização sem o Tampermonkey checar — o script instalado vira um carregador (v3.0) que puxa este arquivo (malori-whatsapp-codigo.js) por @require; com "Recursos externos → Intervalo de atualizações: Sempre" no Tampermonkey, a versão nova entra na próxima recarga.
 // v2.74 (09/12/2026): divulgação — no dia da live, a live passa na frente do leilão; VIT, PJ (2 posts/dia) e Biludo (até 5) recebem live E o outro tema no mesmo dia.
+// v3.02 (10/12/2026): pedido de envio curto também conta ("Envio", "Faz envio", "faz o envio", "e o envio?", "pode mandar").
 // v3.01 (10/12/2026): quando o cliente escolhe o frete, o script cria a etiqueta sozinho no carrinho da SuperFrete; declaração = soma da sacolinha dele (abas Vendas e Vendas Cartas). Pagamento continua com você.
 // v3.00 (10/12/2026): depois que a cotação vai pro cliente, se ele responder o serviço ("prefiro sedex", "pac", "mini"), chega aviso no seu PV com o comando da etiqueta pronto.
 // v2.99 (10/12/2026): a cotação de frete que chega no seu PV vem com /etiqueta ok → manda a cotação pro cliente (mensagem automática, ele escolhe o serviço).
@@ -128,7 +129,7 @@ const __corpo=function(){
 
 const U=typeof unsafeWindow!=='undefined'?unsafeWindow:window;
 if(U.__maloriTudo)return;
-const TUDO=U.__maloriTudo={versao:((U.__maloriCarregador||{}).codigo)||'3.01',partes:{}};
+const TUDO=U.__maloriTudo={versao:((U.__maloriCarregador||{}).codigo)||'3.02',partes:{}};
 const parte=(nome,fn)=>{try{fn();TUDO.partes[nome]='ok';}catch(e){TUDO.partes[nome]='ERRO: '+e;try{console.error('[malori] parte '+nome+' falhou',e);}catch(x){}}};
 // v2.13: nome que aparece no GRUPO = só o primeiro nome ("Bruna trubby 0770 Ramos" → "Bruna"; "~ João" → "João"; só número → reserva)
 const pNome=(n,reserva)=>{if(n==='Você')return 'Gabriel';const w=String(n||'').replace(/^[~\s]+/,'').split(/\s+/).map(x=>x.replace(/[^\p{L}'-]/gu,'')).find(x=>x.length>=2);return w?w[0].toUpperCase()+w.slice(1).toLowerCase():(reserva||'Alguém');};
@@ -848,7 +849,7 @@ A.ev('modulo de dados de envio instalado');window.__installResult.dados=true;
 // ===== Ajustes de reconhecimento (17/11 00:20) =====
 (async()=>{await new Promise(r=>{const i=setInterval(()=>{if(window.__installResult&&window.__auto?.RX_PIX_NO){clearInterval(i);r()}},300)});const A=window.__auto;
 A.RX_PIX_NO=new RegExp(A.RX_PIX_NO.source.slice(0,-1)+'|\\bmeu pix\\b|\\bminha chave\\b|\\bte passar (o |é |e )?meu)');
-A.RX_ENV=new RegExp(A.RX_ENV.source+'|\\b(manda|mande|passa|passe|me passa|me fala|fala|e o|cade o|qual e o|quanto e o) (o )?frete\\b');
+A.RX_ENV=new RegExp(A.RX_ENV.source+'|\\b(manda|mande|passa|passe|me passa|me fala|fala|e o|cade o|qual e o|quanto e o) (o )?frete\\b'); A.RX_ENV=new RegExp(A.RX_ENV.source+'|\\b(faz|faca|fazer|pode fazer|pode faze|bora fazer|vamos fazer|quero fazer|ja faz|da pra fazer|consegue fazer) (o |um |meu )?envio\\b|^\\s*(o )?(envio|enviar|envia|envia ai|manda ai|pode mandar|pode enviar|despacha|bora enviar|bora mandar)[\\s!.?]*$|\\b(e o|cade o|como fica o|como faz o|e sobre o) envio\\b'); // v3.02: "Envio", "Faz envio" (Ney 10/12)
 })();
 
  }
@@ -3828,7 +3829,7 @@ quandoPronto(()=>parte('Atualização',()=>{
 const W=U,RAW='https://raw.githubusercontent.com/gabmaloristore-ops/malori-whatsapp/main/malori-whatsapp-codigo.js',K='malori_atualiza';
 // v2.90: a versão "rodando" vem do próprio cabeçalho (@version) que o carregador 4.0 leu; o número fixo abaixo é só reserva.
 // (10/12: a v2.89 subiu o @version mas esqueceu este número → achava que estava velha e recarregava sem parar.)
-let AQUI='3.01';{const cc=(U.__maloriCarregador||{}).codigo;if(cc&&cc!=='?')AQUI=cc;}
+let AQUI='3.02';{const cc=(U.__maloriCarregador||{}).codigo;if(cc&&cc!=='?')AQUI=cc;}
 const sleep=x=>new Promise(r=>setTimeout(r,x));
 const jg=()=>{try{return JSON.parse(localStorage[K]||'{}')}catch(e){return {}}},js=o=>{try{localStorage[K]=JSON.stringify(o)}catch(e){}};
 const num=v=>String(v||'0').split('.').map(x=>parseInt(x)||0),maior=(a,b)=>{const x=num(a),y=num(b);for(let i=0;i<Math.max(x.length,y.length);i++){if((x[i]||0)!==(y[i]||0))return (x[i]||0)>(y[i]||0);}return false;};
