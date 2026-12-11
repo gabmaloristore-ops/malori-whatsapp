@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         malori TCG · WhatsApp (tudo num script só)
 // @namespace    malori-tcg
-// @version      3.03
+// @version      3.04
 // @description  Todos os scripts do WhatsApp da malori TCG num arquivo só: Núcleo (um por vez, /pausa, /status, /cmd), spoiler + Pix/envio + dados de envio, ajuste Pix/frete, lista de clientes, status na planilha, leilão automático, ofertas do grupo (10h, 15h, 19h), Caça Pokémon e /kdpkm.
 // @match        https://web.whatsapp.com/*
 // @grant        GM_xmlhttpRequest
@@ -25,6 +25,7 @@
 // v2.76 (09/12/2026): abrir conversa — se a busca pelo nome inteiro não acha (emoji, "/" no nome, ex.: "🌊 Mar de Cartas/Grifo Geek", "VIT STORE TCG 💎🔥"), busca pelo pedaço de texto do nome e confere pelo título.
 // v2.75 (09/12/2026): atualização sem o Tampermonkey checar — o script instalado vira um carregador (v3.0) que puxa este arquivo (malori-whatsapp-codigo.js) por @require; com "Recursos externos → Intervalo de atualizações: Sempre" no Tampermonkey, a versão nova entra na próxima recarga.
 // v2.74 (09/12/2026): divulgação — no dia da live, a live passa na frente do leilão; VIT, PJ (2 posts/dia) e Biludo (até 5) recebem live E o outro tema no mesmo dia.
+// v3.04 (11/12/2026): muito mais formas de pedir frete/envio ("quanto pra mandar", "frete pro meu cep", "me manda as cartas", "pode postar", "fecha o envio"...) e Pix ("quanto te devo", "fecha a conta", "como te pago", "me passa o total", "qual o cnpj"...).
 // v3.03 (10/12/2026): frete mais limpo — cliente com endereço salvo que pede envio recebe UMA mensagem (o que vai no pacote + endereço + opções de frete) só depois do seu /etiqueta ok; sacolinha soma como a aba Clientes zap (sacolinha/separado + leilão); caixa "lacrado" se tiver lacrado; mesmo nome (apelido) em todas as mensagens.
 // v3.02 (10/12/2026): pedido de envio curto também conta ("Envio", "Faz envio", "faz o envio", "e o envio?", "pode mandar").
 // v3.01 (10/12/2026): quando o cliente escolhe o frete, o script cria a etiqueta sozinho no carrinho da SuperFrete; declaração = soma da sacolinha dele (abas Vendas e Vendas Cartas). Pagamento continua com você.
@@ -130,7 +131,7 @@ const __corpo=function(){
 
 const U=typeof unsafeWindow!=='undefined'?unsafeWindow:window;
 if(U.__maloriTudo)return;
-const TUDO=U.__maloriTudo={versao:((U.__maloriCarregador||{}).codigo)||'3.03',partes:{}};
+const TUDO=U.__maloriTudo={versao:((U.__maloriCarregador||{}).codigo)||'3.04',partes:{}};
 const parte=(nome,fn)=>{try{fn();TUDO.partes[nome]='ok';}catch(e){TUDO.partes[nome]='ERRO: '+e;try{console.error('[malori] parte '+nome+' falhou',e);}catch(x){}}};
 // v2.13: nome que aparece no GRUPO = só o primeiro nome ("Bruna trubby 0770 Ramos" → "Bruna"; "~ João" → "João"; só número → reserva)
 const pNome=(n,reserva)=>{if(n==='Você')return 'Gabriel';const w=String(n||'').replace(/^[~\s]+/,'').split(/\s+/).map(x=>x.replace(/[^\p{L}'-]/gu,'')).find(x=>x.length>=2);return w?w[0].toUpperCase()+w.slice(1).toLowerCase():(reserva||'Alguém');};
@@ -664,7 +665,7 @@ A.RX_PIX_ASK=/(mand|envi|pass|qual|cade|pode|poderia|me ve|me da|\bda (a|o|ai|a 
 A.RX_PAGAR=/((quero|vou|deixa eu|deixa|posso|preciso|consigo|ja quero|bora|pode|ja vou|to querendo|queria|gostaria de)\s.{0,15}\b(pagar|acertar|quitar|transferir|fazer o pagamento)\b)|\bcomo (eu )?(pago|faco (pra|para) pagar|que pago|e o pagamento|vai ser o pagamento)\b|\bonde (eu )?pago\b|\b(me cobra|pode cobrar|cobra ai|manda a cobranca|dados (de|do|pra|para) (pagamento|pagar)|forma de pagamento|pagamento como)\b|\bja (posso|pode) pagar\b/;
 A.RX_PIX_NO=/(ja (te )?(mandei|enviei|fiz|paguei|transferi|pago)|\bpaguei\b|comprovante|fiz o pix|segue o (pix|comprovante|pagamento)|\bta pago\b|\besta pago\b|caiu\b|recebeu|cartao|parcel|credito|debito|link de pagamento|boleto)/;
 A.RX_ENV=/((pode|podem|poderia|quero|queria|gostaria|consegue|da pra|ja pode|pode ja|bora|vamos|ja quero|quando)\s.{0,25}\b(enviar|envia|envie|envio|mandar|manda|mande|despachar|despacha|postar|posta|receber|fechar o envio|tirar da sacolinha)\b(?!.*\b(foto|fotos|video|print|audio|link|valor do|preco|lista|pix|chave)\b))|\b(manda|mande|envia|envie|despacha|posta) (pra|para) (mim|minha casa|casa)\b|\b(manda|envia|envie|mande) (as cartas|o pedido|minhas coisas|tudo|minha sacolinha|a sacolinha|meu pedido)\b|\bquero (o |fazer o )?envio\b|\bpode (ja )?enviar\b|\b(qual|quanto|quanto fica|quanto da|calcula|faz|faca|cota|me passa) (o )?frete\b|\bfrete (pra|para|ate)\b|\bvalor do frete\b|\b(manda|envia) (pelos?|pela) (correios|sedex|pac|loggi|uber)\b|\bsacolinha\b.{0,20}\b(envia|manda|enviar|mandar|despacha)\b|\b(envia|manda|enviar|mandar) .{0,10}sacolinha\b/;
-A.classify=t=>{const n=A.norm(t).replace(/\s+/g,' ').trim();if(A.RX_PIX_NO.test(n))return A.RX_ENV.test(n)&&!A.RX_PIX.test(n)?'envio':null;
+A.classify=t=>{const n=A.norm(t).replace(/\s+/g,' ').trim();if(A.RX_PIX_NO.test(n))return A.RX_ENV.test(n)?'envio':null; /* v3.04: "paguei o pix, pode enviar" = envio */
  if(A.RX_PIX.test(n)&&(A.RX_PIX_ASK.test(n)||n.split(' ').length<=3))return 'pix';
  if(A.RX_PAGAR.test(n))return 'pix';
  if(!A.RX_PIX.test(n)&&A.RX_ENV.test(n))return 'envio';return null;};
@@ -851,7 +852,7 @@ A.ev('modulo de dados de envio instalado');window.__installResult.dados=true;
 // ===== Ajustes de reconhecimento (17/11 00:20) =====
 (async()=>{await new Promise(r=>{const i=setInterval(()=>{if(window.__installResult&&window.__auto?.RX_PIX_NO){clearInterval(i);r()}},300)});const A=window.__auto;
 A.RX_PIX_NO=new RegExp(A.RX_PIX_NO.source.slice(0,-1)+'|\\bmeu pix\\b|\\bminha chave\\b|\\bte passar (o |é |e )?meu)');
-A.RX_ENV=new RegExp(A.RX_ENV.source+'|\\b(manda|mande|passa|passe|me passa|me fala|fala|e o|cade o|qual e o|quanto e o) (o )?frete\\b'); A.RX_ENV=new RegExp(A.RX_ENV.source+'|\\b(faz|faca|fazer|pode fazer|pode faze|bora fazer|vamos fazer|quero fazer|ja faz|da pra fazer|consegue fazer) (o |um |meu )?envio\\b|^\\s*(o )?(envio|enviar|envia|envia ai|manda ai|pode mandar|pode enviar|despacha|bora enviar|bora mandar)[\\s!.?]*$|\\b(e o|cade o|como fica o|como faz o|e sobre o) envio\\b'); // v3.02: "Envio", "Faz envio" (Ney 10/12)
+A.RX_ENV=new RegExp(A.RX_ENV.source+'|\\b(manda|mande|passa|passe|me passa|me fala|fala|e o|cade o|qual e o|quanto e o) (o )?frete\\b'); A.RX_ENV=new RegExp(A.RX_ENV.source+'|\\b(faz|faca|fazer|pode fazer|pode faze|bora fazer|vamos fazer|quero fazer|ja faz|da pra fazer|consegue fazer) (o |um |meu )?envio\\b|^\\s*(o )?(envio|enviar|envia|envia ai|manda ai|pode mandar|pode enviar|despacha|bora enviar|bora mandar)[\\s!.?]*$|\\b(e o|cade o|como fica o|como faz o|e sobre o) envio\\b'); // v3.02: "Envio", "Faz envio" (Ney 10/12) A.RX_ENV=new RegExp(A.RX_ENV.source+'|'+"\\b(quero|queria|gostaria de|preciso|vou querer|bora) (receber|que (envie|mande|envia|manda|despache|poste))\\b|\\b(como|quando) (eu )?(recebo|faco pra receber|faz pra receber|vai ser o envio|fica o envio)\\b|\\b(me envia|me envie|me manda|me mande) (as cartas|o pedido|minhas coisas|tudo|o que ta guardado|o que esta guardado|o box|os boosters|minha compra)\\b|\\b(manda|envia|mande|envie) (as minhas|o que ta guardado|o que esta guardado|minha compra|meus itens|minhas cartas)\\b|\\b(pode|consegue|da pra|ja pode|ja da pra) (postar|despachar|entregar|mandar pelos correios|enviar pelos correios|mandar pra mim|enviar pra mim)\\b|\\b(fecha|fechar|fechamos|vamos fechar|bora fechar) (o|meu)? ?(envio|pacote|frete)\\b|\\b(quanto|qual o valor|qual valor|quanto custa|quanto sai|quanto fica|quanto da|quanto vai ficar|quanto ficaria) (pra|para) (mandar|enviar|postar|despachar|entregar)\\b|\\b(quanto custa|preco|pre\u00e7o|custo|valor) (do|de|pro) (frete|envio|sedex|pac)\\b|\\b(frete|envio) (pro|pra|para o|para) (meu )?(cep|endereco|cidade|estado|casa)\\b|\\bcalcula(r)? (o )?(frete|envio)\\b|\\b(cota|cotar|cotacao|orcamento) (do |de )?(frete|envio)\\b|^\\s*(e )?(o )?(frete|envio|sedex|pac|correios|frete \\?)\\s*\\??\\s*$|\\b(e|cade|como fica|como faz|e sobre) o frete\\b|\\b(tira|tirar|libera|liberar) (da|minha) sacolinha\\b|\\bpode (mandar|enviar|despachar|postar) (tudo|o pacote|o que tem|as cartas)\\b"); A.RX_PAGAR=new RegExp(A.RX_PAGAR.source+'|'+"\\b(quanto (eu )?te devo|quanto (que )?(deu|ficou|fica|da) (tudo|o total|no total|minha conta|meu pedido)|me (manda|passa|fala) (o )?total|qual (e )?(o )?total|fecha (a )?(conta|minha conta|meu pedido|pra mim)|faz (a )?conta|manda (os )?dados (pra|para|de) (pagar|pagamento|transferencia|deposito)|qual (a |o |e o |e a )?(conta|cnpj|chave)|^\\s*cnpj\\s*\\??\\s*$|(posso|vou|ja vou|quero) (te )?(pagar|transferir|depositar|mandar o dinheiro|fazer a transferencia|fazer o pagamento)|(como|onde) (eu )?(te )?(pago|transfiro|deposito|fa\u00e7o o pagamento|faco o pagamento)|(quero|vou|bora) (acertar|quitar|pagar) (tudo|a conta|o que devo|o leilao|os leiloes|as cartas)?|(manda|passa|me da|me passa) (os )?dados (bancarios|pra transferencia)|aceita (pix|transferencia))\\b"); // v3.04: muitas formas de pedir frete/envio e Pix
 })();
 
  }
@@ -3841,7 +3842,7 @@ quandoPronto(()=>parte('Atualização',()=>{
 const W=U,RAW='https://raw.githubusercontent.com/gabmaloristore-ops/malori-whatsapp/main/malori-whatsapp-codigo.js',K='malori_atualiza';
 // v2.90: a versão "rodando" vem do próprio cabeçalho (@version) que o carregador 4.0 leu; o número fixo abaixo é só reserva.
 // (10/12: a v2.89 subiu o @version mas esqueceu este número → achava que estava velha e recarregava sem parar.)
-let AQUI='3.03';{const cc=(U.__maloriCarregador||{}).codigo;if(cc&&cc!=='?')AQUI=cc;}
+let AQUI='3.04';{const cc=(U.__maloriCarregador||{}).codigo;if(cc&&cc!=='?')AQUI=cc;}
 const sleep=x=>new Promise(r=>setTimeout(r,x));
 const jg=()=>{try{return JSON.parse(localStorage[K]||'{}')}catch(e){return {}}},js=o=>{try{localStorage[K]=JSON.stringify(o)}catch(e){}};
 const num=v=>String(v||'0').split('.').map(x=>parseInt(x)||0),maior=(a,b)=>{const x=num(a),y=num(b);for(let i=0;i<Math.max(x.length,y.length);i++){if((x[i]||0)!==(y[i]||0))return (x[i]||0)>(y[i]||0);}return false;};
