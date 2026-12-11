@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         malori TCG · WhatsApp (tudo num script só)
 // @namespace    malori-tcg
-// @version      2.93
+// @version      2.94
 // @description  Todos os scripts do WhatsApp da malori TCG num arquivo só: Núcleo (um por vez, /pausa, /status, /cmd), spoiler + Pix/envio + dados de envio, ajuste Pix/frete, lista de clientes, status na planilha, leilão automático, ofertas do grupo (10h, 15h, 19h), Caça Pokémon e /kdpkm.
 // @match        https://web.whatsapp.com/*
 // @grant        GM_xmlhttpRequest
@@ -25,6 +25,7 @@
 // v2.76 (09/12/2026): abrir conversa — se a busca pelo nome inteiro não acha (emoji, "/" no nome, ex.: "🌊 Mar de Cartas/Grifo Geek", "VIT STORE TCG 💎🔥"), busca pelo pedaço de texto do nome e confere pelo título.
 // v2.75 (09/12/2026): atualização sem o Tampermonkey checar — o script instalado vira um carregador (v3.0) que puxa este arquivo (malori-whatsapp-codigo.js) por @require; com "Recursos externos → Intervalo de atualizações: Sempre" no Tampermonkey, a versão nova entra na próxima recarga.
 // v2.74 (09/12/2026): divulgação — no dia da live, a live passa na frente do leilão; VIT, PJ (2 posts/dia) e Biludo (até 5) recebem live E o outro tema no mesmo dia.
+// v2.94 (10/12/2026): /etiqueta enviar fulano valor → a mensagem leva o valor do frete (preço da etiqueta, ou /etiqueta enviar fulano valor 25) e a chave Pix. Sem "valor" vai só o rastreio.
 // v2.93 (10/12/2026): /etiqueta enviar fulano → prévia no seu PV da mensagem automática com o rastreio; /etiqueta ok manda no privado do cliente (número da aba Clientes).
 // v2.92 (10/12/2026): /etiqueta — caixas com nome (/etiqueta caixa lacrado 10x15x20 0.5; depois /etiqueta fulano 300 lacrado) ou medidas no fim do comando. 2x11x16 0.1 continua o padrão das cartas.
 // v2.91 (10/12/2026): leilão 0.18.0 — /etiqueta: cria etiqueta da SuperFrete no carrinho (API oficial) com dados da aba Clientes e declaração de conteúdo; não paga; avisa rastreio + PDF depois de paga.
@@ -120,7 +121,7 @@ const __corpo=function(){
 
 const U=typeof unsafeWindow!=='undefined'?unsafeWindow:window;
 if(U.__maloriTudo)return;
-const TUDO=U.__maloriTudo={versao:((U.__maloriCarregador||{}).codigo)||'2.93',partes:{}};
+const TUDO=U.__maloriTudo={versao:((U.__maloriCarregador||{}).codigo)||'2.94',partes:{}};
 const parte=(nome,fn)=>{try{fn();TUDO.partes[nome]='ok';}catch(e){TUDO.partes[nome]='ERRO: '+e;try{console.error('[malori] parte '+nome+' falhou',e);}catch(x){}}};
 // v2.13: nome que aparece no GRUPO = só o primeiro nome ("Bruna trubby 0770 Ramos" → "Bruna"; "~ João" → "João"; só número → reserva)
 const pNome=(n,reserva)=>{if(n==='Você')return 'Gabriel';const w=String(n||'').replace(/^[~\s]+/,'').split(/\s+/).map(x=>x.replace(/[^\p{L}'-]/gu,'')).find(x=>x.length>=2);return w?w[0].toUpperCase()+w.slice(1).toLowerCase():(reserva||'Alguém');};
@@ -1138,7 +1139,7 @@ const ABRE_ATRASO_MIN = 30; // abre sozinho só até 30 min depois do horário d
 const AVISO_GRUPO_MIN = 15; // aviso no PV pra fechar o grupo, X min antes do início
 
 if (W.__leilao && W.__leilao.stop) W.__leilao.stop();
-const L = W.__leilao = { VER: '0.18.2' };
+const L = W.__leilao = { VER: '0.18.3' };
 const ms = W.__ms = W.__ms || { busy: false };
 const sleep = x => new Promise(r => setTimeout(r, x));
 const wait = async (fn, t = 8000) => { const s = Date.now(); while (Date.now() - s < t) { const v = fn(); if (v) return v; await sleep(300); } return null; };
@@ -3022,7 +3023,10 @@ L.etiquetaTick = async () => {
   if (cmd && sig !== localStorage.malori_sf_sig) { localStorage.malori_sf_sig = sig; L.ev({ tipo: 'COMANDO', cmd });
     const arg = cmd.replace(/^\s*\/etiquetas?\s*/i, '').trim();
     // v0.18.2: /etiqueta enviar <cliente> [rastreio] → monta a mensagem pro cliente com o rastreio e manda a PRÉVIA no seu PV; /etiqueta ok envia.
-    let me = arg.match(/^enviar\s+(.+?)(?:\s+([A-Z]{2}\d{9}[A-Z]{2}|[A-Z0-9]{10,20}))?$/i);
+    // v0.18.3: "valor" no fim → a mensagem leva o valor do frete (o preço da etiqueta, ou o número que vier depois) + chave Pix pra ele pagar
+    let argE = arg.replace(/\s+sem\s+(?:valor|frete)\s*$/i, ''), cobra = null; { const v = argE.match(/\s+(?:com\s+)?(?:valor|frete|cobrar)(?:\s+(?:r\$\s*)?(\d+(?:[.,]\d{1,2})?))?\s*$/i);
+      if (v) { cobra = v[1] ? parseFloat(v[1].replace(',', '.')) : 'etiqueta'; argE = argE.slice(0, v.index); } else argE = argE.replace(/\s+sem\s+valor\s*$/i, ''); }
+    let me = argE.match(/^enviar\s+(.+?)(?:\s+([A-Z]{2}\d{9}[A-Z]{2}|[A-Z0-9]{10,20}))?$/i);
     if (me) return L.lock(async () => {
       try {
         const H = W.__hidetag; if (!H || !H.pvNumero) throw 'o envio pelo WhatsApp não está pronto (recarrega a página)';
@@ -3035,7 +3039,9 @@ L.etiquetaTick = async () => {
         if (!cod && e) { try { const i = await L.sf('GET', '/order/info/' + e.id); cod = i.tracking || ''; if (cod) { e.rastreio = cod; L.sfSetPend(pend); } } catch (x) {} }
         if (!cod) throw `ainda não tenho o rastreio do ${c.apelido}` + (e ? ' (a etiqueta ' + (e.fim ? 'está paga, mas a SuperFrete não deu o código ainda' : 'ainda não foi paga') + ')' : ' (não achei etiqueta dele criada pelo /etiqueta)') + '. Se você tiver o código: /etiqueta enviar ' + c.apelido + ' CODIGO';
         const pn = String(c.nome || c.apelido).trim().split(/\s+/)[0], Pn = pn.charAt(0).toUpperCase() + pn.slice(1).toLowerCase();
-        const txt = ['🤖 _Mensagem automática da malori TCG_', '', `Oi, ${Pn}! Seu pedido da malori TCG foi enviado 📦`, '', `Código de rastreio${serv ? ' (' + serv + ')' : ''}: *${cod}*`, 'Dá pra acompanhar no site ou no app dos Correios.', '', 'Qualquer coisa é só chamar aqui. Obrigado pela compra! 💛'].join('\n');
+        let vFrete = null; if (cobra === 'etiqueta') { vFrete = e && e.preco; if (!vFrete) throw 'não sei o valor da etiqueta dele: manda /etiqueta enviar ' + c.apelido + ' valor 25 (com o número)'; } else if (typeof cobra === 'number') vFrete = cobra;
+        const txt = ['🤖 _Mensagem automática da malori TCG_', '', `Oi, ${Pn}! Seu pedido da malori TCG foi enviado 📦`, '', `Código de rastreio${serv ? ' (' + serv + ')' : ''}: *${cod}*`, 'Dá pra acompanhar no site ou no app dos Correios.',
+          ...(vFrete ? ['', `Valor do frete: *${sfBrl(vFrete)}*`, `Pix (CNPJ): ${PIX}`, 'Manda o comprovante aqui quando pagar 🙏'] : []), '', 'Qualquer coisa é só chamar aqui. Obrigado pela compra! 💛'].join('\n');
         localStorage.malori_sf_env = JSON.stringify({ cli: c.apelido, zap: c.zap, txt, cod, ts: Date.now() });
         await L.pv(`🤖 *Prévia pro ${c.apelido}* (${c.zap}):\n\n${txt.replace('🤖 _Mensagem automática da malori TCG_\n\n', '')}\n🤖 _Mensagem automática da malori TCG_\n\nPra mandar: /etiqueta ok`);
         return 'etiqueta: prévia envio';
@@ -3061,7 +3067,7 @@ L.etiquetaTick = async () => {
       localStorage.malori_sf_caixa = JSON.stringify(cx);
       return L.lock(() => L.pv(`🤖 Etiqueta: caixa padrão (cartas) agora ${cx.height}x${cx.width}x${cx.length} cm, ${cx.weight} kg.`)); }
     if (!arg || /^(ajuda|help)$/i.test(arg)) { const cx = L.sfCaixa();
-      return L.lock(() => L.pv(['🤖 *Etiqueta SuperFrete*', '• /etiqueta fulano 150 · cria a etiqueta (mais barata) no carrinho da SuperFrete', '• /etiqueta fulano 150 sedex · escolhe o serviço (pac, sedex, mini)', '• /etiqueta caixa 2x11x16 0.1 · caixa padrão das cartas (alt x larg x comp em cm, peso em kg)', '• /etiqueta caixa lacrado 10x15x20 0.5 · salva uma caixa com nome', '• /etiqueta fulano 300 lacrado · usa a caixa com nome (ou 10x15x20 0.5 direto no fim)', '• /etiqueta enviar fulano · prévia da mensagem com o rastreio pro cliente; /etiqueta ok manda','• /etiqueta token · cola o token', 'Caixas salvas: ' + (Object.entries(L.sfCaixas()).map(([k, v]) => `${k} ${v.height}x${v.width}x${v.length} ${v.weight}kg`).join(' · ') || 'nenhuma'), `Padrão (cartas): ${cx.height}x${cx.width}x${cx.length} cm, ${cx.weight} kg. Eu NÃO pago: você paga no site e eu te mando rastreio + PDF.`].join('\n'))); }
+      return L.lock(() => L.pv(['🤖 *Etiqueta SuperFrete*', '• /etiqueta fulano 150 · cria a etiqueta (mais barata) no carrinho da SuperFrete', '• /etiqueta fulano 150 sedex · escolhe o serviço (pac, sedex, mini)', '• /etiqueta caixa 2x11x16 0.1 · caixa padrão das cartas (alt x larg x comp em cm, peso em kg)', '• /etiqueta caixa lacrado 10x15x20 0.5 · salva uma caixa com nome', '• /etiqueta fulano 300 lacrado · usa a caixa com nome (ou 10x15x20 0.5 direto no fim)', '• /etiqueta enviar fulano · prévia da mensagem com o rastreio pro cliente; /etiqueta ok manda','• /etiqueta enviar fulano valor · igual, com o valor do frete (preço da etiqueta) e a chave Pix · /etiqueta enviar fulano valor 25 · com outro valor','• /etiqueta token · cola o token', 'Caixas salvas: ' + (Object.entries(L.sfCaixas()).map(([k, v]) => `${k} ${v.height}x${v.width}x${v.length} ${v.weight}kg`).join(' · ') || 'nenhuma'), `Padrão (cartas): ${cx.height}x${cx.width}x${cx.length} cm, ${cx.weight} kg. Eu NÃO pago: você paga no site e eu te mando rastreio + PDF.`].join('\n'))); }
     let resto = arg, cxEsc = null, cxNome = '', serv = null, x;
     if ((x = resto.match(new RegExp('\\s+' + SF_DIM.source + '\\s*$', 'i')))) { cxEsc = sfDim(x); cxNome = 'na hora'; resto = resto.slice(0, x.index).trim(); }
     for (let k = 0; k < 2; k++) { const w = resto.match(/\s+([a-zà-ú]+)$/i); if (!w) break; const t = w[1].toLowerCase();
@@ -3760,7 +3766,7 @@ quandoPronto(()=>parte('Atualização',()=>{
 const W=U,RAW='https://raw.githubusercontent.com/gabmaloristore-ops/malori-whatsapp/main/malori-whatsapp-codigo.js',K='malori_atualiza';
 // v2.90: a versão "rodando" vem do próprio cabeçalho (@version) que o carregador 4.0 leu; o número fixo abaixo é só reserva.
 // (10/12: a v2.89 subiu o @version mas esqueceu este número → achava que estava velha e recarregava sem parar.)
-let AQUI='2.93';{const cc=(U.__maloriCarregador||{}).codigo;if(cc&&cc!=='?')AQUI=cc;}
+let AQUI='2.94';{const cc=(U.__maloriCarregador||{}).codigo;if(cc&&cc!=='?')AQUI=cc;}
 const sleep=x=>new Promise(r=>setTimeout(r,x));
 const jg=()=>{try{return JSON.parse(localStorage[K]||'{}')}catch(e){return {}}},js=o=>{try{localStorage[K]=JSON.stringify(o)}catch(e){}};
 const num=v=>String(v||'0').split('.').map(x=>parseInt(x)||0),maior=(a,b)=>{const x=num(a),y=num(b);for(let i=0;i<Math.max(x.length,y.length);i++){if((x[i]||0)!==(y[i]||0))return (x[i]||0)>(y[i]||0);}return false;};
