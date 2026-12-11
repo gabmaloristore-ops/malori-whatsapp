@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         malori TCG · WhatsApp (tudo num script só)
 // @namespace    malori-tcg
-// @version      4.0
+// @version      4.1
 // @description  Carregador: baixa o script da malori TCG do GitHub a cada recarga do WhatsApp (sem cache do Tampermonkey).
 // @match        https://web.whatsapp.com/*
 // @grant        GM_xmlhttpRequest
@@ -33,6 +33,7 @@
   let feito = false;
   const rodar = (c, fonte) => {
     if (feito) return; feito = true;
+    U.__maloriCarregador.codigo = ver(c); // v4.1: o código usa isso como a versão rodando
     try {
       const src = '(function(GM_xmlhttpRequest, unsafeWindow){\n' + c + '\n})(window.__maloriGM, window);\n//# sourceURL=malori-whatsapp-codigo.js';
       const url = URL.createObjectURL(new Blob([src], { type: 'text/javascript' }));
@@ -49,3 +50,4 @@
       if (c.length > 100000 && /@version/.test(c)) { try { localStorage.malori_codigo_ok = c; } catch (e) {} rodar(c, 'github'); } else guardada(); },
     onerror: () => { clearTimeout(t); guardada(); }, ontimeout: () => { clearTimeout(t); guardada(); } });
 })();
+// v4.1 (10/12/2026): avisa ao código qual @version ele é (__maloriCarregador.codigo) antes de rodar.
