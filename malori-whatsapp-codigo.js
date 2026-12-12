@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         malori TCG · WhatsApp (tudo num script só)
 // @namespace    malori-tcg
-// @version      3.08
+// @version      3.09
 // @description  Todos os scripts do WhatsApp da malori TCG num arquivo só: Núcleo (um por vez, /pausa, /status, /cmd), spoiler + Pix/envio + dados de envio, ajuste Pix/frete, lista de clientes, status na planilha, leilão automático, ofertas do grupo (10h, 15h, 19h), Caça Pokémon e /kdpkm.
 // @match        https://web.whatsapp.com/*
 // @grant        GM_xmlhttpRequest
@@ -25,6 +25,7 @@
 // v2.76 (09/12/2026): abrir conversa — se a busca pelo nome inteiro não acha (emoji, "/" no nome, ex.: "🌊 Mar de Cartas/Grifo Geek", "VIT STORE TCG 💎🔥"), busca pelo pedaço de texto do nome e confere pelo título.
 // v2.75 (09/12/2026): atualização sem o Tampermonkey checar — o script instalado vira um carregador (v3.0) que puxa este arquivo (malori-whatsapp-codigo.js) por @require; com "Recursos externos → Intervalo de atualizações: Sempre" no Tampermonkey, a versão nova entra na próxima recarga.
 // v2.74 (09/12/2026): divulgação — no dia da live, a live passa na frente do leilão; VIT, PJ (2 posts/dia) e Biludo (até 5) recebem live E o outro tema no mesmo dia.
+// v3.09 (11/12/2026): tira o "teste rápido" de leilão que tinha sobrado do teste de 28/11 (sorteava um leilão TESTE de 10 min quando o leilão atual era cancelado). Só volta se for ligado de propósito.
 // v3.08 (11/12/2026): CORREÇÃO: com o sorteio automático pausado (/pausa sorteio), o leilão já sorteado não abria nem avisava (a pausa travava a abertura e depois o leilão era cancelado). Agora a pausa só impede sortear um novo.
 // v3.07 (11/12/2026): o cliente pergunta no PV o que tem guardado ("o que tenho guardado?", "minha sacolinha"...) e recebe a lista na hora (só se achar algo no nome dele; senão só avisa você). Comando no seu PV: /guardado fulano (manda pro cliente) · /guardado fulano ver (só pra você).
 // v3.06 (11/12/2026): etiqueta paga avisa em até 1 min (nas primeiras 3 h depois de criada); link do PDF em A6 (térmica) + A4.
@@ -135,7 +136,7 @@ const __corpo=function(){
 
 const U=typeof unsafeWindow!=='undefined'?unsafeWindow:window;
 if(U.__maloriTudo)return;
-const TUDO=U.__maloriTudo={versao:((U.__maloriCarregador||{}).codigo)||'3.08',partes:{}};
+const TUDO=U.__maloriTudo={versao:((U.__maloriCarregador||{}).codigo)||'3.09',partes:{}};
 const parte=(nome,fn)=>{try{fn();TUDO.partes[nome]='ok';}catch(e){TUDO.partes[nome]='ERRO: '+e;try{console.error('[malori] parte '+nome+' falhou',e);}catch(x){}}};
 // v2.13: nome que aparece no GRUPO = só o primeiro nome ("Bruna trubby 0770 Ramos" → "Bruna"; "~ João" → "João"; só número → reserva)
 const pNome=(n,reserva)=>{if(n==='Você')return 'Gabriel';const w=String(n||'').replace(/^[~\s]+/,'').split(/\s+/).map(x=>x.replace(/[^\p{L}'-]/gu,'')).find(x=>x.length>=2);return w?w[0].toUpperCase()+w.slice(1).toLowerCase():(reserva||'Alguém');};
@@ -1991,7 +1992,8 @@ L.spoiler = async () => {
 const AUTO_DEF = {
   ligado: true,                 // desliga com __leilao.configAuto({ligado:false})
   // teste rápido (roda UMA vez por id): sorteia já, manda a prévia; no /ok posta o spoiler e abre em 3 min, com a duração de "min"
-  rapido: { id: 'teste-28-11', min: 10, abreEmMin: 1, semSpoiler: true, qtd: { 'destaque': 1, 'média': 2, 'barata': 1, 'baratinha': 1, 'solta': 1 } },
+  rapido: null, // v3.09: desligado (era o teste de 28/11)
+  rapidoAntigo: { id: 'teste-28-11', min: 10, abreEmMin: 1, semSpoiler: true, qtd: { 'destaque': 1, 'média': 2, 'barata': 1, 'baratinha': 1, 'solta': 1 } },
   csv: 'https://docs.google.com/spreadsheets/d/e/2PACX-1vT4gw0G6BFki1o1M77xIMkXc3N6-ozP2y1bYqkEdIqLe6c8aOUQSTtcZtdMYBrOJb09hJpekU9CgLpH/pub?gid=1067859891&single=true&output=csv',
   dias: [2, 5], hora: 20, minuto: 0, duracaoH: 24,   // terça e sexta às 20h, 24 h
   diasAFrente: 3,                                     // v0.17.1 (10/12, Gabriel): o leilão automático começa SEMPRE 3 dias depois do sorteio, às 20h (não usa mais dia fixo da semana)
@@ -2015,7 +2017,7 @@ try { if (!localStorage.malori_auto_loja_1012) { const c = JSON.parse(localStora
   const a = JSON.parse(localStorage.malori_leilao_auto || '{}'); if ('grupo' in a || 'gchk' in a) { delete a.grupo; delete a.gchk; localStorage.malori_leilao_auto = JSON.stringify(a); }
   localStorage.malori_auto_loja_1012 = '1'; } } catch (e) {}
 try { if (!localStorage.malori_leilao_valendo_0912) { const a = JSON.parse(localStorage.malori_leilao_auto || '{}'); if ('teste' in a) { a.teste = false; localStorage.malori_leilao_auto = JSON.stringify(a); } localStorage.malori_leilao_valendo_0912 = '1'; } } catch (e) {}
-L.auto = () => { try { const o = JSON.parse(localStorage.malori_leilao_auto || '{}'); return { ...AUTO_DEF, ...o }; } catch (e) { return AUTO_DEF; } };
+L.auto = () => { try { const o = JSON.parse(localStorage.malori_leilao_auto || '{}'), r = { ...AUTO_DEF, ...o }; if (r.rapido && r.rapido.id === 'teste-28-11') r.rapido = null; return r; } catch (e) { return AUTO_DEF; } };
 L.configAuto = o => { let cur = {}; try { cur = JSON.parse(localStorage.malori_leilao_auto || '{}'); } catch (e) {} localStorage.malori_leilao_auto = JSON.stringify({ ...cur, ...o }); return L.auto(); };
 const csvParse = t => { const rows = []; let row = [], f = '', q = false;
   for (let i = 0; i < t.length; i++) { const ch = t[i];
@@ -3886,7 +3888,7 @@ quandoPronto(()=>parte('Atualização',()=>{
 const W=U,RAW='https://raw.githubusercontent.com/gabmaloristore-ops/malori-whatsapp/main/malori-whatsapp-codigo.js',K='malori_atualiza';
 // v2.90: a versão "rodando" vem do próprio cabeçalho (@version) que o carregador 4.0 leu; o número fixo abaixo é só reserva.
 // (10/12: a v2.89 subiu o @version mas esqueceu este número → achava que estava velha e recarregava sem parar.)
-let AQUI='3.08';{const cc=(U.__maloriCarregador||{}).codigo;if(cc&&cc!=='?')AQUI=cc;}
+let AQUI='3.09';{const cc=(U.__maloriCarregador||{}).codigo;if(cc&&cc!=='?')AQUI=cc;}
 const sleep=x=>new Promise(r=>setTimeout(r,x));
 const jg=()=>{try{return JSON.parse(localStorage[K]||'{}')}catch(e){return {}}},js=o=>{try{localStorage[K]=JSON.stringify(o)}catch(e){}};
 const num=v=>String(v||'0').split('.').map(x=>parseInt(x)||0),maior=(a,b)=>{const x=num(a),y=num(b);for(let i=0;i<Math.max(x.length,y.length);i++){if((x[i]||0)!==(y[i]||0))return (x[i]||0)>(y[i]||0);}return false;};
