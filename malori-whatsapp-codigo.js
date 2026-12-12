@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         malori TCG · WhatsApp (tudo num script só)
 // @namespace    malori-tcg
-// @version      3.07
+// @version      3.08
 // @description  Todos os scripts do WhatsApp da malori TCG num arquivo só: Núcleo (um por vez, /pausa, /status, /cmd), spoiler + Pix/envio + dados de envio, ajuste Pix/frete, lista de clientes, status na planilha, leilão automático, ofertas do grupo (10h, 15h, 19h), Caça Pokémon e /kdpkm.
 // @match        https://web.whatsapp.com/*
 // @grant        GM_xmlhttpRequest
@@ -25,6 +25,7 @@
 // v2.76 (09/12/2026): abrir conversa — se a busca pelo nome inteiro não acha (emoji, "/" no nome, ex.: "🌊 Mar de Cartas/Grifo Geek", "VIT STORE TCG 💎🔥"), busca pelo pedaço de texto do nome e confere pelo título.
 // v2.75 (09/12/2026): atualização sem o Tampermonkey checar — o script instalado vira um carregador (v3.0) que puxa este arquivo (malori-whatsapp-codigo.js) por @require; com "Recursos externos → Intervalo de atualizações: Sempre" no Tampermonkey, a versão nova entra na próxima recarga.
 // v2.74 (09/12/2026): divulgação — no dia da live, a live passa na frente do leilão; VIT, PJ (2 posts/dia) e Biludo (até 5) recebem live E o outro tema no mesmo dia.
+// v3.08 (11/12/2026): CORREÇÃO: com o sorteio automático pausado (/pausa sorteio), o leilão já sorteado não abria nem avisava (a pausa travava a abertura e depois o leilão era cancelado). Agora a pausa só impede sortear um novo.
 // v3.07 (11/12/2026): o cliente pergunta no PV o que tem guardado ("o que tenho guardado?", "minha sacolinha"...) e recebe a lista na hora (só se achar algo no nome dele; senão só avisa você). Comando no seu PV: /guardado fulano (manda pro cliente) · /guardado fulano ver (só pra você).
 // v3.06 (11/12/2026): etiqueta paga avisa em até 1 min (nas primeiras 3 h depois de criada); link do PDF em A6 (térmica) + A4.
 // v3.05 (11/12/2026): /etiqueta aceita loggi e jadlog (ex.: /etiqueta bruna ramim 100 loggi); cotação também mostra Loggi quando a conta tiver.
@@ -134,7 +135,7 @@ const __corpo=function(){
 
 const U=typeof unsafeWindow!=='undefined'?unsafeWindow:window;
 if(U.__maloriTudo)return;
-const TUDO=U.__maloriTudo={versao:((U.__maloriCarregador||{}).codigo)||'3.07',partes:{}};
+const TUDO=U.__maloriTudo={versao:((U.__maloriCarregador||{}).codigo)||'3.08',partes:{}};
 const parte=(nome,fn)=>{try{fn();TUDO.partes[nome]='ok';}catch(e){TUDO.partes[nome]='ERRO: '+e;try{console.error('[malori] parte '+nome+' falhou',e);}catch(x){}}};
 // v2.13: nome que aparece no GRUPO = só o primeiro nome ("Bruna trubby 0770 Ramos" → "Bruna"; "~ João" → "João"; só número → reserva)
 const pNome=(n,reserva)=>{if(n==='Você')return 'Gabriel';const w=String(n||'').replace(/^[~\s]+/,'').split(/\s+/).map(x=>x.replace(/[^\p{L}'-]/gu,'')).find(x=>x.length>=2);return w?w[0].toUpperCase()+w.slice(1).toLowerCase():(reserva||'Alguém');};
@@ -2160,7 +2161,7 @@ L.autoTick = async () => {
     return 'cancelado';
   }
   if (+(localStorage.malori_auto_espera || 0) > agora) return null; // v0.14.16
-  if (W.__nucleo && W.__nucleo.parado && W.__nucleo.parado('sorteio')) return 'sorteio automático pausado (/volta sorteio)'; // v0.17.3
+  if (W.__nucleo && W.__nucleo.parado && W.__nucleo.parado('sorteio')) return null; // v0.17.3 · v3.08: null (antes devolvia texto e travava a abertura do leilão já sorteado)
   const A = L.auto();
   // teste rápido novo: se o leilão atual é um teste rápido que ainda não abriu, cancela ele e monta o novo
   if (A.rapido && localStorage.malori_leilao_rapido_feito !== A.rapido.id && c.rapido && l.n === c.n && !(l.post || {}).comecou && !l.cancelado) {
@@ -3885,7 +3886,7 @@ quandoPronto(()=>parte('Atualização',()=>{
 const W=U,RAW='https://raw.githubusercontent.com/gabmaloristore-ops/malori-whatsapp/main/malori-whatsapp-codigo.js',K='malori_atualiza';
 // v2.90: a versão "rodando" vem do próprio cabeçalho (@version) que o carregador 4.0 leu; o número fixo abaixo é só reserva.
 // (10/12: a v2.89 subiu o @version mas esqueceu este número → achava que estava velha e recarregava sem parar.)
-let AQUI='3.07';{const cc=(U.__maloriCarregador||{}).codigo;if(cc&&cc!=='?')AQUI=cc;}
+let AQUI='3.08';{const cc=(U.__maloriCarregador||{}).codigo;if(cc&&cc!=='?')AQUI=cc;}
 const sleep=x=>new Promise(r=>setTimeout(r,x));
 const jg=()=>{try{return JSON.parse(localStorage[K]||'{}')}catch(e){return {}}},js=o=>{try{localStorage[K]=JSON.stringify(o)}catch(e){}};
 const num=v=>String(v||'0').split('.').map(x=>parseInt(x)||0),maior=(a,b)=>{const x=num(a),y=num(b);for(let i=0;i<Math.max(x.length,y.length);i++){if((x[i]||0)!==(y[i]||0))return (x[i]||0)>(y[i]||0);}return false;};
