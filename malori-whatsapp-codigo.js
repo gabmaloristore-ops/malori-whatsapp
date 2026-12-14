@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         malori TCG · WhatsApp (tudo num script só)
 // @namespace    malori-tcg
-// @version      3.12
+// @version      3.13
 // @description  Todos os scripts do WhatsApp da malori TCG num arquivo só: Núcleo (um por vez, /pausa, /status, /cmd), spoiler + Pix/envio + dados de envio, ajuste Pix/frete, lista de clientes, status na planilha, leilão automático, ofertas do grupo (10h, 15h, 19h), Caça Pokémon e /kdpkm.
 // @match        https://web.whatsapp.com/*
 // @grant        GM_xmlhttpRequest
@@ -25,6 +25,7 @@
 // v2.76 (09/12/2026): abrir conversa — se a busca pelo nome inteiro não acha (emoji, "/" no nome, ex.: "🌊 Mar de Cartas/Grifo Geek", "VIT STORE TCG 💎🔥"), busca pelo pedaço de texto do nome e confere pelo título.
 // v2.75 (09/12/2026): atualização sem o Tampermonkey checar — o script instalado vira um carregador (v3.0) que puxa este arquivo (malori-whatsapp-codigo.js) por @require; com "Recursos externos → Intervalo de atualizações: Sempre" no Tampermonkey, a versão nova entra na próxima recarga.
 // v2.74 (09/12/2026): divulgação — no dia da live, a live passa na frente do leilão; VIT, PJ (2 posts/dia) e Biludo (até 5) recebem live E o outro tema no mesmo dia.
+// v3.13 (14/12/2026): /cobrar — depois do aviso de prazo do leilão, /cobrar 2 (nº da lista), /cobrar fulano ou /cobrar todos monta a mensagem de cobrança (só o que falta, com o prazo) e manda a PRÉVIA no seu PV; /cobrar ok manda no privado do cliente + chave Pix separada. A lista do /cobranca e do lembrete agora vem numerada.
 // v3.12 (14/12/2026): frete/etiqueta mais simples e só Correios (Mini Envios, PAC, SEDEX). /frete fulano cota (ou /frete CEP) · /frete mandar manda a cotação pro cliente · /etiqueta fulano [pac|sedex|mini] [valor] cria (valor = sacolinha se não passar) · /etiqueta mandar [fulano] [cobrar] avisa o cliente. Cliente que pede Loggi/Jadlog/J&T recebe aviso automático de que é só Correios.
 // v3.11 (12/12/2026): /encerrar não diz mais "todas as cartas foram arrematadas" no resultado (essa frase só sai quando todas foram mesmo).
 // v3.10 (12/12/2026): /encerrar N encerra o leilão que está rodando antes do horário (o vigia lê os votos uma última vez e fecha normal: resultado, planilha, cobranças).
@@ -464,6 +465,7 @@ N.textoCmds=()=>['🤖 *Comandos dos scripts*','',
  '• /encerrar N · encerra o leilão que está rodando antes do horário (fecha normal)',
  '• /envia N · manda as cobranças no PV dos arrematantes',
  '• /cobranca · lista no seu PV quem ainda não pagou os leilões (aba Leilões). No último dia do prazo eu lembro sozinho.',
+ '• /cobrar 2 (nº da lista) · /cobrar fulano · /cobrar todos · monta a mensagem de cobrança e manda a prévia no seu PV; /cobrar ok manda pro cliente',
  '• /guardado fulano · manda pro cliente o que está guardado pra ele (· /guardado fulano ver só pra você)',
  '• /frete fulano · cota o frete (Correios) · /frete mandar manda pro cliente',
  '• /etiqueta fulano [mini|pac|sedex] · faz a etiqueta (valor = sacolinha) · /etiqueta mandar fulano [cobrar] avisa o cliente · /etiqueta pra ver tudo','',
@@ -3023,10 +3025,69 @@ L.cobrancaDados = async () => {
 L.cobrancaTexto = (linhas, titulo) => {
   const porQuem = {}; for (const x of linhas) (porQuem[x.quem] = porQuem[x.quem] || []).push(x);
   const total = linhas.reduce((s, x) => s + x.falta, 0);
-  return [titulo, '', ...Object.entries(porQuem).sort((a, b) => b[1].reduce((s, x) => s + x.falta, 0) - a[1].reduce((s, x) => s + x.falta, 0)).map(([q, xs]) =>
-    `• *${q}* · falta ${brl(xs.reduce((s, x) => s + x.falta, 0))}\n   ` + xs.map(x => `${x.carta} (${brl(x.falta)})`).join(' · ')),
+  const ord = Object.entries(porQuem).sort((a, b) => b[1].reduce((s, x) => s + x.falta, 0) - a[1].reduce((s, x) => s + x.falta, 0));
+  try { localStorage.malori_cobrar_lista = JSON.stringify({ nomes: ord.map(([q]) => q), ts: Date.now() }); } catch (e) {} // v3.12: ordem pro /cobrar N
+  return [titulo, '', ...ord.map(([q, xs], i) =>
+    `${i + 1}. *${q}* · falta ${brl(xs.reduce((s, x) => s + x.falta, 0))}\n   ` + xs.map(x => `${x.carta} (${brl(x.falta)})`).join(' · ')),
     '', `Total em aberto: *${brl(total)}* · ${Object.keys(porQuem).length} pessoa${Object.keys(porQuem).length === 1 ? '' : 's'}.`,
-    'Quando pagarem, marca o valor na coluna J (Pago) da aba Leilões.'].join('\n');
+    'Quando pagarem, marca o valor na coluna J (Pago) da aba Leilões.',
+    `💬 Pra eu montar a mensagem de cobrança: /cobrar 1 (o número da lista) ou /cobrar nome · /cobrar todos. Você confere a prévia e libera com /cobrar ok.`].join('\n');
+};
+// ---------- v3.12 (14/12/2026): /cobrar → mensagem de cobrança pro cliente, com prévia no seu PV ----------
+// /cobrar · lista numerada de quem está em aberto (igual /cobranca)
+// /cobrar 2 · /cobrar mario · /cobrar todos → monta a mensagem (só o que ainda falta, de todos os leilões dele) e manda a PRÉVIA no seu PV
+// /cobrar ok → manda no privado do cliente (número da aba Clientes; se não tiver, pelo grupo) + a chave Pix numa mensagem separada
+// /cobrar cancela → descarta a prévia. Nada vai pro cliente sem o seu /cobrar ok.
+const COBRAR_ENV = 'malori_cobrar_env';
+L.msgCobrar = (quem, xs) => {
+  const dias = L.cfg().prazoDias || 7, hoje0 = new Date(); hoje0.setHours(0, 0, 0, 0);
+  const Pn = primeiroNome(quem), porN = {}; for (const x of xs) (porN[x.n] = porN[x.n] || []).push(x);
+  const ns = Object.keys(porN).sort((a, b) => a - b), total = Math.round(xs.reduce((s, x) => s + x.falta, 0) * 100) / 100;
+  const ls = [`Oi${Pn ? ', ' + Pn : ''}! Tudo bem? 😊`, `Passando pra lembrar do pagamento ${ns.length > 1 ? 'dos leilões' : 'do leilão'} da malori TCG:`];
+  for (const n of ns) {
+    const ys = porN[n], prazo = new Date(Math.max(...ys.map(x => x.fim)) + dias * 864e5); prazo.setHours(0, 0, 0, 0);
+    const at = Math.round((hoje0 - prazo) / 864e5);
+    ls.push('', `🔨 *Leilão #${n}* · ${at > 0 ? 'o prazo venceu em ' + dm(prazo.getTime()) : at === 0 ? 'o prazo termina HOJE (' + dm(prazo.getTime()) + ')' : 'prazo até ' + dm(prazo.getTime())}`);
+    for (const x of ys) ls.push(`🃏 ${x.carta} · ${brl(x.falta)}${x.falta < x.valor - 0.009 ? ' (falta)' : ''}`);
+  }
+  ls.push('', `*Total: ${brl(total)}*`, '', '• *Pix (CNPJ):* a chave vai na mensagem de baixo, sozinha, pra copiar fácil 👇', '• Ou cartão parcelado, com a taxa por sua conta. É só pedir o link.', 'Manda o comprovante aqui depois de pagar 🙏', '',
+    '📦 Depois de pago, eu envio (me passa o CEP pro frete) ou deixo guardado na sua *sacolinha* pra mandar junto com outras compras.', '',
+    'Qualquer coisa, é só chamar. Obrigado! 🙏', '', '🤖 _Mensagem automática da malori TCG_');
+  return ls.join('\n');
+};
+// manda no privado: 1º pelo número da aba Clientes; se não tiver número, pelo grupo do leilão (nome no WhatsApp, sem o "~")
+L.cobrarEnviar = async (quem, txt) => {
+  const H = U.__hidetag, nome = String(quem).replace(/^~\s*/, '').trim();
+  let zap = ''; try { const cs = L.sfAchar(await L.sfClientes(), nome).filter(c => c.zap); if (cs.length === 1) zap = cs[0].zap; } catch (e) {}
+  if (zap && H && H.pvNumero && H.ok()) { try { await H.pvNumero(zap, txt); await sleep(1200); await H.pvNumero(zap, PIX); return 'no PV (' + zap + ')'; } catch (e) { L.ev({ tipo: 'cobrar: PV pelo número falhou', quem, msg: String(e) }); } }
+  return (await L.pvPara(nome, txt)) ? 'no PV (pelo grupo)' : '';
+};
+L.cobrarComando = async arg => {
+  const a = String(arg || '').trim();
+  if (/^(cancela|cancelar)$/i.test(a)) { delete localStorage[COBRAR_ENV]; await L.pv('🤖 Cobrança: prévia descartada, não mandei nada.'); return 'cobrar: cancelado'; }
+  if (/^ok$/i.test(a)) {
+    const pe = jL(COBRAR_ENV, null);
+    if (!pe || Date.now() - pe.ts > 6 * 3600e3) { await L.pv('🤖 Cobrança: não tem prévia esperando (manda /cobrar nome).'); return 'cobrar: nada'; }
+    delete localStorage[COBRAR_ENV]; const nota = [];
+    for (const m of pe.lista) { let como = ''; try { como = await L.cobrarEnviar(m.quem, m.txt); } catch (e) { como = ''; }
+      L.ev({ tipo: 'COBRANÇA enviada', quem: m.quem, como });
+      nota.push(como ? `✅ ${m.quem} · ${brl(m.total)} · mandei ${como}` : `❌ ${m.quem} · não achei o chat dele. Copie a prévia e mande você.`); }
+    await L.pv('🤖 Cobrança:\n' + nota.join('\n')); return 'cobrar: enviado';
+  }
+  let ls; try { ls = (await L.cobrancaDados()).filter(x => x.aberto); } catch (e) { await L.pv('🤖 Cobrança: não consegui ler a planilha (' + e + ').'); return 'cobrar: erro'; }
+  if (!ls.length) { await L.pv('🤖 Cobrança: nenhum arremate em aberto na aba Leilões. ✅'); return 'cobrar: nada'; }
+  if (!a) { await L.pv(L.cobrancaTexto(ls, '🤖 *Leilões · em aberto agora*')); return 'cobrar: lista'; }
+  const nomes = [...new Set(ls.map(x => x.quem))]; let alvo = [];
+  if (/^todos$/i.test(a)) alvo = nomes;
+  else if (/^\d+$/.test(a)) { const ord = (jL('malori_cobrar_lista', {}).nomes) || []; const q = ord[+a - 1]; if (q && nomes.includes(q)) alvo = [q]; else { await L.pv(`🤖 Cobrança: o nº ${a} não está na lista de agora. Manda /cobrar pra ver a lista atualizada.`); return 'cobrar: nº inválido'; } }
+  else { const k = semAc(a).replace(/~/g, '').trim(); alvo = nomes.filter(q => semAc(q).replace(/~/g, '').trim() === k); if (!alvo.length) alvo = nomes.filter(q => semAc(q).includes(k));
+    if (alvo.length > 1) { await L.pv(`🤖 Cobrança: "${a}" bate com ${alvo.join(', ')}. Manda o nome inteiro ou o número da lista (/cobrar).`); return 'cobrar: ambíguo'; }
+    if (!alvo.length) { await L.pv(`🤖 Cobrança: "${a}" não tem nada em aberto na aba Leilões. Manda /cobrar pra ver a lista.`); return 'cobrar: não achei'; } }
+  const lista = alvo.map(q => { const xs = ls.filter(x => x.quem === q); return { quem: q, total: Math.round(xs.reduce((s, x) => s + x.falta, 0) * 100) / 100, txt: L.msgCobrar(q, xs) }; });
+  localStorage[COBRAR_ENV] = JSON.stringify({ lista, ts: Date.now() });
+  const prev = lista.map(m => `👤 *${m.quem}* · ${brl(m.total)}\n\n${m.txt}`).join('\n\n———\n\n');
+  await L.pv(`🤖 *Prévia da cobrança* (${lista.length} mensage${lista.length > 1 ? 'ns' : 'm'}, cada uma + a chave Pix numa mensagem separada):\n\n${prev}\n\nPra mandar: /cobrar ok · pra descartar: /cobrar cancela`);
+  return 'cobrar: prévia';
 };
 // ===== v0.18.0 (10/12/2026): ETIQUETA na SuperFrete (API oficial) =====
 // /etiqueta token → abre uma caixinha pra colar o token (fica só neste navegador, nunca no GitHub).
@@ -3296,6 +3357,12 @@ L.etiquetaTick = async () => {
 L.cobrancaTick = async () => {
   if (W.__nucleo && W.__nucleo.parado && W.__nucleo.parado('cobranca')) return null;
   const agora = Date.now();
+  // v3.12: comando /cobrar no seu chat (prévia da mensagem de cobrança; /cobrar ok manda)
+  { const p = L.previaSelf ? L.previaSelf() : [], cmd = p.find(x => /^\s*\/cobrar\b/i.test(x));
+    const sig = cmd ? cmd + '@' + (p.find(x => /^\d{1,2}:\d{2}$/.test(x)) || '') : '';
+    if (cmd && sig !== localStorage.malori_cobrar_sig) { localStorage.malori_cobrar_sig = sig; L.ev({ tipo: 'COMANDO', cmd });
+      const arg = cmd.replace(/^\s*\/cobrar\s*/i, '').trim();
+      return L.lock(() => L.cobrarComando(arg)); } }
   // comando /cobranca no seu chat
   { const p = L.previaSelf ? L.previaSelf() : [], cmd = p.find(x => /^\s*\/cobran[cç]a\s*$/i.test(x));
     const sig = cmd ? cmd + '@' + (p.find(x => /^\d{1,2}:\d{2}$/.test(x)) || '') : '';
