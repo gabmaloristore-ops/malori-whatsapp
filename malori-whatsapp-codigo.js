@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         malori TCG · WhatsApp (tudo num script só)
 // @namespace    malori-tcg
-// @version      3.14
+// @version      3.15
 // @description  Todos os scripts do WhatsApp da malori TCG num arquivo só: Núcleo (um por vez, /pausa, /status, /cmd), spoiler + Pix/envio + dados de envio, ajuste Pix/frete, lista de clientes, status na planilha, leilão automático, ofertas do grupo (10h, 15h, 19h), Caça Pokémon e /kdpkm.
 // @match        https://web.whatsapp.com/*
 // @grant        GM_xmlhttpRequest
@@ -25,6 +25,7 @@
 // v2.76 (09/12/2026): abrir conversa — se a busca pelo nome inteiro não acha (emoji, "/" no nome, ex.: "🌊 Mar de Cartas/Grifo Geek", "VIT STORE TCG 💎🔥"), busca pelo pedaço de texto do nome e confere pelo título.
 // v2.75 (09/12/2026): atualização sem o Tampermonkey checar — o script instalado vira um carregador (v3.0) que puxa este arquivo (malori-whatsapp-codigo.js) por @require; com "Recursos externos → Intervalo de atualizações: Sempre" no Tampermonkey, a versão nova entra na próxima recarga.
 // v2.74 (09/12/2026): divulgação — no dia da live, a live passa na frente do leilão; VIT, PJ (2 posts/dia) e Biludo (até 5) recebem live E o outro tema no mesmo dia.
+// v3.15 (15/12/2026): /liga nome código idioma [estado] no seu chat → foto, edição, quantos anúncios tem no idioma/estado e o menor preço da Liga (+ preço do site, -10%). Sem anúncio no idioma/estado → "preço a combinar".
 // v3.14 (14/12/2026): atualização — recarrega sem o aviso "Quer atualizar o site?" do WhatsApp (a página ficava parada esperando clique).
 // v3.13 (14/12/2026): /cobrar — depois do aviso de prazo do leilão, /cobrar 2 (nº da lista), /cobrar fulano ou /cobrar todos monta a mensagem de cobrança (só o que falta, com o prazo) e manda a PRÉVIA no seu PV; /cobrar ok manda no privado do cliente + chave Pix separada. A lista do /cobranca e do lembrete agora vem numerada.
 // v3.12 (14/12/2026): frete/etiqueta mais simples e só Correios (Mini Envios, PAC, SEDEX). /frete fulano cota (ou /frete CEP) · /frete mandar manda a cotação pro cliente · /etiqueta fulano [pac|sedex|mini] [valor] cria (valor = sacolinha se não passar) · /etiqueta mandar [fulano] [cobrar] avisa o cliente. Cliente que pede Loggi/Jadlog/J&T recebe aviso automático de que é só Correios.
@@ -141,7 +142,7 @@ const __corpo=function(){
 
 const U=typeof unsafeWindow!=='undefined'?unsafeWindow:window;
 if(U.__maloriTudo)return;
-const TUDO=U.__maloriTudo={versao:((U.__maloriCarregador||{}).codigo)||'3.14',partes:{}};
+const TUDO=U.__maloriTudo={versao:((U.__maloriCarregador||{}).codigo)||'3.15',partes:{}};
 const parte=(nome,fn)=>{try{fn();TUDO.partes[nome]='ok';}catch(e){TUDO.partes[nome]='ERRO: '+e;try{console.error('[malori] parte '+nome+' falhou',e);}catch(x){}}};
 // v2.13: nome que aparece no GRUPO = só o primeiro nome ("Bruna trubby 0770 Ramos" → "Bruna"; "~ João" → "João"; só número → reserva)
 const pNome=(n,reserva)=>{if(n==='Você')return 'Gabriel';const w=String(n||'').replace(/^[~\s]+/,'').split(/\s+/).map(x=>x.replace(/[^\p{L}'-]/gu,'')).find(x=>x.length>=2);return w?w[0].toUpperCase()+w.slice(1).toLowerCase():(reserva||'Alguém');};
@@ -468,6 +469,7 @@ N.textoCmds=()=>['🤖 *Comandos dos scripts*','',
  '• /cobranca · lista no seu PV quem ainda não pagou os leilões (aba Leilões). No último dia do prazo eu lembro sozinho.',
  '• /cobrar 2 (nº da lista) · /cobrar fulano · /cobrar todos · monta a mensagem de cobrança e manda a prévia no seu PV; /cobrar ok manda pro cliente',
  '• /guardado fulano · manda pro cliente o que está guardado pra ele (· /guardado fulano ver só pra você)',
+ '• /liga nome código idioma [estado] · nome, menor preço da Liga (e do site, -10%) e foto · ex.: /liga Charizard ex 125/197 pt',
  '• /frete fulano · cota o frete (Correios) · /frete mandar manda pro cliente',
  '• /etiqueta fulano [mini|pac|sedex] · faz a etiqueta (valor = sacolinha) · /etiqueta mandar fulano [cobrar] avisa o cliente · /etiqueta pra ver tudo','',
  '_Divulgação nos parceiros_',
@@ -3312,6 +3314,76 @@ L.guardadoTick = async () => {
       const num = await H.pvNumero(c.zap, g.txt); L.ev({ tipo: 'GUARDADO enviado', cli: c.apelido });
       await L.pv(`🤖 Mandei pro ${c.apelido} (${num || c.zap}) o que está guardado ✅\n` + g.itens.map(x => '• ' + x).join('\n') + (g.total ? '\nTotal: ' + sfBrl(g.total) : '')); return 'guardado: enviado';
     } catch (x) { await L.pv('🤖 Guardado: ' + x); return 'guardado: erro'; } }); };
+// v3.15: /liga — lê a página da carta na Liga (HTML) e resume preço por idioma/estado
+const ligaJson = (h, nome) => {
+  const m = h.match(new RegExp('var\\s+' + nome + '\\s*=\\s*([\\[{])')); if (!m) return null;
+  let i = m.index + m[0].length - 1, d = 0, str = false, esc = false; const ini = i;
+  for (; i < h.length; i++) { const ch = h[i];
+    if (str) { if (esc) esc = false; else if (ch === '\\') esc = true; else if (ch === '"') str = false; continue; }
+    if (ch === '"') str = true; else if (ch === '[' || ch === '{') d++; else if (ch === ']' || ch === '}') { d--; if (!d) break; } }
+  try { return JSON.parse(h.slice(ini, i + 1)); } catch (e) { return null; }
+};
+const LIGA_IDI = { pt: [8, 11], portugues: [8, 11], br: [8, 11], en: [2], ing: [2], ingles: [2], jp: [6], ja: [6], jap: [6], japones: [6], cn: [10, 12], chi: [10, 12], chines: [10, 12], tw: [10], kr: [7], ko: [7], coreano: [7], es: [3], espanhol: [3], fr: [4], frances: [4], de: [1], alemao: [1], it: [5], italiano: [5] };
+const LIGA_EST = { m: 1, nm: 2, sp: 3, mp: 4, hp: 5, d: 6 };
+L.ligaParse = (h, cod, idis, est) => {
+  const eds = ligaJson(h, 'cards_editions'), stock = ligaJson(h, 'cards_stock') || [], langs = ligaJson(h, 'dataLanguage') || [], extras = ligaJson(h, 'dataExtras') || [], quals = ligaJson(h, 'dataQuality') || [];
+  if (!eds || !eds.length) return null;
+  const num = String(cod || '').split('/')[0].replace(/\D/g, '').replace(/^0+/, '');
+  const ed = eds.find(e => String(e.num || '').replace(/\D/g, '').replace(/^0+/, '') === num) || eds[0];
+  const lang = id => (langs.find(l => +l.id === +id) || {}).acron || '?', ext = id => +id === 0 ? 'Normal' : (extras.find(x => +x.id === +id) || {}).label || 'extra ' + id;
+  const qual = id => (quals.find(q => +q.id === +id) || {}).acron || '?';
+  const doEd = stock.filter(s => String(s.idEdicao) === String(ed.id));
+  const noIdi = doEd.filter(s => idis.includes(+s.idioma)), noEst = noIdi.filter(s => +s.qualid > 0 && +s.qualid <= est);
+  // a lista vem do mais barato pro mais caro; a Liga esconde o preço de parte dos anúncios
+  const porExt = {};
+  for (const s of noEst) { const k = +s.extras || 0, o = porExt[k] = porExt[k] || { n: 0, primeiroVisivel: null, menorVisivel: null };
+    o.n++; const v = s.precoFinal ? +s.precoFinal : null; if (o.n === 1) o.primeiroVisivel = v;
+    if (v != null && (o.menorVisivel == null || v < o.menorVisivel)) o.menorVisivel = v; }
+  const geral = Object.entries(ed.price || {}).map(([k, p]) => ({ tipo: ext(k), menor: +p.p, medio: +p.m, maior: +p.g }));
+  const outrosIdi = {}; for (const s of doEd) if (!idis.includes(+s.idioma)) outrosIdi[lang(s.idioma)] = (outrosIdi[lang(s.idioma)] || 0) + 1;
+  return { nome: (h.match(/<title>([^<|]*)/i) || [])[1].trim().replace(/&amp;/g, '&'), edicao: ed.name, sigla: ed.code, raridade: (ed.rarid || {}).label || '',
+    img: ed.img ? (String(ed.img).startsWith('//') ? 'https:' + ed.img : ed.img) : null, nIdi: noIdi.length, nEst: noEst.length,
+    porExt: Object.entries(porExt).map(([k, o]) => ({ tipo: ext(k), ...o })), geral, outrosIdi, estAcr: qual(est), varias: eds.length > 1 };
+};
+L.ligaCmdTick = async () => {
+  const p = L.previaSelf ? L.previaSelf() : [], cmd = p.find(x => /^\s*\/liga\b/i.test(x)); if (!cmd) return null;
+  const sig = cmd + '@' + (p.find(x => /^\d{1,2}:\d{2}$/.test(x)) || ''); if (sig === localStorage.malori_liga_sig) return null; localStorage.malori_liga_sig = sig; L.ev({ tipo: 'COMANDO', cmd });
+  const AJ = '🤖 *Liga*\n• /liga nome código idioma [estado]\n• ex.: /liga Charizard ex 125/197 pt · /liga Gholdengo ex 131/208 chines · /liga Pikachu 001/024 en sp\n• idioma: pt (padrão), en, jp, chines, coreano, es, fr, de, it · estado: nm (padrão), m, sp, mp, hp, d';
+  const nz = s => String(s || '').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '');
+  const toks = cmd.replace(/^\s*\/liga\s*/i, '').trim().split(/\s+/).filter(Boolean);
+  let idis = LIGA_IDI.pt, idiNome = 'PT', est = 2;
+  for (let k = 0; k < 2 && toks.length; k++) { const t = nz(toks[toks.length - 1]);
+    if (LIGA_EST[t] && toks.length > 2) { est = LIGA_EST[t]; toks.pop(); continue; }
+    if (LIGA_IDI[t]) { idis = LIGA_IDI[t]; idiNome = t.toUpperCase().slice(0, 7); toks.pop(); continue; } break; }
+  const ci = toks.map(t => /\d/.test(t)).lastIndexOf(true);
+  return L.lock(async () => {
+    if (ci < 1) { await L.pv(AJ); return 'liga: ajuda'; }
+    const cod = toks[ci].replace(/[()]/g, ''), nome = toks.filter((t, i) => i !== ci).join(' ').replace(/\s*\([^)]*\)/g, '').trim(), url = L.ligaPage(nome, cod);
+    const f2 = v => 'R$ ' + v.toFixed(2).replace('.', ','), site = v => f2(Math.floor(v * 0.9 * 100) / 100);
+    try {
+      let h; try { h = await gmText(url); } catch (e) { throw 'a Liga não respondeu (' + e + ')'; }
+      const r = L.ligaParse(h, cod, idis, est);
+      if (!r) { const img = await L.ligaImgDe(nome, cod).catch(() => null);
+        const txt = `🤖 *Liga · ${nome} ${cod}*\nNão achei a página exata dessa carta (a Liga mostrou uma lista: nome diferente ou o código existe em mais de uma edição). Confere aqui:\n${url}`;
+        if (img) { try { const b = await gmBlob(img); await L.sendFoto(new File([b], 'liga.jpg', { type: b.type || 'image/jpeg' }), txt, true); return 'liga: lista'; } catch (e) {} }
+        await L.pv(txt); return 'liga: lista'; }
+      const L1 = [`🃏 *${r.nome}*`, `${r.edicao} (${r.sigla})${r.raridade ? ' · ' + r.raridade : ''}${r.varias ? ' · ⚠️ esse código tem mais de uma edição, peguei a do nº ' + cod : ''}`, ''];
+      const outros = Object.entries(r.outrosIdi).map(([k, n]) => `${k} ${n}`).join(' · ');
+      if (!r.nEst) {
+        L1.push(`❌ Nenhum anúncio em ${idiNome} ${r.estAcr} (ou melhor) na Liga → *preço a combinar*${r.nIdi ? ` (em ${idiNome} tem ${r.nIdi} em estado pior)` : ''}`);
+        if (r.geral.length) L1.push('', 'Referência geral da Liga (menor · médio · maior):', ...r.geral.map(g => `• ${g.tipo}: ${f2(g.menor)} · ${f2(g.medio)} · ${f2(g.maior)}`));
+      } else {
+        L1.push(`🌐 ${idiNome} · ${r.estAcr} ou melhor: ${r.nEst} anúncio${r.nEst > 1 ? 's' : ''}`, '');
+        for (const e of r.porExt) { const g = r.geral.find(x => x.tipo === e.tipo), menor = e.primeiroVisivel != null ? e.primeiroVisivel : g ? g.menor : e.menorVisivel;
+          L1.push(`• *${e.tipo}* (${e.n}): menor ${menor != null ? '*' + f2(menor) + '*' : 'escondido pela Liga'}${e.primeiroVisivel == null && g ? ' (menor geral)' : ''}${menor != null ? ' → site ' + site(menor) : ''}${g ? ` · médio ${f2(g.medio)}` : ''}`); }
+      }
+      if (outros) L1.push('', 'Outros idiomas: ' + outros);
+      L1.push('', '🔗 ' + url, '_imagem ilustrativa (Liga)_');
+      const txt = L1.join('\n');
+      if (r.img) { try { const b = await gmBlob(r.img); await L.sendFoto(new File([b], 'liga.jpg', { type: b.type || 'image/jpeg' }), txt, true); return 'liga: ok'; } catch (e) { L.ev({ tipo: 'liga: foto falhou', msg: String(e) }); } }
+      await L.pv(txt); return 'liga: ok (sem foto)';
+    } catch (x) { await L.pv('🤖 Liga: ' + x + '\n\n' + AJ); return 'liga: erro'; } });
+};
 L.etiquetaTick = async () => {
   if (W.__nucleo && W.__nucleo.parado && W.__nucleo.parado('etiqueta')) return null;
   const p = L.previaSelf ? L.previaSelf() : [], cmd = p.find(x => /^\s*\/(etiquetas?|fretes?)\b/i.test(x));
@@ -3406,6 +3478,7 @@ L.tick = async () => {
   { const cb = await L.cobrancaTick(); if (cb) return cb; } // v0.16.0
   { const et = await L.etiquetaTick(); if (et) return et; } // v0.18.0
   { const gd = await L.guardadoTick(); if (gd) return gd; } // v3.07
+  { const lg = await L.ligaCmdTick(); if (lg) return lg; } // v3.15
   // v0.5: leilão automático (sorteia o próximo quando não tem leilão em andamento)
   if (L.auto().ligado) { const a = await L.autoTick(); if (a) return a; }
   const c = L.cfg(), l0 = L.log(), fimT = new Date(c.fim).getTime();
@@ -4017,7 +4090,7 @@ quandoPronto(()=>parte('Atualização',()=>{
 const W=U,RAW='https://raw.githubusercontent.com/gabmaloristore-ops/malori-whatsapp/main/malori-whatsapp-codigo.js',K='malori_atualiza';
 // v2.90: a versão "rodando" vem do próprio cabeçalho (@version) que o carregador 4.0 leu; o número fixo abaixo é só reserva.
 // (10/12: a v2.89 subiu o @version mas esqueceu este número → achava que estava velha e recarregava sem parar.)
-let AQUI='3.14';{const cc=(U.__maloriCarregador||{}).codigo;if(cc&&cc!=='?')AQUI=cc;}
+let AQUI='3.15';{const cc=(U.__maloriCarregador||{}).codigo;if(cc&&cc!=='?')AQUI=cc;}
 const sleep=x=>new Promise(r=>setTimeout(r,x));
 const jg=()=>{try{return JSON.parse(localStorage[K]||'{}')}catch(e){return {}}},js=o=>{try{localStorage[K]=JSON.stringify(o)}catch(e){}};
 const num=v=>String(v||'0').split('.').map(x=>parseInt(x)||0),maior=(a,b)=>{const x=num(a),y=num(b);for(let i=0;i<Math.max(x.length,y.length);i++){if((x[i]||0)!==(y[i]||0))return (x[i]||0)>(y[i]||0);}return false;};
