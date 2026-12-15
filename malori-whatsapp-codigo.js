@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         malori TCG · WhatsApp (tudo num script só)
 // @namespace    malori-tcg
-// @version      3.19
+// @version      3.20
 // @description  Todos os scripts do WhatsApp da malori TCG num arquivo só: Núcleo (um por vez, /pausa, /status, /cmd), spoiler + Pix/envio + dados de envio, ajuste Pix/frete, lista de clientes, status na planilha, leilão automático, ofertas do grupo (10h, 15h, 19h), Caça Pokémon e /kdpkm.
 // @match        https://web.whatsapp.com/*
 // @grant        GM_xmlhttpRequest
@@ -25,6 +25,7 @@
 // v2.76 (09/12/2026): abrir conversa — se a busca pelo nome inteiro não acha (emoji, "/" no nome, ex.: "🌊 Mar de Cartas/Grifo Geek", "VIT STORE TCG 💎🔥"), busca pelo pedaço de texto do nome e confere pelo título.
 // v2.75 (09/12/2026): atualização sem o Tampermonkey checar — o script instalado vira um carregador (v3.0) que puxa este arquivo (malori-whatsapp-codigo.js) por @require; com "Recursos externos → Intervalo de atualizações: Sempre" no Tampermonkey, a versão nova entra na próxima recarga.
 // v2.74 (09/12/2026): divulgação — no dia da live, a live passa na frente do leilão; VIT, PJ (2 posts/dia) e Biludo (até 5) recebem live E o outro tema no mesmo dia.
+// v3.20 (15/12/2026): /leilao (ou /verleilao) no seu chat — mostra o leilão preparado: grade das cartas (imagem) + resumo com status, horários, lance → arremate de cada carta, custo/lucro, totais e o próximo passo. Nada vai pro grupo.
 // v3.19 (15/12/2026): /liga também nos grupos Trubby x Malori e MALORI TCG — qualquer pessoa manda, o script responde no grupo (mensagem automática, primeiro nome de quem pediu, sem preço do site, avisa se tem na loja). Limite: 1 pedido a cada 30 s por pessoa, 30 por hora. /pausa liga desliga.
 // v3.18 (15/12/2026): /liga — Normal/Foil/Reverse só separa em carta comum/incomum/rara; ex, full art, ilustração etc. sai num preço só ("Carta"). Acentos no nome da edição (Her&oacute;is → Heróis).
 // v3.17 (15/12/2026): /frete mandar — acompanha a resposta do cliente pela conversa em que a cotação acabou de ser enviada (antes procurava pelo número e não achava conversas com id novo do WhatsApp, "Não achei a conversa dele na lista").
@@ -146,7 +147,7 @@ const __corpo=function(){
 
 const U=typeof unsafeWindow!=='undefined'?unsafeWindow:window;
 if(U.__maloriTudo)return;
-const TUDO=U.__maloriTudo={versao:((U.__maloriCarregador||{}).codigo)||'3.19',partes:{}};
+const TUDO=U.__maloriTudo={versao:((U.__maloriCarregador||{}).codigo)||'3.20',partes:{}};
 const parte=(nome,fn)=>{try{fn();TUDO.partes[nome]='ok';}catch(e){TUDO.partes[nome]='ERRO: '+e;try{console.error('[malori] parte '+nome+' falhou',e);}catch(x){}}};
 // v2.13: nome que aparece no GRUPO = só o primeiro nome ("Bruna trubby 0770 Ramos" → "Bruna"; "~ João" → "João"; só número → reserva)
 const pNome=(n,reserva)=>{if(n==='Você')return 'Gabriel';const w=String(n||'').replace(/^[~\s]+/,'').split(/\s+/).map(x=>x.replace(/[^\p{L}'-]/gu,'')).find(x=>x.length>=2);return w?w[0].toUpperCase()+w.slice(1).toLowerCase():(reserva||'Alguém');};
@@ -467,6 +468,7 @@ N.textoCmds=()=>['🤖 *Comandos dos scripts*','',
  '   (qtde · quando: agora, 21h, amanha 20h, sexta 20h, 05/12 20h · duração: 30min, 2h, 24h · teste/valendo · chines/ingles/japones · lances -20% +10% · semspoiler · + cartas fixas separadas por ;)',
  '• /ok N · aprova o leilão N',
  '• /tira N · troca a carta N (até o spoiler sair)',
+ '• /leilao · mostra o leilão preparado (grade + cartas, preços, lucro e status)',
  '• /cancelarleilao N · cancela antes de abrir',
  '• /encerrar N · encerra o leilão que está rodando antes do horário (fecha normal)',
  '• /envia N · manda as cobranças no PV dos arrematantes',
@@ -1193,7 +1195,7 @@ const ABRE_ATRASO_MIN = 30; // abre sozinho só até 30 min depois do horário d
 const AVISO_GRUPO_MIN = 15; // aviso no PV pra fechar o grupo, X min antes do início
 
 if (W.__leilao && W.__leilao.stop) W.__leilao.stop();
-const L = W.__leilao = { VER: '0.18.4' };
+const L = W.__leilao = { VER: '0.18.5' };
 const ms = W.__ms = W.__ms || { busy: false };
 const sleep = x => new Promise(r => setTimeout(r, x));
 const wait = async (fn, t = 8000) => { const s = Date.now(); while (Date.now() - s < t) { const v = fn(); if (v) return v; await sleep(300); } return null; };
@@ -2289,12 +2291,77 @@ L.parseIniciar = txt => {
   if (o.inicio - agoraT < 3 * 3600000) o.semSpoiler = true; // começa em menos de 3 h: sem spoiler
   return o;
 };
+// v0.18.5: /leilao (ou /verleilao) no seu chat = mostra o leilão preparado (grade + resumo). Nada vai pro grupo.
+L.estadoLeilao = () => {
+  const c = L.cfg(), l = L.log(), p = l.post || {}, f = l.fech || {};
+  if (!c.cartas || !Object.keys(c.cartas).length || l.n !== c.n) return { tem: false };
+  if (l.cancelado) return { tem: false, ult: `o #${c.n} foi cancelado` };
+  if (f.ok || l.encerrado) return { tem: false, ult: `o #${c.n} já fechou` + (f.pagPedido && !f.pagAprovado ? ` · falta seu /envia ${c.n}` : '') };
+  if (p.comecou) return { tem: true, rodando: true, txt: '🟢 *Rodando agora no grupo*', prox: `👉 Fechar antes da hora: /encerrar ${c.n}` };
+  if (L.aprovado()) return { tem: true, txt: '✅ *Aprovado*' + (c.spoiler !== false && p.spoiler ? ' · spoiler já saiu' : ''), prox: `👉 Desistir antes de abrir: /cancelarleilao ${c.n}` };
+  if ((p.aprov || {}).pedido) return { tem: true, txt: `🟡 *Esperando seu /ok ${c.n}*`, prox: `👉 Aprovar: /ok ${c.n}\n🔁 Trocar carta: /tira N (ex.: /tira 3 7)\n🗑️ Desistir: /cancelarleilao ${c.n}` };
+  return { tem: true, txt: '⏳ *Sorteado* · a prévia pra aprovar ainda vai chegar', prox: `🗑️ Desistir: /cancelarleilao ${c.n}` };
+};
+L.textoVerLeilao = () => {
+  const c = L.cfg(), e = L.estadoLeilao();
+  if (!e.tem) return `🤖 Nenhum leilão preparado agora${e.ult ? ' (' + e.ult + ')' : ''}.\n\nPra preparar um:\n/iniciarleilao 20 sexta 20h\n/iniciarleilao 10 agora 30min teste`;
+  const r2 = v => Math.round(v * 100) / 100, LN = '━━━━━━━━━━━━━━', p = L.log().post || {}, ks = L.ks(), ch = L.checar();
+  const ini = T(c.inicio), fim = T(c.fim), spo = c.spoiler === false ? null : (c.spoiler ? T(c.spoiler) : ini - 2 * 864e5);
+  const rapSemOk = c.rapido && !L.aprovado();
+  let vIni = 0, vMax = 0, lIni = 0, lMax = 0, nConsig = 0, nSemCusto = 0;
+  const cartas = ks.map(k => {
+    const cd = c.cartas[k], o = L.opcoes(k) || [], mx = o.length ? L.maxDe(k) : 0;
+    const extra = [cd.idioma && cd.idioma !== 'PT' ? (IDIOMA[cd.idioma] || cd.idioma) : '', cd.estado && cd.estado !== 'NM' ? cd.estado : ''].filter(Boolean).join(' · ');
+    const preju = !cd.consig && cd.custo != null && o.length && o[0] < cd.custo && !cd.ok;
+    let info = cd.liga ? 'Liga ' + brl(Number(cd.liga)) : '';
+    if (o.length) { vIni += o[0]; vMax += mx; }
+    if (cd.consig) { nConsig++; info += (info ? ' · ' : '') + '🤝 consignado' + (cd.dono ? ' ' + cd.dono : ''); }
+    else if (cd.custo != null && o.length) { lIni += o[0] - cd.custo; lMax += mx - cd.custo; info += (info ? ' · ' : '') + `custo ${brl(cd.custo)} · lucro ${brl(r2(o[0] - cd.custo))} a ${brl(r2(mx - cd.custo))}`; }
+    else nSemCusto++;
+    return [`*${k}.* ${cd.nome}${cd.cod ? ' (' + cd.cod + ')' : ''}${extra ? ' · ' + extra : ''}${preju ? ' ❌' : ''}`,
+      o.length ? `      ${brl(o[0])} → *${brl(mx)}*` : '      ⚠️ sem preço',
+      info ? '      ' + info : ''].filter(Boolean).join('\n');
+  });
+  const obs = [nConsig ? `${nConsig} consignada(s) fora do lucro` : '', nSemCusto ? `${nSemCusto} sem custo` : ''].filter(Boolean).join(' · ');
+  return [
+    `🔨 *LEILÃO #${c.n}* · malori TCG ${c.teste ? '🧪 TESTE' : '💰 VALENDO'}`,
+    e.txt,
+    LN,
+    rapSemOk ? `⚡ Abre ${c.rapido.abreEmMin} min depois do seu /ok e dura ${durFmt(c.rapido.min * 60000)}${c.rapido.semSpoiler ? ' · sem spoiler' : ''}`
+      : [spo ? `👀 Spoiler: ${fmtDia(spo)}${p.spoiler && p.spoiler !== 'pulado (atrasado)' ? ' ✔️' : ''}` : '👀 Sem spoiler',
+         `🟢 Abre: ${fmtDia(ini)}${p.comecou ? ' ✔️' : ''}`,
+         `🏁 Fecha: ${fmtDia(fim)} · ${durFmt(fim - ini)}`].join('\n'),
+    `📍 ${c.grupo || 'grupo'}`,
+    LN,
+    `🃏 *${ks.length} cartas* · lance inicial → arremate`,
+    '',
+    cartas.join('\n\n'),
+    LN,
+    '💵 *Se todas venderem*',
+    `No lance inicial: ${brl(r2(vIni))} · lucro ${brl(r2(lIni))}`,
+    `No arremate: ${brl(r2(vMax))} · lucro ${brl(r2(lMax))}`,
+    ...(obs ? ['_(' + obs + ')_'] : []),
+    ...(ch.erros.length || ch.avisos.length ? [LN, ...ch.erros.map(x => '❌ ' + x), ...ch.avisos.map(x => '⚠️ ' + x)] : []),
+    LN,
+    e.prox
+  ].join('\n');
+};
+L.verLeilao = async () => {
+  const c = L.cfg(), e = L.estadoLeilao(), txt = L.textoVerLeilao();
+  if (e.tem) {
+    try { await L.preparar(); await L.sendFoto(await L.grade(e.rodando ? 'abertura' : 'spoiler'), `🤖 Leilão #${c.n} — só pra você ver, nada vai pro grupo.`, true); }
+    catch (err) { L.ev({ tipo: 'ERRO /leilao (foto)', msg: String(err) }); }
+  }
+  await L.pv(txt); L.ev({ tipo: '/leilao respondido' });
+  return 'mostrei o leilão';
+};
 L.cmdTick = async () => {
-  const linhas = L.previaSelf(), cmd = linhas.find(t => /^\/(iniciarleilao|cancelarleilao|encerrar(?:leilao)?)\b/i.test(t)), ult = localStorage.malori_leilao_cmdult || '';
+  const linhas = L.previaSelf(), cmd = linhas.find(t => /^\/(iniciarleilao|cancelarleilao|encerrar(?:leilao)?|(?:ver)?leilao)\b/i.test(t)), ult = localStorage.malori_leilao_cmdult || '';
   if (!cmd) { if (ult) delete localStorage.malori_leilao_cmdult; return null; }
   const sig = cmd + ' @' + (linhas.find(t => /^\d{1,2}:\d{2}$/.test(t)) || ''); // v0.14.16: o mesmo comando mandado de novo (outro horário) vale de novo
   if (sig === ult || cmd === ult) return null;
   localStorage.malori_leilao_cmdult = sig; L.ev({ tipo: 'COMANDO', cmd });
+  if (/^\/(?:ver)?leilao\b/i.test(cmd)) return L.lock(() => L.verLeilao()); // v0.18.5
   const c = L.cfg(), l = L.log(), p = l.post || {};
   if (/^\/encerrar/i.test(cmd)) { // v3.10
     const n = +((cmd.match(/\d+/) || [])[0] || 0);
@@ -4136,7 +4203,7 @@ quandoPronto(()=>parte('Atualização',()=>{
 const W=U,RAW='https://raw.githubusercontent.com/gabmaloristore-ops/malori-whatsapp/main/malori-whatsapp-codigo.js',K='malori_atualiza';
 // v2.90: a versão "rodando" vem do próprio cabeçalho (@version) que o carregador 4.0 leu; o número fixo abaixo é só reserva.
 // (10/12: a v2.89 subiu o @version mas esqueceu este número → achava que estava velha e recarregava sem parar.)
-let AQUI='3.19';{const cc=(U.__maloriCarregador||{}).codigo;if(cc&&cc!=='?')AQUI=cc;}
+let AQUI='3.20';{const cc=(U.__maloriCarregador||{}).codigo;if(cc&&cc!=='?')AQUI=cc;}
 const sleep=x=>new Promise(r=>setTimeout(r,x));
 const jg=()=>{try{return JSON.parse(localStorage[K]||'{}')}catch(e){return {}}},js=o=>{try{localStorage[K]=JSON.stringify(o)}catch(e){}};
 const num=v=>String(v||'0').split('.').map(x=>parseInt(x)||0),maior=(a,b)=>{const x=num(a),y=num(b);for(let i=0;i<Math.max(x.length,y.length);i++){if((x[i]||0)!==(y[i]||0))return (x[i]||0)>(y[i]||0);}return false;};
