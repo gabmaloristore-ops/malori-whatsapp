@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         malori TCG · WhatsApp (tudo num script só)
 // @namespace    malori-tcg
-// @version      3.16
+// @version      3.17
 // @description  Todos os scripts do WhatsApp da malori TCG num arquivo só: Núcleo (um por vez, /pausa, /status, /cmd), spoiler + Pix/envio + dados de envio, ajuste Pix/frete, lista de clientes, status na planilha, leilão automático, ofertas do grupo (10h, 15h, 19h), Caça Pokémon e /kdpkm.
 // @match        https://web.whatsapp.com/*
 // @grant        GM_xmlhttpRequest
@@ -25,6 +25,7 @@
 // v2.76 (09/12/2026): abrir conversa — se a busca pelo nome inteiro não acha (emoji, "/" no nome, ex.: "🌊 Mar de Cartas/Grifo Geek", "VIT STORE TCG 💎🔥"), busca pelo pedaço de texto do nome e confere pelo título.
 // v2.75 (09/12/2026): atualização sem o Tampermonkey checar — o script instalado vira um carregador (v3.0) que puxa este arquivo (malori-whatsapp-codigo.js) por @require; com "Recursos externos → Intervalo de atualizações: Sempre" no Tampermonkey, a versão nova entra na próxima recarga.
 // v2.74 (09/12/2026): divulgação — no dia da live, a live passa na frente do leilão; VIT, PJ (2 posts/dia) e Biludo (até 5) recebem live E o outro tema no mesmo dia.
+// v3.17 (15/12/2026): /frete mandar — acompanha a resposta do cliente pela conversa em que a cotação acabou de ser enviada (antes procurava pelo número e não achava conversas com id novo do WhatsApp, "Não achei a conversa dele na lista").
 // v3.16 (15/12/2026): /liga só com o código vale (/liga 125/197 pt) quando o código é de uma carta só; preço escondido no idioma → mostra o menor visível nesse idioma ao lado do geral.
 // v3.15 (15/12/2026): /liga nome código idioma [estado] no seu chat → foto, edição, quantos anúncios tem no idioma/estado e o menor preço da Liga (+ preço do site, -10%). Sem anúncio no idioma/estado → "preço a combinar".
 // v3.14 (14/12/2026): atualização — recarrega sem o aviso "Quer atualizar o site?" do WhatsApp (a página ficava parada esperando clique).
@@ -143,7 +144,7 @@ const __corpo=function(){
 
 const U=typeof unsafeWindow!=='undefined'?unsafeWindow:window;
 if(U.__maloriTudo)return;
-const TUDO=U.__maloriTudo={versao:((U.__maloriCarregador||{}).codigo)||'3.16',partes:{}};
+const TUDO=U.__maloriTudo={versao:((U.__maloriCarregador||{}).codigo)||'3.17',partes:{}};
 const parte=(nome,fn)=>{try{fn();TUDO.partes[nome]='ok';}catch(e){TUDO.partes[nome]='ERRO: '+e;try{console.error('[malori] parte '+nome+' falhou',e);}catch(x){}}};
 // v2.13: nome que aparece no GRUPO = só o primeiro nome ("Bruna trubby 0770 Ramos" → "Bruna"; "~ João" → "João"; só número → reserva)
 const pNome=(n,reserva)=>{if(n==='Você')return 'Gabriel';const w=String(n||'').replace(/^[~\s]+/,'').split(/\s+/).map(x=>x.replace(/[^\p{L}'-]/gu,'')).find(x=>x.length>=2);return w?w[0].toUpperCase()+w.slice(1).toLowerCase():(reserva||'Alguém');};
@@ -227,7 +228,7 @@ H.pvMembro=async(grupo,nome,txt)=>{const g=H.chat(grupo),C=mod('WAWebCollections
   const wid=WF.createWid(d+'@c.us');let chat=C.Chat.get(wid);
   if(!chat){const fk=F&&Object.keys(F).find(k=>/create/i.test(k));if(!fk)throw 'sem função pra abrir conversa';const r=await F[fk](wid);chat=r&&(r.chat||r);}
   if(!chat)throw 'não abri a conversa com '+d;
-  const r=await M.sendTextMsgToChat(chat,H.fim?H.fim(txt):txt);if(!r||r.messageSendResult!=='OK')throw 'envio não confirmado ('+String(JSON.stringify(r)).slice(0,80)+')';return d;};
+  const r=await M.sendTextMsgToChat(chat,H.fim?H.fim(txt):txt);if(!r||r.messageSendResult!=='OK')throw 'envio não confirmado ('+String(JSON.stringify(r)).slice(0,80)+')';H.ultChat={d,titulo:String(chat.formattedTitle||(chat.contact&&(chat.contact.name||chat.contact.pushname))||'').trim(),ts:Date.now()};return d;};// v3.17: guarda o título da conversa usada (o id dela pode não ser o número)
 });
 // ======== PARTE: Aviso no fim (v1.0, liga já) ========
 // Toda mensagem colada pelos scripts que começa com "🤖 _Mensagem automática da malori TCG_" sai com o aviso no FIM
@@ -3181,7 +3182,8 @@ L.sfMandarCore = async () => {
   if (!pe || Date.now() - pe.ts > 6 * 3600e3) { await L.pv('🤖 Não tem nada esperando pra mandar. Primeiro: /frete fulano (cotação) ou /etiqueta mandar fulano.'); return 'etiqueta: nada'; }
   try { const H = W.__hidetag; if (!H || !H.pvNumero) throw 'o envio pelo WhatsApp não está pronto (recarrega a página)';
     const envia = t => pe.tit ? H.pvTitulo(pe.tit, t) : H.pvNumero(pe.zap, t), num = await envia(pe.txt); if (pe.pix) { await sleep(1200); await envia(PIX); }
-    let tit = pe.tit; if (!tit && pe.zap) { try { const d = String(pe.zap).replace(/\D/g, '').slice(-8), ch = (window.require || require)('WAWebCollections').Chat.getModelsArray().find(x => x.id && x.id.server !== 'g.us' && String(x.id.user || '').endsWith(d)); tit = ch && String(ch.formattedTitle || '').trim(); } catch (x) {} }
+    let tit = pe.tit; if (!tit && H.ultChat && H.ultChat.titulo && Date.now() - H.ultChat.ts < 60000) tit = H.ultChat.titulo; // v3.17: a conversa em que acabou de mandar
+    if (!tit && pe.zap) { try { const d = String(pe.zap).replace(/\D/g, '').slice(-8), ch = (window.require || require)('WAWebCollections').Chat.getModelsArray().find(x => x.id && x.id.server !== 'g.us' && String(x.id.user || '').endsWith(d)); tit = ch && String(ch.formattedTitle || '').trim(); } catch (x) {} }
     if (tit && pe.cot) { const ag = JSON.parse(localStorage.malori_sf_escolha || '{}'); ag[tit] = { cli: pe.cli, cot: pe.cot, cx: pe.cx || '', ts: Date.now() }; localStorage.malori_sf_escolha = JSON.stringify(ag); }
     delete localStorage.malori_sf_env;
     const pend = L.sfPend(), e = [...pend].reverse().find(x => semAc(x.cli) === semAc(pe.cli)); if (e && !pe.cot) { e.avisado = Date.now(); L.sfSetPend(pend); }
@@ -4092,7 +4094,7 @@ quandoPronto(()=>parte('Atualização',()=>{
 const W=U,RAW='https://raw.githubusercontent.com/gabmaloristore-ops/malori-whatsapp/main/malori-whatsapp-codigo.js',K='malori_atualiza';
 // v2.90: a versão "rodando" vem do próprio cabeçalho (@version) que o carregador 4.0 leu; o número fixo abaixo é só reserva.
 // (10/12: a v2.89 subiu o @version mas esqueceu este número → achava que estava velha e recarregava sem parar.)
-let AQUI='3.16';{const cc=(U.__maloriCarregador||{}).codigo;if(cc&&cc!=='?')AQUI=cc;}
+let AQUI='3.17';{const cc=(U.__maloriCarregador||{}).codigo;if(cc&&cc!=='?')AQUI=cc;}
 const sleep=x=>new Promise(r=>setTimeout(r,x));
 const jg=()=>{try{return JSON.parse(localStorage[K]||'{}')}catch(e){return {}}},js=o=>{try{localStorage[K]=JSON.stringify(o)}catch(e){}};
 const num=v=>String(v||'0').split('.').map(x=>parseInt(x)||0),maior=(a,b)=>{const x=num(a),y=num(b);for(let i=0;i<Math.max(x.length,y.length);i++){if((x[i]||0)!==(y[i]||0))return (x[i]||0)>(y[i]||0);}return false;};
