@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         malori TCG · WhatsApp (tudo num script só)
 // @namespace    malori-tcg
-// @version      3.13
+// @version      3.14
 // @description  Todos os scripts do WhatsApp da malori TCG num arquivo só: Núcleo (um por vez, /pausa, /status, /cmd), spoiler + Pix/envio + dados de envio, ajuste Pix/frete, lista de clientes, status na planilha, leilão automático, ofertas do grupo (10h, 15h, 19h), Caça Pokémon e /kdpkm.
 // @match        https://web.whatsapp.com/*
 // @grant        GM_xmlhttpRequest
@@ -25,6 +25,7 @@
 // v2.76 (09/12/2026): abrir conversa — se a busca pelo nome inteiro não acha (emoji, "/" no nome, ex.: "🌊 Mar de Cartas/Grifo Geek", "VIT STORE TCG 💎🔥"), busca pelo pedaço de texto do nome e confere pelo título.
 // v2.75 (09/12/2026): atualização sem o Tampermonkey checar — o script instalado vira um carregador (v3.0) que puxa este arquivo (malori-whatsapp-codigo.js) por @require; com "Recursos externos → Intervalo de atualizações: Sempre" no Tampermonkey, a versão nova entra na próxima recarga.
 // v2.74 (09/12/2026): divulgação — no dia da live, a live passa na frente do leilão; VIT, PJ (2 posts/dia) e Biludo (até 5) recebem live E o outro tema no mesmo dia.
+// v3.14 (14/12/2026): atualização — recarrega sem o aviso "Quer atualizar o site?" do WhatsApp (a página ficava parada esperando clique).
 // v3.13 (14/12/2026): /cobrar — depois do aviso de prazo do leilão, /cobrar 2 (nº da lista), /cobrar fulano ou /cobrar todos monta a mensagem de cobrança (só o que falta, com o prazo) e manda a PRÉVIA no seu PV; /cobrar ok manda no privado do cliente + chave Pix separada. A lista do /cobranca e do lembrete agora vem numerada.
 // v3.12 (14/12/2026): frete/etiqueta mais simples e só Correios (Mini Envios, PAC, SEDEX). /frete fulano cota (ou /frete CEP) · /frete mandar manda a cotação pro cliente · /etiqueta fulano [pac|sedex|mini] [valor] cria (valor = sacolinha se não passar) · /etiqueta mandar [fulano] [cobrar] avisa o cliente. Cliente que pede Loggi/Jadlog/J&T recebe aviso automático de que é só Correios.
 // v3.11 (12/12/2026): /encerrar não diz mais "todas as cartas foram arrematadas" no resultado (essa frase só sai quando todas foram mesmo).
@@ -140,7 +141,7 @@ const __corpo=function(){
 
 const U=typeof unsafeWindow!=='undefined'?unsafeWindow:window;
 if(U.__maloriTudo)return;
-const TUDO=U.__maloriTudo={versao:((U.__maloriCarregador||{}).codigo)||'3.12',partes:{}};
+const TUDO=U.__maloriTudo={versao:((U.__maloriCarregador||{}).codigo)||'3.14',partes:{}};
 const parte=(nome,fn)=>{try{fn();TUDO.partes[nome]='ok';}catch(e){TUDO.partes[nome]='ERRO: '+e;try{console.error('[malori] parte '+nome+' falhou',e);}catch(x){}}};
 // v2.13: nome que aparece no GRUPO = só o primeiro nome ("Bruna trubby 0770 Ramos" → "Bruna"; "~ João" → "João"; só número → reserva)
 const pNome=(n,reserva)=>{if(n==='Você')return 'Gabriel';const w=String(n||'').replace(/^[~\s]+/,'').split(/\s+/).map(x=>x.replace(/[^\p{L}'-]/gu,'')).find(x=>x.length>=2);return w?w[0].toUpperCase()+w.slice(1).toLowerCase():(reserva||'Alguém');};
@@ -4016,7 +4017,7 @@ quandoPronto(()=>parte('Atualização',()=>{
 const W=U,RAW='https://raw.githubusercontent.com/gabmaloristore-ops/malori-whatsapp/main/malori-whatsapp-codigo.js',K='malori_atualiza';
 // v2.90: a versão "rodando" vem do próprio cabeçalho (@version) que o carregador 4.0 leu; o número fixo abaixo é só reserva.
 // (10/12: a v2.89 subiu o @version mas esqueceu este número → achava que estava velha e recarregava sem parar.)
-let AQUI='3.12';{const cc=(U.__maloriCarregador||{}).codigo;if(cc&&cc!=='?')AQUI=cc;}
+let AQUI='3.14';{const cc=(U.__maloriCarregador||{}).codigo;if(cc&&cc!=='?')AQUI=cc;}
 const sleep=x=>new Promise(r=>setTimeout(r,x));
 const jg=()=>{try{return JSON.parse(localStorage[K]||'{}')}catch(e){return {}}},js=o=>{try{localStorage[K]=JSON.stringify(o)}catch(e){}};
 const num=v=>String(v||'0').split('.').map(x=>parseInt(x)||0),maior=(a,b)=>{const x=num(a),y=num(b);for(let i=0;i<Math.max(x.length,y.length);i++){if((x[i]||0)!==(y[i]||0))return (x[i]||0)>(y[i]||0);}return false;};
@@ -4028,6 +4029,8 @@ const A=W.__atualiza={v:AQUI,ultima:null};
 // avisa quando abriu numa versão nova
 (async()=>{const o=jg();if(o.rodando&&o.rodando!==AQUI){await sleep(60000);await pv('🤖 Script atualizado: v'+o.rodando+' → v'+AQUI+' (atualização automática).');}o.rodando=AQUI;js(o);})();
 // v2.56: só segura a recarga perto do leilão (45 min antes de abrir até fechar). Antes segurava desde o spoiler (o dia todo).
+// v3.14: tira o aviso "Quer atualizar o site?" antes de recarregar
+const recarregar=()=>{try{W.onbeforeunload=null;window.onbeforeunload=null;const f=e=>{e.stopImmediatePropagation();try{delete e.returnValue;}catch(x){}};W.addEventListener('beforeunload',f,true);window.addEventListener('beforeunload',f,true);}catch(e){}location.reload();};
 const leilaoCritico=()=>{try{const L=W.__leilao;if(!L||!L.cfg||!L.status)return false;const c=L.cfg(),s=L.status();
  if(!s||!(s.postagem&&s.postagem.comecou)||s.cancelado||(s.fechamento&&s.fechamento.ok))return false;
  const ini=new Date(c.inicio).getTime(),fim=new Date(c.fim).getTime(),t=Date.now();return t>=ini-45*60000&&t<=fim+6*3600000;}catch(e){return false;}};
@@ -4040,7 +4043,7 @@ const checar=async()=>{let r;try{r=await remota();}catch(e){A.erro=String(e);ret
  const o=jg(),tt=o.tentou&&(o.tentou.de||o.tentou.v)===(o.tentou.de?AQUI:r)?o.tentou:null,hm=t=>new Date(t).toLocaleTimeString('pt-BR').slice(0,5);
  if(tt&&(tt.n||1)>=4){if(o.avisou!==AQUI&&W.__nucleo&&W.__nucleo.pv){o.avisou=AQUI;js(o);W.__nucleo.pv('⚠️ O Tampermonkey não está instalando as atualizações do script (rodando v'+AQUI+', GitHub tem v'+r+'). No PC: abre o link do script no GitHub e clica em Atualizar. Parei de recarregar até lá.').catch(()=>{});}return 'v'+r+' publicada, mas o Tampermonkey não instalou depois de 4 recargas (última às '+hm(tt.ts)+'). Com você no PC: /atualizar';}
  if(tt&&Date.now()-tt.ts<10*60000)return 'v'+r+' publicada; esperando o Tampermonkey instalar (recarreguei às '+hm(tt.ts)+', tento de novo às '+hm(tt.ts+10*60000)+')';
- if(!esperando){esperando=true;(async()=>{while(true){const nu=W.__nucleo;if(!nu||(!nu.trava&&!leilaoCritico()&&!nu.pausado())){const x=jg(),n0=x.tentou&&x.tentou.de===AQUI?(x.tentou.n||1):0;x.tentou={v:r,de:AQUI,ts:Date.now(),n:n0+1};js(x);await sleep(2000);location.reload();return;}await sleep(30000);}})();}
+ if(!esperando){esperando=true;(async()=>{while(true){const nu=W.__nucleo;if(!nu||(!nu.trava&&!leilaoCritico()&&!nu.pausado())){const x=jg(),n0=x.tentou&&x.tentou.de===AQUI?(x.tentou.n||1):0;x.tentou={v:r,de:AQUI,ts:Date.now(),n:n0+1};js(x);await sleep(2000);recarregar();return;}await sleep(30000);}})();}
  return 'v'+r+' publicada; recarrego quando a tela ficar livre'+(leilaoCritico()?' (leilão perto de abrir/rodando: espero ele fechar)':'');};
 A.checar=checar;
 // /versao no seu chat
@@ -4053,7 +4056,7 @@ const cmd=async()=>{const nu=W.__nucleo;if(!nu||!nu.previaSelf)return;const p=nu
   await pv('🤖 Rodando v'+AQUI+(r!=='?'?' · GitHub v'+r:'')+'. '+(r!=='?'&&!maior(r,AQUI)?'Já está na mais nova, mas recarrego mesmo assim.':'Recarregando pra pegar a versão nova…')+' Depois manda /versao pra conferir.');
   const o=jg();delete o.tentou;delete o.avisou;js(o);
   for(let i=0;i<120;i++){const nu=W.__nucleo;if(!nu||(!nu.trava&&!leilaoCritico()))break;await sleep(5000);}
-  await sleep(1500);location.reload();return;}
+  await sleep(1500);recarregar();return;}
  const r=await checar();await pv('🤖 Rodando v'+AQUI+' · '+r);};
 setTimeout(()=>{checar().catch(()=>{});setInterval(()=>checar().catch(()=>{}),5*60000);},60000);
 setInterval(()=>cmd().catch(()=>{}),8000);
