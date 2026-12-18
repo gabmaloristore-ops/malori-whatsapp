@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         malori TCG · WhatsApp (tudo num script só)
 // @namespace    malori-tcg
-// @version      3.21
+// @version      3.22
 // @description  Todos os scripts do WhatsApp da malori TCG num arquivo só: Núcleo (um por vez, /pausa, /status, /cmd), spoiler + Pix/envio + dados de envio, ajuste Pix/frete, lista de clientes, status na planilha, leilão automático, ofertas do grupo (10h, 15h, 19h), Caça Pokémon e /kdpkm.
 // @match        https://web.whatsapp.com/*
 // @grant        GM_xmlhttpRequest
@@ -25,6 +25,7 @@
 // v2.76 (09/12/2026): abrir conversa — se a busca pelo nome inteiro não acha (emoji, "/" no nome, ex.: "🌊 Mar de Cartas/Grifo Geek", "VIT STORE TCG 💎🔥"), busca pelo pedaço de texto do nome e confere pelo título.
 // v2.75 (09/12/2026): atualização sem o Tampermonkey checar — o script instalado vira um carregador (v3.0) que puxa este arquivo (malori-whatsapp-codigo.js) por @require; com "Recursos externos → Intervalo de atualizações: Sempre" no Tampermonkey, a versão nova entra na próxima recarga.
 // v2.74 (09/12/2026): divulgação — no dia da live, a live passa na frente do leilão; VIT, PJ (2 posts/dia) e Biludo (até 5) recebem live E o outro tema no mesmo dia.
+// v3.22 (18/12/2026): divulgação nos parceiros não precisa mais do /divulga ok — a prévia continua chegando no seu PV e os posts liberam sozinhos 30 min depois, se você não cancelar. /divulga ok libera na hora · /divulga vit cancelar tira um grupo · /divulga cancelar (sozinho) cancela a divulgação de hoje toda.
 // v3.21 (15/12/2026): /horario N <quando> [duração] no seu chat — muda o horário do leilão preparado que ainda não abriu (ex.: /horario 7 sexta 21h · /horario 7 amanha 20h 2h · /horario 7 agora 30min). Mantém a duração se não disser outra, recalcula o spoiler e pede o /ok de novo.
 // v3.20 (15/12/2026): /leilao (ou /verleilao) no seu chat — mostra o leilão preparado: grade das cartas (imagem) + resumo com status, horários, lance → arremate de cada carta, custo/lucro, totais e o próximo passo. Nada vai pro grupo.
 // v3.19 (15/12/2026): /liga também nos grupos Trubby x Malori e MALORI TCG — qualquer pessoa manda, o script responde no grupo (mensagem automática, primeiro nome de quem pediu, sem preço do site, avisa se tem na loja). Limite: 1 pedido a cada 30 s por pessoa, 30 por hora. /pausa liga desliga.
@@ -148,7 +149,7 @@ const __corpo=function(){
 
 const U=typeof unsafeWindow!=='undefined'?unsafeWindow:window;
 if(U.__maloriTudo)return;
-const TUDO=U.__maloriTudo={versao:((U.__maloriCarregador||{}).codigo)||'3.21',partes:{}};
+const TUDO=U.__maloriTudo={versao:((U.__maloriCarregador||{}).codigo)||'3.22',partes:{}};
 const parte=(nome,fn)=>{try{fn();TUDO.partes[nome]='ok';}catch(e){TUDO.partes[nome]='ERRO: '+e;try{console.error('[malori] parte '+nome+' falhou',e);}catch(x){}}};
 // v2.13: nome que aparece no GRUPO = só o primeiro nome ("Bruna trubby 0770 Ramos" → "Bruna"; "~ João" → "João"; só número → reserva)
 const pNome=(n,reserva)=>{if(n==='Você')return 'Gabriel';const w=String(n||'').replace(/^[~\s]+/,'').split(/\s+/).map(x=>x.replace(/[^\p{L}'-]/gu,'')).find(x=>x.length>=2);return w?w[0].toUpperCase()+w.slice(1).toLowerCase():(reserva||'Alguém');};
@@ -159,7 +160,7 @@ const divResumo=longo=>{try{const dv=JSON.parse(localStorage.malori_div||'{}'),l
  const live=lv&&lv.ts>Date.now()?` · 🔴 live marcada ${new Date(lv.ts).toLocaleDateString('pt-BR').slice(0,5)} ${hm(lv.ts)}`:'';
  if(dv.dia!==hoje||!Object.keys(dv.plano||{}).length)return '📣 Divulgação: nada planejado hoje'+live;
  const P=dv.plano,gs=Object.keys(P).sort((a,b)=>P[a].t-P[b].t),f=gs.filter(g=>P[g].feito),dz=gs.filter(g=>!P[g].feito&&P[g].desistiu),ag=gs.filter(g=>!P[g].feito&&!P[g].desistiu&&P[g].ok),pe=gs.filter(g=>!P[g].feito&&!P[g].desistiu&&!P[g].ok);
- const ls=[`📣 Divulgação: ✅ ${f.length}/${gs.length} postados`+(ag.length?` · ⏰ ${ag.length} liberados`:'')+(pe.length?` · ⏳ ${pe.length} esperando /divulga ok`:'')+(dz.length?` · ❌ ${dz.length} não foram`:'')+live];
+ const ls=[`📣 Divulgação: ✅ ${f.length}/${gs.length} postados`+(ag.length?` · ⏰ ${ag.length} liberados`:'')+(pe.length?` · ⏳ ${pe.length} na prévia (liberam sozinhos em 30 min)`:'')+(dz.length?` · ❌ ${dz.length} não foram`:'')+live];
  if(longo){const it=g=>`${ICO[P[g].tema]||''}${g} ${P[g].feito?cur(P[g].feito):hm(P[g].t)}`;
   if(f.length)ls.push('  ✅ '+f.map(it).join(', '));if(ag.length)ls.push('  ⏰ '+ag.map(it).join(', '));if(pe.length)ls.push('  ⏳ '+pe.map(it).join(', '));
   if(dz.length)ls.push('  ❌ '+dz.map(g=>`${g} (${P[g].desistiu})`).join(', '));}
@@ -482,7 +483,7 @@ N.textoCmds=()=>['🤖 *Comandos dos scripts*','',
  '• /frete fulano · cota o frete (Correios) · /frete mandar manda pro cliente',
  '• /etiqueta fulano [mini|pac|sedex] · faz a etiqueta (valor = sacolinha) · /etiqueta mandar fulano [cobrar] avisa o cliente · /etiqueta pra ver tudo','',
  '_Divulgação nos parceiros_',
- '• /divulga ok · libera os posts da prévia (leilão > live > nosso grupo > lacrados)',
+ '• /divulga ok · libera já os posts da prévia (sem isso liberam sozinhos em 30 min) · /divulga cancelar · cancela a divulgação de hoje',
  '• /divulga vit ok · libera só esse grupo · /divulga vit cancelar · tira esse grupo hoje',
  '• /parceiros · lista os grupos parceiros, o que cada um libera e como está hoje',
  '• /divulga tudo agora · manda pra todos os parceiros que faltam hoje, 1 por minuto',
@@ -2513,6 +2514,7 @@ L.divTexto = () => {
 //   Mudou o tema de algum grupo (ex.: saiu o spoiler do leilão, você marcou live) → prévia nova só desses, precisa de outro /divulga ok.
 // Estado: localStorage.malori_div {dia, plano: {grupo: {tema, t, ok, pv, feito, erros, desistiu}}, pedido, lacrados, lacDia}
 //   live: localStorage.malori_live {ts} · semanal (LIMA): localStorage.malori_div_semana {grupo: {live: ts, lacrado: ts}}
+const DIV_AUTO = 30 * 60000; // v3.22: prévia libera sozinha depois disso
 const DIV_KEY = 'malori_div', TEMAS = ['leilao', 'live', 'grupo', 'lacrado'], LETRA = { leilao: 'l', live: 'v', grupo: 'g', lacrado: 'c' };
 const TEMA_NOME = { leilao: 'Leilão', live: 'Live', grupo: 'Nosso grupo', lacrado: 'Lacrados' }, TEMA_ICO = { leilao: '🔨', live: '🔴', grupo: '👥', lacrado: '📦' };
 const jL = (k, d) => { try { const v = JSON.parse(localStorage[k] || 'null'); return v == null ? d : v; } catch (e) { return d; } };
@@ -2613,7 +2615,7 @@ L.divTick = async () => {
   // 1) prévia do que ainda não foi aprovado (8h às 22h, no máx. 1 a cada 3 min)
   const novos = gs.filter(g => !P[g].ok && !P[g].feito && !P[g].desistiu && !(P[g].pv && P[g].pv === dv.pedido)); // v0.14.10: no começo do dia pv e pedido estão vazios (undefined === undefined) e a prévia nunca saía
   const hr = new Date().getHours();
-  if (novos.length && hr >= 8 && hr < 22 && agora - (dv.pedido || 0) > 3 * 60000) return L.lock(async () => {
+  if (novos.length && !dv.cancelTudo && hr >= 8 && hr < 22 && agora - (dv.pedido || 0) > 3 * 60000) return L.lock(async () => {
     const pedido = Date.now(), temas = TEMAS.filter(t => novos.some(g => P[g].tema === t));
     for (const t of temas) {
       if (t === 'leilao') { await L.preparar(); try { await L.sendFoto(await L.grade(Date.now() >= T(L.cfg().inicio) ? 'abertura' : 'spoiler'), L.divTexto(), true); continue; } catch (e) { L.ev({ tipo: 'ERRO prévia divulgação', msg: String(e) }); } }
@@ -2625,21 +2627,23 @@ L.divTick = async () => {
     await L.pv(['🤖 *Divulgação nos parceiros · hoje* (os textos são as mensagens acima)', '',
       ...TEMAS.filter(t => pend.some(g => P[g].tema === t)).map(t => `${TEMA_ICO[t]} *${TEMA_NOME[t]}*: ` + pend.filter(g => P[g].tema === t).map(g => `${g} ${hm(P[g].t)}`).join(' · ')),
       ...(ja.length ? ['', `✅ Já liberados antes (continuam): ${ja.map(g => `${g} ${hm(P[g].t)}`).join(' · ')}`] : []), '',
-      '✅ Pra liberar todos, responde aqui: /divulga ok', '🎯 Só um grupo: /divulga vit ok · tirar um grupo: /divulga vit cancelar', 'Sem liberar não posto nada nos parceiros.'].join('\n'));
+      `⏱️ Libera sozinho às ${hm(pedido + DIV_AUTO)} se você não cancelar.`, '✅ Liberar já: /divulga ok · 🎯 tirar um grupo: /divulga vit cancelar · ❌ cancelar tudo hoje: /divulga cancelar'].join('\n'));
     const d2 = L.divGet(); for (const g of pend) if (d2.plano[g]) d2.plano[g].pv = pedido; d2.pedido = pedido; L.divSet(d2);
     L.ev({ tipo: 'DIVULGAÇÃO: prévia enviada', grupos: pend.length }); return 'divulgação: prévia enviada'; });
   // 2) aprovação: "/divulga ok" (também vale /divulga, /divulga sim, /divulga N) depois da última prévia
-  if (dv.pedido && gs.some(g => P[g].pv && !P[g].ok && !P[g].feito)) {
+  // v0.18.x (18/12, Gabriel): sem /divulga ok → libera sozinho DIV_AUTO depois da última prévia (a não ser /divulga cancelar)
+  if (dv.pedido && !dv.cancelTudo && gs.some(g => P[g].pv && !P[g].ok && !P[g].feito && !P[g].desistiu)) {
     const re = /^\s*\/divulga(\s+(ok|sim|#?\d+))?\s*$/i;
     let ok = String(dv.pedido) !== localStorage.malori_div_okult && L.previaSelf().some(t => re.test(t));
     if (!ok && agora - (L.ultScanDiv || 0) > 120000) { L.ultScanDiv = agora; ok = await L.lock(() => L.cmdNoChat(re, dv.pedido)); }
+    const auto = !ok && agora - dv.pedido >= DIV_AUTO; if (auto) ok = true;
     if (ok) { localStorage.malori_div_okult = String(dv.pedido); const d2 = L.divGet(); let n = 0;
       let rem = 0;
-      for (const g in d2.plano) { const e = d2.plano[g]; if (e.pv && !e.ok && !e.feito) { e.ok = now(); n++;
+      for (const g in d2.plano) { const e = d2.plano[g]; if (e.pv && !e.ok && !e.feito && !e.desistiu) { e.ok = now(); n++;
         // v0.14.7: ok atrasado → o que já passou da hora ganha horário novo espalhado no resto do dia (não sai tudo de uma vez)
         if (e.t < Date.now() + 2 * 60000 && !e.forcado) { const o = L.divOpcao(parceiroDe(g) || { t: g }, d2); if (o && o.tema === e.tema) { e.t = Math.round(o.a + Math.random() * (o.b - o.a)); rem++; } } } }
-      L.divSet(d2); L.ev({ tipo: 'DIVULGAÇÃO aprovada', grupos: n });
-      return L.lock(() => L.pv(`🤖 ✅ Divulgação liberada: ${n} post${n === 1 ? '' : 's'} hoje.` + (rem ? ` ${rem} já tinha${rem === 1 ? '' : 'm'} passado da hora e ganhou horário novo, espalhado pelo resto do dia.` : '') + ' Acompanha no /status.')); }
+      L.divSet(d2); L.ev({ tipo: auto ? 'DIVULGAÇÃO liberada sozinha (30 min)' : 'DIVULGAÇÃO aprovada', grupos: n });
+      return L.lock(() => L.pv(`🤖 ✅ Divulgação liberada${auto ? ' (sozinha, 30 min depois da prévia)' : ''}: ${n} post${n === 1 ? '' : 's'} hoje.` + (rem ? ` ${rem} já tinha${rem === 1 ? '' : 'm'} passado da hora e ganhou horário novo, espalhado pelo resto do dia.` : '') + ' Acompanha no /status.')); }
   }
   // 3) posta o que está aprovado e já deu a hora
   const g = gs.filter(g => P[g].ok && !P[g].feito && !P[g].desistiu && (P[g].erros || 0) < 3 && agora >= P[g].t).sort((a, b) => P[a].t - P[b].t)[0];
@@ -2690,6 +2694,13 @@ L.divCmdTick = async () => {
   const linhas = L.previaSelf(), cmd = linhas.find(t => /^\/divulga\s+\S/i.test(t) && !/^\s*\/divulga\s+(ok|sim|#?\d+)\s*$/i.test(t)); if (!cmd) return null;
   const sig = cmd + ' @' + (linhas.find(t => /^\d{1,2}:\d{2}$/.test(t)) || '');
   if (sig === localStorage.malori_divcmd_ult) return null; localStorage.malori_divcmd_ult = sig; L.ev({ tipo: 'COMANDO', cmd });
+  // v3.22: /divulga cancelar (sozinho) → nada de divulgação hoje: tira tudo que não foi postado e não manda prévia nova até amanhã (/divulga vit ok ainda libera um grupo)
+  if (/^\s*\/divulga\s+(cancelar|cancela|nao|não|tira|tirar|para|parar)(\s+(tudo|hoje))?\s*$/i.test(cmd)) {
+    const dv = L.divGet(), hoje = hojeKey(); if (dv.dia !== hoje) { dv.dia = hoje; dv.plano = {}; }
+    let n = 0; const feitos = [];
+    for (const [g, e] of Object.entries(dv.plano || {})) { if (e.feito) { feitos.push(g); continue; } if (!e.desistiu) { e.ok = false; e.desistiu = 'cancelado por você'; n++; } }
+    dv.cancelTudo = true; L.divSet(dv); L.ev({ tipo: 'DIVULGAÇÃO: /divulga cancelar (tudo)', grupos: n });
+    return L.lock(() => L.pv(`🤖 ❌ Divulgação de hoje cancelada: ${n} post${n === 1 ? '' : 's'} tirado${n === 1 ? '' : 's'}.` + (feitos.length ? ` Já tinham saído: ${feitos.join(', ')}.` : '') + ' Amanhã volta normal. Pra mandar num grupo mesmo assim: /divulga vit ok.')); }
   // v0.17.4 (10/12, Gabriel): /divulga refazer → refaz o plano de hoje dos grupos que AINDA NÃO receberam (ex.: plano feito sem leilão, agora tem leilão).
   // Os já postados hoje ficam (1 post por dia por grupo). Prévia nova vem no seu PV e precisa de /divulga ok.
   if (/^\s*\/divulga\s+(refazer|refaz|atualizar|atualiza|recalcular)\s*$/i.test(cmd)) {
@@ -2705,7 +2716,7 @@ L.divCmdTick = async () => {
       ...(mud.length ? ['', 'Mudou:', ...mud.slice(0, 25).map(x => '• ' + x)] : []),
       ...(feitos.length ? ['', `Já receberam hoje (ficam como estão): ${feitos.join(', ')}`] : []),
       ...(pq ? ['', `⚠️ Leilão ainda não entra: ${pq}. Quando resolver, o plano troca sozinho pro leilão e vem prévia nova.`] : []),
-      '', 'A prévia nova vem em seguida. Libera com /divulga ok.'].join('\n'))); }
+      '', 'A prévia nova vem em seguida e libera sozinha em 30 min (ou /divulga ok pra liberar já).'].join('\n'))); }
   // v0.14.18: /divulga tudo agora → todos os parceiros que ainda não receberam hoje, 1 por minuto, com o melhor tema que cada um libera AGORA
   if (/^\s*\/divulga\s+(tudo|todos)(\s+agora)?\s*$/i.test(cmd)) {
     const dv = L.divGet(), hoje = hojeKey(); if (dv.dia !== hoje) { dv.dia = hoje; dv.plano = {}; }
@@ -2815,7 +2826,7 @@ L.liveCmdTick = async () => {
   d.setHours(hh, mm, 0, 0); if (d.getTime() <= Date.now()) return L.lock(() => L.pv('🤖 /live: esse horário já passou.'));
   localStorage.malori_live = JSON.stringify({ ts: d.getTime(), marcada: now() });
   const libera = PARCEIROS.filter(p => (p.pode || '').includes('v')).map(p => p.t);
-  return L.lock(() => L.pv(`🤖 🔴 Live marcada: ${fmtDia(d.getTime())}.\nNo dia, a divulgação sai entre ${hm(d.getTime() - 2 * 3600000)} e ${hm(d.getTime() - 3600000)} nos grupos que liberam live (${libera.join(', ')}), dentro do horário de cada um e se não tiver leilão pra divulgar. Vai precisar do seu /divulga ok.\nPra desmarcar: /live cancela`)); };
+  return L.lock(() => L.pv(`🤖 🔴 Live marcada: ${fmtDia(d.getTime())}.\nNo dia, a divulgação sai entre ${hm(d.getTime() - 2 * 3600000)} e ${hm(d.getTime() - 3600000)} nos grupos que liberam live (${libera.join(', ')}), dentro do horário de cada um e se não tiver leilão pra divulgar. Libera sozinho 30 min depois da prévia (ou /divulga cancelar).\nPra desmarcar: /live cancela`)); };
 
 // ---------- leitura das enquetes ----------
 const val = s => { const m = String(s).match(/R\$\s*([\d.]+(?:,\d+)?)/); return m ? parseFloat(m[1].replace(/\./g, '').replace(',', '.')) : null; };
@@ -4234,7 +4245,7 @@ quandoPronto(()=>parte('Atualização',()=>{
 const W=U,RAW='https://raw.githubusercontent.com/gabmaloristore-ops/malori-whatsapp/main/malori-whatsapp-codigo.js',K='malori_atualiza';
 // v2.90: a versão "rodando" vem do próprio cabeçalho (@version) que o carregador 4.0 leu; o número fixo abaixo é só reserva.
 // (10/12: a v2.89 subiu o @version mas esqueceu este número → achava que estava velha e recarregava sem parar.)
-let AQUI='3.21';{const cc=(U.__maloriCarregador||{}).codigo;if(cc&&cc!=='?')AQUI=cc;}
+let AQUI='3.22';{const cc=(U.__maloriCarregador||{}).codigo;if(cc&&cc!=='?')AQUI=cc;}
 const sleep=x=>new Promise(r=>setTimeout(r,x));
 const jg=()=>{try{return JSON.parse(localStorage[K]||'{}')}catch(e){return {}}},js=o=>{try{localStorage[K]=JSON.stringify(o)}catch(e){}};
 const num=v=>String(v||'0').split('.').map(x=>parseInt(x)||0),maior=(a,b)=>{const x=num(a),y=num(b);for(let i=0;i<Math.max(x.length,y.length);i++){if((x[i]||0)!==(y[i]||0))return (x[i]||0)>(y[i]||0);}return false;};
