@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         malori TCG · WhatsApp (tudo num script só)
 // @namespace    malori-tcg
-// @version      3.22
+// @version      3.23
 // @description  Todos os scripts do WhatsApp da malori TCG num arquivo só: Núcleo (um por vez, /pausa, /status, /cmd), spoiler + Pix/envio + dados de envio, ajuste Pix/frete, lista de clientes, status na planilha, leilão automático, ofertas do grupo (10h, 15h, 19h), Caça Pokémon e /kdpkm.
 // @match        https://web.whatsapp.com/*
 // @grant        GM_xmlhttpRequest
@@ -25,6 +25,7 @@
 // v2.76 (09/12/2026): abrir conversa — se a busca pelo nome inteiro não acha (emoji, "/" no nome, ex.: "🌊 Mar de Cartas/Grifo Geek", "VIT STORE TCG 💎🔥"), busca pelo pedaço de texto do nome e confere pelo título.
 // v2.75 (09/12/2026): atualização sem o Tampermonkey checar — o script instalado vira um carregador (v3.0) que puxa este arquivo (malori-whatsapp-codigo.js) por @require; com "Recursos externos → Intervalo de atualizações: Sempre" no Tampermonkey, a versão nova entra na próxima recarga.
 // v2.74 (09/12/2026): divulgação — no dia da live, a live passa na frente do leilão; VIT, PJ (2 posts/dia) e Biludo (até 5) recebem live E o outro tema no mesmo dia.
+// v3.23 (19/12/2026): /guardado (e a resposta automática "o que tenho guardado?") também lê a aba Reservas: itens com status "reservado" aparecem marcados "(reservado, falta pagar)" e com o total separado. Eles NÃO entram no valor da declaração da etiqueta.
 // v3.22 (18/12/2026): divulgação nos parceiros não precisa mais do /divulga ok — a prévia continua chegando no seu PV e os posts liberam sozinhos 30 min depois, se você não cancelar. /divulga ok libera na hora · /divulga vit cancelar tira um grupo · /divulga cancelar (sozinho) cancela a divulgação de hoje toda.
 // v3.21 (15/12/2026): /horario N <quando> [duração] no seu chat — muda o horário do leilão preparado que ainda não abriu (ex.: /horario 7 sexta 21h · /horario 7 amanha 20h 2h · /horario 7 agora 30min). Mantém a duração se não disser outra, recalcula o spoiler e pede o /ok de novo.
 // v3.20 (15/12/2026): /leilao (ou /verleilao) no seu chat — mostra o leilão preparado: grade das cartas (imagem) + resumo com status, horários, lance → arremate de cada carta, custo/lucro, totais e o próximo passo. Nada vai pro grupo.
@@ -149,7 +150,7 @@ const __corpo=function(){
 
 const U=typeof unsafeWindow!=='undefined'?unsafeWindow:window;
 if(U.__maloriTudo)return;
-const TUDO=U.__maloriTudo={versao:((U.__maloriCarregador||{}).codigo)||'3.22',partes:{}};
+const TUDO=U.__maloriTudo={versao:((U.__maloriCarregador||{}).codigo)||'3.23',partes:{}};
 const parte=(nome,fn)=>{try{fn();TUDO.partes[nome]='ok';}catch(e){TUDO.partes[nome]='ERRO: '+e;try{console.error('[malori] parte '+nome+' falhou',e);}catch(x){}}};
 // v2.13: nome que aparece no GRUPO = só o primeiro nome ("Bruna trubby 0770 Ramos" → "Bruna"; "~ João" → "João"; só número → reserva)
 const pNome=(n,reserva)=>{if(n==='Você')return 'Gabriel';const w=String(n||'').replace(/^[~\s]+/,'').split(/\s+/).map(x=>x.replace(/[^\p{L}'-]/gu,'')).find(x=>x.length>=2);return w?w[0].toUpperCase()+w.slice(1).toLowerCase():(reserva||'Alguém');};
@@ -3282,6 +3283,12 @@ L.sfSacolinhaTotal = async apelido => {
   for (const r of await ler(614636644, hData)) { if (semAc(r[1]) !== k || !RX.test(semAc(r[9])) || /^frete$/.test(semAc(r[3])) || !r[3]) continue; const v = sfNum(r[12]); out.total += v; out.lacrados++; out.itens.push(`${r[4] || 1}x ${r[3]}`); }
   let cli = '', ent = ''; for (const r of await ler(1206548691, hData)) { if (r[1]) { cli = r[1]; ent = r[9]; } if (!r[3] || semAc(cli) !== k || !RX.test(semAc(ent))) continue; out.total += sfNum(r[10]); out.itens.push('1x ' + r[3]); }
   for (const r of await ler(1108613220, r => /^data/.test(semAc(r[0])) && /item/.test(semAc(r[1])))) { if (!r[2] || semAc(r[8]).replace(/~/g, '').trim() !== k) continue; const e = semAc(r[10]); if (e && !RX.test(e)) continue; out.total += sfNum(r[7]); out.itens.push('1x ' + r[2] + ' (leilão)'); }
+  // v3.23: reservas (aba Reservas, status "reservado") — só pra lista do /guardado; não entram no total da declaração
+  out.reservas = []; out.totalRes = 0;
+  try { for (const r of await ler(777300, hData)) { const nome = semAc(String(r[1] || '').replace(/\(.*?\)/g, '')).replace(/~/g, '').trim();
+      if (!r[4] && !r[3] || nome !== k || semAc(r[7]) !== 'reservado') continue; const q = parseInt(r[5], 10) || 1;
+      out.totalRes += sfNum(r[6]) * q; out.reservas.push(`${q}x ${r[4] || r[3]} (reservado, falta pagar)`); } } catch (e) { L.ev({ tipo: 'reservas: erro', msg: String(e) }); }
+  out.totalRes = Math.round(out.totalRes * 100) / 100;
   out.total = Math.round(out.total * 100) / 100; return out; };
 // ---------- v3.12: /frete e /etiqueta (sintaxe nova, só Correios) ----------
 L.sfAjuda = () => ['🤖 *Frete e etiqueta* (só Correios: mini, pac, sedex)', '',
@@ -3406,10 +3413,11 @@ L.sfComando = async arg => {
 // v3.07: lista do que o cliente tem guardado (sacolinha/separado), pra mandar pra ele
 L.guardadoTexto = async (apelido, lista) => {
   let sac = null; try { sac = await L.sfSacolinhaTotal(apelido); } catch (e) { L.ev({ tipo: 'guardado: erro planilha', msg: String(e) }); }
-  const itens = (lista && lista.length ? lista : (sac ? sac.itens : [])).slice(0, 30); if (!itens.length) return { itens: [], txt: '', total: 0 };
+  const res = sac && sac.reservas ? sac.reservas : [], totalRes = sac ? sac.totalRes || 0 : 0;
+  const itens = [...(lista && lista.length ? lista : (sac ? sac.itens : [])), ...res].slice(0, 30); if (!itens.length) return { itens: [], txt: '', total: 0 };
   const total = sac ? sac.total : 0, Pn = sfPrimeiro(apelido);
   const txt = ['🤖 _Mensagem automática da malori TCG_', '', `Oi${Pn ? ', ' + Pn : ''}! Isso é o que está guardado com a gente pra você 🛍️`, '', ...itens.map(x => '• ' + x),
-    ...(total > 0 ? ['', `Total das compras: *${sfBrl(total)}*`] : []), '', 'Quando quiser receber, é só falar "pode enviar" que eu já te passo o frete 📦'].join('\n');
+    ...(total > 0 ? ['', `Total das compras: *${sfBrl(total)}*`] : []), ...(totalRes > 0 ? [`${total > 0 ? '' : '\n'}Reservado (falta pagar): *${sfBrl(totalRes)}*`] : []), '', 'Quando quiser receber, é só falar "pode enviar" que eu já te passo o frete 📦'].join('\n');
   return { itens, txt, total }; };
 L.guardadoTick = async () => {
   const p = L.previaSelf ? L.previaSelf() : [], cmd = p.find(x => /^\s*\/(guardado|sacolinha)\b/i.test(x)); if (!cmd) return null;
@@ -3423,7 +3431,7 @@ L.guardadoTick = async () => {
       if (cs.length > 1) throw `"${arg}" bate com ${cs.length} clientes: ${cs.slice(0, 6).map(c => c.apelido).join(', ')}.`;
       const c = cs[0], A = W.__auto, ck = A && A.key ? A.key(c.zap) : null, lista = ck && A.CLIENTS[ck] ? A.CLIENTS[ck].s : null;
       const g = await L.guardadoTexto(c.apelido, lista);
-      if (!g.itens.length) throw `não tem nada guardado pra ${c.apelido} na planilha (sacolinha/separado)`;
+      if (!g.itens.length) throw `não tem nada guardado pra ${c.apelido} na planilha (sacolinha/separado/reservado)`;
       if (ver || !String(c.zap || '').replace(/\D/g, '')) { await L.pv(`🛍️ *Guardado do ${c.apelido}*${ver ? '' : ' (sem WhatsApp na aba Clientes, não mandei)'}\n\n` + g.txt.replace('🤖 _Mensagem automática da malori TCG_\n\n', '')); return 'guardado: ver'; }
       const H = W.__hidetag; if (!H || !H.pvNumero) throw 'o envio pelo WhatsApp não está pronto (recarrega a página)';
       const num = await H.pvNumero(c.zap, g.txt); L.ev({ tipo: 'GUARDADO enviado', cli: c.apelido });
@@ -4245,7 +4253,7 @@ quandoPronto(()=>parte('Atualização',()=>{
 const W=U,RAW='https://raw.githubusercontent.com/gabmaloristore-ops/malori-whatsapp/main/malori-whatsapp-codigo.js',K='malori_atualiza';
 // v2.90: a versão "rodando" vem do próprio cabeçalho (@version) que o carregador 4.0 leu; o número fixo abaixo é só reserva.
 // (10/12: a v2.89 subiu o @version mas esqueceu este número → achava que estava velha e recarregava sem parar.)
-let AQUI='3.22';{const cc=(U.__maloriCarregador||{}).codigo;if(cc&&cc!=='?')AQUI=cc;}
+let AQUI='3.23';{const cc=(U.__maloriCarregador||{}).codigo;if(cc&&cc!=='?')AQUI=cc;}
 const sleep=x=>new Promise(r=>setTimeout(r,x));
 const jg=()=>{try{return JSON.parse(localStorage[K]||'{}')}catch(e){return {}}},js=o=>{try{localStorage[K]=JSON.stringify(o)}catch(e){}};
 const num=v=>String(v||'0').split('.').map(x=>parseInt(x)||0),maior=(a,b)=>{const x=num(a),y=num(b);for(let i=0;i<Math.max(x.length,y.length);i++){if((x[i]||0)!==(y[i]||0))return (x[i]||0)>(y[i]||0);}return false;};
