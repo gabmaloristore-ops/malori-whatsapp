@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         malori TCG · WhatsApp (tudo num script só)
 // @namespace    malori-tcg
-// @version      3.24
+// @version      3.25
 // @description  Todos os scripts do WhatsApp da malori TCG num arquivo só: Núcleo (um por vez, /pausa, /status, /cmd), spoiler + Pix/envio + dados de envio, ajuste Pix/frete, lista de clientes, status na planilha, leilão automático, ofertas do grupo (10h, 15h, 19h), Caça Pokémon e /kdpkm.
 // @match        https://web.whatsapp.com/*
 // @grant        GM_xmlhttpRequest
@@ -25,6 +25,7 @@
 // v2.76 (09/12/2026): abrir conversa — se a busca pelo nome inteiro não acha (emoji, "/" no nome, ex.: "🌊 Mar de Cartas/Grifo Geek", "VIT STORE TCG 💎🔥"), busca pelo pedaço de texto do nome e confere pelo título.
 // v2.75 (09/12/2026): atualização sem o Tampermonkey checar — o script instalado vira um carregador (v3.0) que puxa este arquivo (malori-whatsapp-codigo.js) por @require; com "Recursos externos → Intervalo de atualizações: Sempre" no Tampermonkey, a versão nova entra na próxima recarga.
 // v2.74 (09/12/2026): divulgação — no dia da live, a live passa na frente do leilão; VIT, PJ (2 posts/dia) e Biludo (até 5) recebem live E o outro tema no mesmo dia.
+// v3.25 (19/12/2026): parte nova "Avisos da apostila": manda no WhatsApp os avisos da Apostila Revans que caem na planilha "Apostila Revans - Avisos WhatsApp" (um por vez, 20–40 s, limite 30/dia, para em QR/bloqueio). /avisos e /avisos volta no seu chat.
 // v3.24 (19/12/2026): /frete (e /cotar) aceita caixa no fim: /frete 09230660 50x30x10 1kg · /frete fulano 30x20x10 500g · /frete fulano lacrado (caixa salva). Peso em kg ou g; sem peso usa 1 kg.
 // v3.23 (19/12/2026): /guardado (e a resposta automática "o que tenho guardado?") também lê a aba Reservas: itens com status "reservado" aparecem marcados "(reservado, falta pagar)" e com o total separado. Eles NÃO entram no valor da declaração da etiqueta.
 // v3.22 (18/12/2026): divulgação nos parceiros não precisa mais do /divulga ok — a prévia continua chegando no seu PV e os posts liberam sozinhos 30 min depois, se você não cancelar. /divulga ok libera na hora · /divulga vit cancelar tira um grupo · /divulga cancelar (sozinho) cancela a divulgação de hoje toda.
@@ -151,7 +152,7 @@ const __corpo=function(){
 
 const U=typeof unsafeWindow!=='undefined'?unsafeWindow:window;
 if(U.__maloriTudo)return;
-const TUDO=U.__maloriTudo={versao:((U.__maloriCarregador||{}).codigo)||'3.24',partes:{}};
+const TUDO=U.__maloriTudo={versao:((U.__maloriCarregador||{}).codigo)||'3.25',partes:{}};
 const parte=(nome,fn)=>{try{fn();TUDO.partes[nome]='ok';}catch(e){TUDO.partes[nome]='ERRO: '+e;try{console.error('[malori] parte '+nome+' falhou',e);}catch(x){}}};
 // v2.13: nome que aparece no GRUPO = só o primeiro nome ("Bruna trubby 0770 Ramos" → "Bruna"; "~ João" → "João"; só número → reserva)
 const pNome=(n,reserva)=>{if(n==='Você')return 'Gabriel';const w=String(n||'').replace(/^[~\s]+/,'').split(/\s+/).map(x=>x.replace(/[^\p{L}'-]/gu,'')).find(x=>x.length>=2);return w?w[0].toUpperCase()+w.slice(1).toLowerCase():(reserva||'Alguém');};
@@ -466,7 +467,8 @@ N.textoCmds=()=>['🤖 *Comandos dos scripts*','',
  '   partes: leilao, sorteio (só o leilão automático: não sorteia leilão novo), divulga, spoiler, pix, caca, kdpkm, liga',
  '• /volta caca · religa só essa parte',
  '• /volta · religa tudo',
- '• /cmd · esta lista','',
+ '• /cmd · esta lista',
+ '• /avisos · avisos da apostila (/avisos volta religa)','',
  '_Leilão_',
  '• /iniciarleilao 20 sexta 20h · sorteia e manda a prévia',
  '   (qtde · quando: agora, 21h, amanha 20h, sexta 20h, 05/12 20h · duração: 30min, 2h, 24h · teste/valendo · chines/ingles/japones · lances -20% +10% · semspoiler · + cartas fixas separadas por ;)',
@@ -4251,6 +4253,201 @@ O.cmdTick=async()=>{const nu=N();if(!nu||O.rodando)return;
 });
 
 
+// ======== PARTE: Avisos da apostila (v0.1.0, 19/12/2026) ========
+// Avisos da Apostila Revans (Krav Maga) pelo WhatsApp. A apostila grava cada aviso na planilha "Apostila Revans - Avisos WhatsApp"
+// (aba Fila); esta parte lê a aba Pendentes a cada 1 min (com o login do Google do Chrome, a aba não é pública) e manda um por vez,
+// 20 a 40 s entre eles, com a trava do Núcleo. Abre a conversa recarregando em /send?phone=. Registra enviado/erro no formulário de status.
+// Para tudo se o WhatsApp pedir login (QR) ou mostrar bloqueio. Comandos no seu chat: /avisos · /avisos volta. Console: __avisos.status()
+quandoPronto(()=>parte('Avisos da apostila',()=>{
+const W=U;
+if(W.__avisos)return;
+
+// ===================== CONFIGURAÇÃO =====================
+const CFG={
+ // Os números vêm da apostila (WhatsApp salvo no cadastro do aluno). Se quiser travar numa lista, ponha aqui (só dígitos, com 55);
+ // vazio = aceita qualquer número que a apostila mandar.
+ TURMA:[],
+ LIMITE_DIA:30,                 // máximo de avisos enviados por dia
+ INTERVALO:[20,40],             // segundos sorteados entre um envio e outro
+ CADA_MS:60*1000,               // olha a planilha a cada 1 min
+ RODAPE:'\n\n🤖 _Mensagem automática da apostila Revans_',
+ CSV:'https://docs.google.com/spreadsheets/d/1nKdIys8bCcpVRQrxB5mDYjRFc-Fnfc1VQFJdYEQcaa4/gviz/tq?tqx=out:csv&sheet=Pendentes',
+ FORM:'https://docs.google.com/forms/d/e/1FAIpQLScEF6eczxIQTiN85b9vh0LUSdS77eB23ZOoGbscxv0TryJpzA/formResponse',
+ ENTRY:'entry.611922',
+ DONO_TRAVA:'apostila', PRIO:3, MAX_MIN:4,
+};
+// ========================================================
+
+const A=W.__avisos={VER:'0.1.0',CFG};
+const agora=()=>Date.now();
+const sleep=x=>new Promise(r=>setTimeout(r,x));
+const hora=t=>new Date(t).toLocaleString('pt-BR');
+const hoje=()=>new Date().toLocaleDateString('pt-BR');
+const jget=(k,d)=>{try{const v=JSON.parse(localStorage.getItem(k)||'null');return v==null?d:v}catch(e){return d}};
+const jset=(k,v)=>{try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}};
+const K={estado:'malori_apostila_estado',feitos:'malori_apostila_feitos',dia:'malori_apostila_dia',parado:'malori_apostila_parado',
+ regs:'malori_apostila_registros',log:'malori_apostila_log',prox:'malori_apostila_proximo',cmd:'malori_apostila_cmdult'};
+const log=m=>{const l=jget(K.log,[]).slice(-200);l.push(hora(agora())+' · '+m);jset(K.log,l);try{console.log('[avisos] '+m)}catch(e){}};
+const dig=s=>String(s||'').replace(/\D/g,'');
+const N=()=>W.__nucleo||null;
+
+// ---------- registros (formulário de status), com fila para tentar de novo ----------
+const mandarRegistros=()=>{const fila=jget(K.regs,[]);if(!fila.length||A.enviandoRegs)return;A.enviandoRegs=true;
+ const r=fila[0];
+ GM_xmlhttpRequest({method:'POST',url:CFG.FORM,anonymous:true,timeout:20000,
+  headers:{'Content-Type':'application/x-www-form-urlencoded'},
+  data:CFG.ENTRY+'='+encodeURIComponent(r),
+  onload:x=>{A.enviandoRegs=false;if(x.status===200){jset(K.regs,jget(K.regs,[]).filter(v=>v!==r));setTimeout(mandarRegistros,1500);}else log('form http '+x.status);},
+  onerror:()=>{A.enviandoRegs=false;log('form: rede');},ontimeout:()=>{A.enviandoRegs=false;log('form: timeout');}});};
+const registrar=(id,st,info)=>{const linha=[id,st,String(info||'').replace(/[|\n]/g,' ').slice(0,300)].join('|');
+ jset(K.regs,[...jget(K.regs,[]),linha]);log('registro '+linha);mandarRegistros();};
+
+// ---------- controle ----------
+const feitos=()=>jget(K.feitos,{});
+const marcarFeito=(id,st)=>{const f=feitos();f[id]={st,ts:agora()};const ks=Object.keys(f);if(ks.length>800)ks.sort((a,b)=>f[a].ts-f[b].ts).slice(0,ks.length-800).forEach(k=>delete f[k]);jset(K.feitos,f);};
+const contDia=()=>{const d=jget(K.dia,{});return d.dia===hoje()?d.n:0;};
+const somaDia=()=>{jset(K.dia,{dia:hoje(),n:contDia()+1});};
+A.parado=()=>jget(K.parado,null);
+A.parar=(motivo)=>{if(A.parado())return;jset(K.parado,{motivo,ts:agora()});log('PAROU: '+motivo);registrar('SISTEMA','parado',motivo);
+ A.avisarDono('🤖 ⛔ *Avisos da apostila parados.*\nMotivo: '+motivo+'\nPra religar, manda: /avisos volta');};
+A.voltar=()=>{const t=!!A.parado();localStorage.removeItem(K.parado);log('VOLTOU');return t;};
+
+// ---------- WhatsApp: login, bloqueio ----------
+const txtPagina=()=>(document.body&&document.body.innerText||'').slice(0,4000);
+A.precisaLogin=()=>!!document.querySelector('canvas[aria-label*="QR" i],canvas[aria-label*="scan" i],[data-ref] canvas')||
+ /escaneie o c[oó]digo|scan the qr|use o whatsapp no seu celular|entrar com n[uú]mero de telefone|log in with phone number/i.test(txtPagina())&&!document.querySelector('#pane-side');
+A.bloqueado=()=>/(banid|conta (foi |est[aá] )?(bloquead|suspens|restrit)|n[aã]o tem (autoriza|permiss)[aã]o para usar o whatsapp|not allowed to use whatsapp|temporarily banned|account (is|has been) (banned|restricted|suspended))/i.test(
+ [...document.querySelectorAll('[role=dialog],[data-animate-modal-popup],div[data-testid*=popup]')].map(e=>e.innerText).join(' '));
+const checarConta=()=>{if(A.precisaLogin()){A.parar('o WhatsApp Web pediu login (QR code)');return false;}
+ if(A.bloqueado()){A.parar('o WhatsApp Web mostrou aviso de bloqueio/restrição');return false;}return true;};
+A.avisarDono=async(txt)=>{const n=N();if(!n||A.precisaLogin())return false;
+ try{const r=await n.com('nucleo',0,()=>n.pv(txt),{esperar:true,timeout:5*60000});return r===true;}catch(e){log('aviso PV falhou '+e);return false;}};
+
+// ---------- planilha ----------
+const csv=t=>{const rows=[];let row=[],f='',q=false;
+ for(let i=0;i<t.length;i++){const c=t[i];
+  if(q){if(c==='"'){if(t[i+1]==='"'){f+='"';i++;}else q=false;}else f+=c;}
+  else if(c==='"')q=true;else if(c===','){row.push(f);f='';}
+  else if(c==='\n'||c==='\r'){if(c==='\r'&&t[i+1]==='\n')i++;row.push(f);rows.push(row);row=[];f='';}
+  else f+=c;}
+ if(f||row.length){row.push(f);rows.push(row);}return rows;};
+const baixar=()=>new Promise((ok,ruim)=>GM_xmlhttpRequest({method:'GET',url:CFG.CSV+'&t='+agora(),timeout:30000,
+ onload:r=>{try{
+  if(r.status!==200)throw 'http '+r.status;
+  if(/^\s*</.test(r.responseText))throw 'resposta não é CSV (login do Google? confira se o Chrome está logado na conta gabmaloristore)';
+  const rows=csv(r.responseText),h=(rows[0]||[]).map(x=>x.trim().toLowerCase());
+  const I=k=>h.indexOf(k);if(I('id')<0||I('zap')<0||I('texto')<0)throw 'cabeçalho inesperado: '+rows[0];
+  ok(rows.slice(1).map(x=>({id:(x[I('id')]||'').trim(),nome:(x[I('nome')]||'').trim(),zap:dig(x[I('zap')]),texto:(x[I('texto')]||'').trim(),tipo:(x[I('tipo')]||'').trim()})).filter(x=>x.id));
+ }catch(e){ruim(e);}},onerror:()=>ruim('rede'),ontimeout:()=>ruim('timeout')}));
+
+// ---------- ciclo ----------
+A.ultimo='';A.ultimoErro='';
+A.tick=async()=>{if(A.rodando)return;A.rodando=true;
+ try{
+  mandarRegistros();
+  if(A.parado()||jget(K.estado,null))return;
+  if(!document.querySelector('#pane-side'))return;          // WhatsApp ainda carregando
+  if(!checarConta())return;
+  const n=N();if(!n){A.ultimoErro='sem Núcleo';return;}
+  if(n.pausado())return;
+  if(agora()<+(localStorage.getItem(K.prox)||0))return;     // intervalo entre mensagens
+  let lista;try{lista=await baixar();A.ultimoErro='';}catch(e){A.ultimoErro=String(e);log('planilha: '+e);return;}
+  const f=feitos();
+  const turma=new Set(CFG.TURMA.map(dig));
+  for(const it of lista){
+   if(f[it.id])continue;                                      // nunca tenta de novo
+   let erro='';
+   if(!/^\d{12,13}$/.test(it.zap))erro='número inválido ('+it.zap+')';
+   else if(turma.size&&!turma.has(it.zap))erro='número fora da lista da turma';
+   else if(!it.texto)erro='texto vazio';
+   else if(it.texto.length>3500)erro='texto longo demais';
+   if(erro){marcarFeito(it.id,'erro');registrar(it.id,'erro',erro);continue;}
+   if(contDia()>=CFG.LIMITE_DIA){A.parar('chegou no limite de '+CFG.LIMITE_DIA+' avisos hoje');return;}
+   if(n.leilaoRodando&&n.leilaoRodando())return;              // não recarrega a página no meio de um leilão
+   if(!n.pegar(CFG.DONO_TRAVA,CFG.PRIO,{maxMin:CFG.MAX_MIN}))return; // tela ocupada: tenta no próximo minuto
+   // marca ANTES de abrir: se algo der errado daqui pra frente, vira erro e nunca é reenviado
+   marcarFeito(it.id,'tentando');
+   jset(K.estado,{fase:'abrindo',ts:agora(),id:it.id,zap:it.zap,nome:it.nome,texto:it.texto});
+   log('abrindo conversa '+it.id+' → '+it.zap);
+   await sleep(300);
+   location.href='https://web.whatsapp.com/send?phone='+it.zap;  // recarrega e abre a conversa do número
+   return;
+  }
+ }catch(e){log('tick erro '+e);}finally{A.rodando=false;}};
+
+// depois de recarregar em /send?phone=...: confere a conversa, envia e registra
+A.continuar=async()=>{const e=jget(K.estado,null);if(!e)return;
+ const fim=(st,info)=>{localStorage.removeItem(K.estado);marcarFeito(e.id,st);registrar(e.id,st,info);
+  const [a,b]=CFG.INTERVALO;localStorage.setItem(K.prox,String(agora()+(a+Math.random()*(b-a))*1000));
+  try{N()&&N().soltar(CFG.DONO_TRAVA);}catch(x){}};
+ if(agora()-e.ts>5*60000){fim('erro','não terminou de abrir a conversa (página recarregada no meio?)');return;}
+ // pega a trava ANTES de o WhatsApp terminar de carregar (os outros scripts só mexem depois do #pane-side)
+ const n=N();
+ if(!n){fim('erro','sem Núcleo depois de recarregar');return;}
+ if(!await n.esperar(CFG.DONO_TRAVA,CFG.PRIO,{maxMin:CFG.MAX_MIN,timeout:20000})){fim('erro','outro script pegou a tela antes; não enviei');return;}
+ // espera carregar (ou pedir login)
+ const t0=agora();while(agora()-t0<90000){if(document.querySelector('#pane-side')||A.precisaLogin())break;await sleep(500);}
+ if(A.precisaLogin()){fim('erro','WhatsApp pediu login');A.parar('o WhatsApp Web pediu login (QR code)');return;}
+ if(A.bloqueado()){fim('erro','aviso de bloqueio');A.parar('o WhatsApp Web mostrou aviso de bloqueio/restrição');return;}
+ // a conversa do número abre sozinha; se o número não tem WhatsApp aparece um aviso
+ let res=null;const t1=agora();
+ while(agora()-t1<45000){
+  const dlg=[...document.querySelectorAll('[role=dialog],[data-animate-modal-popup]')].map(x=>x.innerText).join(' ');
+  if(/inv[aá]lid|n[aã]o est[aá] no whatsapp|isn.t on whatsapp|invalid/i.test(dlg)){res='semzap';break;}
+  if(document.querySelector('#main footer [contenteditable=true]')){res='aberta';break;}
+  await sleep(500);}
+ if(res==='semzap'){try{const b=[...document.querySelectorAll('[role=dialog] button')].pop();b&&b.click();}catch(x){}
+  fim('erro','número sem WhatsApp ou inválido');return;}
+ if(res!=='aberta'){fim('erro','a conversa não abriu em 45 s');return;}
+ try{
+  await sleep(1500);
+  // guarda o nome da conversa que abriu pelo número; o colarEnviar confere que ainda é ela na hora de enviar
+  const cab=(document.querySelector('#main header')?.innerText||'').split('\n')[0].trim();
+  if(!cab)throw 'sem cabeçalho da conversa';
+  const texto=e.texto+CFG.RODAPE;
+  await n.colarEnviar(texto,{check:cab,limparRobo:true});
+  // confere se a mensagem saiu (última mensagem minha com o começo do texto)
+  await sleep(2500);
+  const ini=e.texto.slice(0,25);
+  const saiu=[...document.querySelectorAll('#main [role=row]')].slice(-3).some(r=>r.innerText.includes(ini));
+  somaDia();
+  fim('enviado',hora(agora())+(saiu?'':' (não consegui conferir na tela)'));
+  log('ENVIADO '+e.id+' → '+e.zap);
+ }catch(x){fim('erro','falhou ao enviar: '+x);}};
+
+// ---------- /avisos no seu chat ----------
+A.textoStatus=()=>{const p=A.parado(),e=jget(K.estado,null),prox=+(localStorage.getItem(K.prox)||0);
+ return ['🤖 *Avisos da apostila* v'+A.VER,
+  p?'⛔ Parado desde '+hora(p.ts)+': '+p.motivo+'\nPra religar: /avisos volta':'▶️ Rodando (olha a planilha a cada 1 min)',
+  'Enviados hoje: '+contDia()+' de '+CFG.LIMITE_DIA,
+  CFG.TURMA.length?'Números na lista: '+CFG.TURMA.length:'Números: os da apostila',
+  e?'Enviando agora: '+e.id:'',
+  prox>agora()?'Próximo envio liberado às '+new Date(prox).toLocaleTimeString('pt-BR'):'',
+  A.ultimoErro?'⚠️ Último erro ao ler a planilha: '+A.ultimoErro:'',
+  jget(K.regs,[]).length?'⏳ '+jget(K.regs,[]).length+' registro(s) esperando ir pro formulário':''].filter(Boolean).join('\n');};
+A.cmdTick=async()=>{const n=N();if(!n||!n.previaSelf||A.cmdRodando)return;
+ const pv=n.previaSelf(),cmd=pv.find(t=>/^\/avisos\b/i.test(t));const ult=localStorage.getItem(K.cmd)||'';
+ if(!cmd){if(ult)localStorage.removeItem(K.cmd);return;}
+ const sig=cmd+' @'+(pv.find(t=>/^\d{1,2}:\d{2}$/.test(t))||'');if(sig===ult)return;localStorage.setItem(K.cmd,sig);
+ A.cmdRodando=true;
+ try{let resp;if(/^\/avisos\s+volta/i.test(cmd))resp=A.voltar()?'🤖 ▶️ Avisos da apostila religados.':'🤖 Os avisos já estavam rodando.';
+  else resp=A.textoStatus();
+  await n.com('nucleo',0,()=>n.pv(resp),{esperar:true,timeout:5*60000});}
+ catch(e){log('cmd erro '+e);}finally{A.cmdRodando=false;}};
+
+A.status=()=>({ver:A.VER,parado:A.parado(),hoje:contDia(),estado:jget(K.estado,null),registrosPendentes:jget(K.regs,[]).length,ultimoErro:A.ultimoErro,log:jget(K.log,[]).slice(-10)});
+
+// ---------- liga ----------
+(async()=>{
+ if(jget(K.estado,null))await A.continuar();
+ setInterval(()=>{A.tick();},CFG.CADA_MS);
+ setInterval(()=>{A.cmdTick().catch(()=>{});},6000);
+ setInterval(()=>{if(!A.parado()&&document.querySelector('#app'))checarConta();},30000);
+ setTimeout(()=>A.tick(),15000);
+ log('avisos v'+A.VER+' carregado');
+})();
+}));
+
 // ======== PARTE: Atualização (v1.0, 05/12/2026) ========
 // O Tampermonkey baixa a versão nova do GitHub sozinho (@updateURL). Esta parte:
 //  - a cada 30 min lê a versão publicada no GitHub; se for mais nova que a que está rodando, recarrega o WhatsApp quando a tela
@@ -4261,7 +4458,7 @@ quandoPronto(()=>parte('Atualização',()=>{
 const W=U,RAW='https://raw.githubusercontent.com/gabmaloristore-ops/malori-whatsapp/main/malori-whatsapp-codigo.js',K='malori_atualiza';
 // v2.90: a versão "rodando" vem do próprio cabeçalho (@version) que o carregador 4.0 leu; o número fixo abaixo é só reserva.
 // (10/12: a v2.89 subiu o @version mas esqueceu este número → achava que estava velha e recarregava sem parar.)
-let AQUI='3.24';{const cc=(U.__maloriCarregador||{}).codigo;if(cc&&cc!=='?')AQUI=cc;}
+let AQUI='3.25';{const cc=(U.__maloriCarregador||{}).codigo;if(cc&&cc!=='?')AQUI=cc;}
 const sleep=x=>new Promise(r=>setTimeout(r,x));
 const jg=()=>{try{return JSON.parse(localStorage[K]||'{}')}catch(e){return {}}},js=o=>{try{localStorage[K]=JSON.stringify(o)}catch(e){}};
 const num=v=>String(v||'0').split('.').map(x=>parseInt(x)||0),maior=(a,b)=>{const x=num(a),y=num(b);for(let i=0;i<Math.max(x.length,y.length);i++){if((x[i]||0)!==(y[i]||0))return (x[i]||0)>(y[i]||0);}return false;};
