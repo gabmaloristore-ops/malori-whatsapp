@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         malori TCG · WhatsApp (tudo num script só)
 // @namespace    malori-tcg
-// @version      3.44
+// @version      3.45
 // @description  Todos os scripts do WhatsApp da malori TCG num arquivo só: Núcleo (um por vez, /pausa, /status, /cmd), spoiler + Pix/envio + dados de envio, ajuste Pix/frete, lista de clientes, status na planilha, leilão automático, ofertas do grupo (10h, 15h, 19h), Caça Pokémon e /kdpkm.
 // @match        https://web.whatsapp.com/*
 // @grant        GM_xmlhttpRequest
@@ -25,6 +25,7 @@
 // v2.76 (09/12/2026): abrir conversa — se a busca pelo nome inteiro não acha (emoji, "/" no nome, ex.: "🌊 Mar de Cartas/Grifo Geek", "VIT STORE TCG 💎🔥"), busca pelo pedaço de texto do nome e confere pelo título.
 // v2.75 (09/12/2026): atualização sem o Tampermonkey checar — o script instalado vira um carregador (v3.0) que puxa este arquivo (malori-whatsapp-codigo.js) por @require; com "Recursos externos → Intervalo de atualizações: Sempre" no Tampermonkey, a versão nova entra na próxima recarga.
 // v2.74 (09/12/2026): divulgação — no dia da live, a live passa na frente do leilão; VIT, PJ (2 posts/dia) e Biludo (até 5) recebem live E o outro tema no mesmo dia.
+// v3.45 (22/12/2026): tela travada e grupo não encontrado: abre conversa, manda aviso no seu chat e posta texto nos parceiros pelos módulos do WhatsApp (sem busca na tela, vale com a janela escondida); rascunho esquecido e ciclo preso não param mais tudo; o status da planilha diz por que cada grupo falhou.
 // v3.44 (22/12/2026): correção de bugs: pedidos de Pix/frete da v3.04 que nunca eram reconhecidos, cobrança indo pra conversa parecida ou repetida, celular lido como CPF, CEP com ponto, post de parceiro sumindo no fim do horário, itens perdidos na fila da planilha.
 // v3.43 (22/12/2026): lista de clientes e endereços saíram do código; lê das abas Clientes zap e Clientes com o seu login do Google, sem link público.
 // v3.42 (22/12/2026): /venda (teste) entende "a custo" / "preço de custo".
@@ -171,7 +172,7 @@ const __corpo=function(){
 
 const U=typeof unsafeWindow!=='undefined'?unsafeWindow:window;
 if(U.__maloriTudo)return;
-const TUDO=U.__maloriTudo={versao:((U.__maloriCarregador||{}).codigo)||'3.44',partes:{}};
+const TUDO=U.__maloriTudo={versao:((U.__maloriCarregador||{}).codigo)||'3.45',partes:{}};
 const parte=(nome,fn)=>{try{fn();TUDO.partes[nome]='ok';}catch(e){TUDO.partes[nome]='ERRO: '+e;try{console.error('[malori] parte '+nome+' falhou',e);}catch(x){}}};
 // v2.13: nome que aparece no GRUPO = só o primeiro nome ("Bruna trubby 0770 Ramos" → "Bruna"; "~ João" → "João"; só número → reserva)
 const pNome=(n,reserva)=>{if(n==='Você')return 'Gabriel';const w=String(n||'').replace(/^[~\s]+/,'').split(/\s+/).map(x=>x.replace(/[^\p{L}'-]/gu,'')).find(x=>x.length>=2);return w?w[0].toUpperCase()+w.slice(1).toLowerCase():(reserva||'Alguém');};
@@ -182,7 +183,7 @@ const divResumo=longo=>{try{const dv=JSON.parse(localStorage.malori_div||'{}'),l
  const live=lv&&lv.ts>Date.now()?` · 🔴 live marcada ${new Date(lv.ts).toLocaleDateString('pt-BR').slice(0,5)} ${hm(lv.ts)}`:'';
  if(dv.dia!==hoje||!Object.keys(dv.plano||{}).length)return '📣 Divulgação: nada planejado hoje'+live;
  const P=dv.plano,gs=Object.keys(P).sort((a,b)=>P[a].t-P[b].t),f=gs.filter(g=>P[g].feito),dz=gs.filter(g=>!P[g].feito&&P[g].desistiu),ag=gs.filter(g=>!P[g].feito&&!P[g].desistiu&&P[g].ok),pe=gs.filter(g=>!P[g].feito&&!P[g].desistiu&&!P[g].ok);
- const ls=[`📣 Divulgação: ✅ ${f.length}/${gs.length} postados`+(ag.length?` · ⏰ ${ag.length} liberados`:'')+(pe.length?` · ⏳ ${pe.length} na prévia (liberam sozinhos em 30 min)`:'')+(dz.length?` · ❌ ${dz.length} não foram`:'')+live];
+ const ls=[`📣 Divulgação: ✅ ${f.length}/${gs.length} postados`+(ag.length?` · ⏰ ${ag.length} liberados`:'')+(pe.length?` · ⏳ ${pe.length} na prévia (liberam sozinhos em 30 min)`:'')+(dz.length?` · ❌ ${dz.length} não foram`+(longo?'':': '+dz.map(g=>`${g} (${String(P[g].desistiu).slice(0,60)})`).join(', ')):'')+live];
  if(longo){const it=g=>`${ICO[P[g].tema]||''}${g} ${P[g].feito?cur(P[g].feito):hm(P[g].t)}`;
   if(f.length)ls.push('  ✅ '+f.map(it).join(', '));if(ag.length)ls.push('  ⏰ '+ag.map(it).join(', '));if(pe.length)ls.push('  ⏳ '+pe.map(it).join(', '));
   if(dz.length)ls.push('  ❌ '+dz.map(g=>`${g} (${P[g].desistiu})`).join(', '));}
@@ -218,6 +219,8 @@ const H=U.__hidetag={v:'1.0',usos:0,erros:0,desligado:false};
 H.ok=()=>{if(H.desligado)return false;const M=mod('WAWebSendTextMsgChatAction'),C=mod('WAWebCollections');return !!(M&&typeof M.sendTextMsgToChat==='function'&&C&&C.Chat);};
 // v2.68: aviso de mensagem automática sempre no FIM também no envio pelos módulos (a parte 'Aviso no fim' só pega colagem)
 H.fim=t=>{const A='🤖 _Mensagem automática da malori TCG_',RE=/^\s*🤖 _Mensagem automática da malori TCG_[ \t]*\r?\n(\r?\n)?/;t=String(t||'');if(!RE.test(t))return t;const c=t.replace(RE,'').replace(/\s+$/,'');return c?c+'\n\n'+A:t;};
+// v3.45: todo envio pelos módulos passa por aqui. Sem internet o WhatsApp não responde e a tela ficava presa: em 45 s segue (a mensagem já está na fila do WhatsApp, não reenviar)
+H.mandar=(chat,txt,opt)=>{const M=mod('WAWebSendTextMsgChatAction');let t;return Promise.race([M.sendTextMsgToChat(chat,txt,opt||{}),new Promise(r=>{t=setTimeout(()=>{H.semResposta=(H.semResposta||0)+1;r({messageSendResult:'OK',semResposta:true});},45000);})]).finally(()=>clearTimeout(t));};
 H.chat=alvo=>{const C=mod('WAWebCollections');if(!C)throw 'sem módulos do WhatsApp';
  if(/@g\.us$/.test(alvo)){const c=C.Chat.get(alvo);if(!c)throw 'grupo '+alvo+' não achado';return c;}
  const a=nrm(alvo),cs=C.Chat.getModelsArray().filter(c=>/@g\.us$/.test((c.id&&c.id._serialized)||'')&&nrm(c.formattedTitle||c.name)===a);
@@ -225,14 +228,14 @@ H.chat=alvo=>{const C=mod('WAWebCollections');if(!C)throw 'sem módulos do Whats
 H.enviar=async(alvo,txt)=>{const chat=H.chat(alvo),M=mod('WAWebSendTextMsgChatAction');
  const P=chat.groupMetadata&&chat.groupMetadata.participants,ps=P&&P.getModelsArray?P.getModelsArray():[];
  if(!ps.length)throw 'grupo sem lista de participantes';
- const r=await M.sendTextMsgToChat(chat,H.fim(txt),{mentionedJidList:ps.map(p=>p.id)});
+ const r=await H.mandar(chat,H.fim(txt),{mentionedJidList:ps.map(p=>p.id)});
  if(!r||r.messageSendResult!=='OK'){H.erros++;throw 'envio não confirmado ('+String(JSON.stringify(r)).slice(0,80)+')';}
  H.usos++;H.ultimo=new Date().toLocaleString('pt-BR')+' · '+(chat.formattedTitle||'')+' · '+ps.length+' marcados';return ps.length;};
 // v2.60: responde (cita) uma mensagem do grupo sem mexer na tela. acha(msg) escolhe a mensagem; pega a mais recente que bate.
 H.responder=async(alvo,acha,txt)=>{const chat=H.chat(alvo),M=mod('WAWebSendTextMsgChatAction');
  const ms=chat.msgs.getModelsArray().filter(m=>{try{return acha(m);}catch(e){return false;}});
  const q=ms[ms.length-1];if(!q)throw 'mensagem pra citar não está carregada';
- const r=await M.sendTextMsgToChat(chat,H.fim(txt),{quotedMsg:q});
+ const r=await H.mandar(chat,H.fim(txt),{quotedMsg:q});
  if(!r||r.messageSendResult!=='OK')throw 'envio não confirmado ('+String(JSON.stringify(r)).slice(0,80)+')';return 'citando';};
 // v2.65: manda no PRIVADO de alguém do grupo pelo nome que aparece no voto ("Fulano cliente 1234" ou "~ Fulano"),
 // mesmo sem contato salvo (acha pelo nome salvo ou pelo nome do perfil entre os participantes; abre a conversa se não existir)
@@ -244,18 +247,18 @@ H.pvMembro=async(grupo,nome,txt)=>{const g=H.chat(grupo),C=mod('WAWebCollections
  let chat=C.Chat.get(hits[0].id);
  if(!chat){const fk=F&&Object.keys(F).find(k=>/create/i.test(k));if(!fk)throw 'sem função pra abrir conversa';const r=await F[fk](WF.createWid(hits[0].id._serialized));chat=r&&(r.chat||r);}
  if(!chat)throw 'não abri a conversa';
- const r=await M.sendTextMsgToChat(chat,H.fim(txt));if(!r||r.messageSendResult!=='OK')throw 'envio não confirmado ('+String(JSON.stringify(r)).slice(0,80)+')';return true;};
+ const r=await H.mandar(chat,H.fim(txt));if(!r||r.messageSendResult!=='OK')throw 'envio não confirmado ('+String(JSON.stringify(r)).slice(0,80)+')';return true;};
  // v2.99: manda no privado pelo TÍTULO exato da conversa (como aparece na lista)
  H.pvTitulo=async(title,txt)=>{const C=mod('WAWebCollections'),M=mod('WAWebSendTextMsgChatAction');const t=String(title||'').trim();
   const ch=C.Chat.getModelsArray().find(c=>!(c.id&&c.id.server==='g.us')&&String(c.formattedTitle||'').trim()===t);if(!ch)throw 'não achei a conversa "'+t+'"';
-  const r=await M.sendTextMsgToChat(ch,H.fim?H.fim(txt):txt);if(!r||r.messageSendResult!=='OK')throw 'envio não confirmado ('+String(JSON.stringify(r)).slice(0,80)+')';return t;};
+  const r=await H.mandar(ch,H.fim?H.fim(txt):txt);if(!r||r.messageSendResult!=='OK')throw 'envio não confirmado ('+String(JSON.stringify(r)).slice(0,80)+')';return t;};
  // v2.93: manda no privado de um NÚMERO (com DDD; sem +55 assume Brasil). Abre a conversa se não existir.
  H.pvNumero=async(numero,txt)=>{const C=mod('WAWebCollections'),M=mod('WAWebSendTextMsgChatAction'),F=mod('WAWebFindChatAction'),WF=mod('WAWebWidFactory');
   let d=String(numero||'').replace(/\D/g,'');if(!/^\+/.test(String(numero).trim())&&(d.length===10||d.length===11))d='55'+d;if(d.length<10)throw 'número inválido ('+numero+')';
   const wid=WF.createWid(d+'@c.us');let chat=C.Chat.get(wid);
   if(!chat){const fk=F&&Object.keys(F).find(k=>/create/i.test(k));if(!fk)throw 'sem função pra abrir conversa';const r=await F[fk](wid);chat=r&&(r.chat||r);}
   if(!chat)throw 'não abri a conversa com '+d;
-  const r=await M.sendTextMsgToChat(chat,H.fim?H.fim(txt):txt);if(!r||r.messageSendResult!=='OK')throw 'envio não confirmado ('+String(JSON.stringify(r)).slice(0,80)+')';H.ultChat={d,titulo:String(chat.formattedTitle||(chat.contact&&(chat.contact.name||chat.contact.pushname))||'').trim(),ts:Date.now()};return d;};// v3.17: guarda o título da conversa usada (o id dela pode não ser o número)
+  const r=await H.mandar(chat,H.fim?H.fim(txt):txt);if(!r||r.messageSendResult!=='OK')throw 'envio não confirmado ('+String(JSON.stringify(r)).slice(0,80)+')';H.ultChat={d,titulo:String(chat.formattedTitle||(chat.contact&&(chat.contact.name||chat.contact.pushname))||'').trim(),ts:Date.now()};return d;};// v3.17: guarda o título da conversa usada (o id dela pode não ser o número)
  // v3.29: dados de um membro do grupo pelo nome do voto: número, nome do perfil e nome salvo (se já estiver na agenda)
  H.membro=(grupo,nome)=>{const g=H.chat(grupo),C=mod('WAWebCollections');const alvoN=nrm(String(nome).replace(/^[~\s]+/,''));if(!alvoN)throw 'nome vazio';
   const P=g.groupMetadata&&g.groupMetadata.participants,ps=P&&P.getModelsArray?P.getModelsArray():[];
@@ -394,7 +397,7 @@ Object.defineProperty(ms,'busy',{configurable:true,enumerable:true,
  set(v){if(v){vence();const d=donoShim();
    if(N.parado(d))return;
    if(N.trava){if(!N.trava.shim)N.ev('busy=true de '+N.nome(d)+' com a tela em uso por '+N.nome(N.trava.dono)+' (não peguei)');return;}
-   N.trava={dono:d,prio:prioDe(d),desde:agora(),max:(MAXMIN[d]||10)*60000,n:1,shim:true};delete N.desejos[d];}
+   N.trava={dono:d,prio:prioDe(d),desde:agora(),max:(d==='leilao'&&!N.leilaoRodando()?40:MAXMIN[d]||10)*60000,n:1,shim:true};delete N.desejos[d];}
   else if(N.trava&&N.trava.shim){N.ultimo={dono:N.trava.dono,ate:agora(),durou:agora()-N.trava.desde};N.trava=null;}}});
 // marca o dono durante a parte síncrona de cada tick (é ali que eles conferem e pegam o busy)
 const embrulhar=(obj,nome,dono)=>{if(!obj||typeof obj[nome]!=='function'||obj[nome].__nucleo)return false;const o=obj[nome];
@@ -408,11 +411,27 @@ const nrm=N.norm=s=>String(s||'').toLowerCase().normalize('NFD').replace(/[̀-ͯ
 const header=()=>document.querySelector('#main header')?.innerText||'';
 const click=el=>{const r=el.getBoundingClientRect();const o={bubbles:true,cancelable:true,view:W,clientX:r.x+r.width/2,clientY:r.y+r.height/2,button:0};['pointerdown','mousedown','pointerup','mouseup','click'].forEach(t=>el.dispatchEvent(new (t.startsWith('pointer')?PointerEvent:MouseEvent)(t,{...o,pointerId:1,isPrimary:true})));};
 const wait=async(fn,t=10000)=>{const s=agora();while(agora()-s<t){const v=fn();if(v)return v;await sleep(300);}return null};
-const setSearch=v=>{const inp=document.querySelector('#side input');if(!inp)return;const set=Object.getOwnPropertyDescriptor(HTMLInputElement.prototype,'value').set;set.call(inp,v);inp.dispatchEvent(new Event('input',{bubbles:true}));};
+const setSearch=N.setSearch=v=>{const inp=document.querySelector('#side input');
+ if(!inp){const ed=document.querySelector('#side [contenteditable=true]');if(!ed||(!v&&!ed.innerText.trim()))return; // v3.45: a busca também pode ser uma caixa editável
+  ed.focus();const sel=getSelection(),r=document.createRange();r.selectNodeContents(ed);sel.removeAllRanges();sel.addRange(r);document.execCommand(v?'insertText':'delete',false,v||undefined);if(!v)ed.blur();return;}
+ const set=Object.getOwnPropertyDescriptor(HTMLInputElement.prototype,'value').set;set.call(inp,v);inp.dispatchEvent(new Event('input',{bubbles:true}));};
+// v3.45: acha e abre a conversa pelos módulos do WhatsApp, sem busca nem clique. A lista da esquerda só desenha o que está na tela (e nada, se a janela estiver escondida), por isso o grupo "não era encontrado"
+const mod=n=>{try{return typeof U.require==='function'?U.require(n):null;}catch(e){return null;}};
+const mesmo=(a,b)=>!!a&&!!b&&!!a.id&&!!b.id&&a.id._serialized===b.id._serialized;
+N.chatPor=title=>{try{if(!title)return null;if(title===N.DONO)return N.selfChat();const C=mod('WAWebCollections');if(!C||!C.Chat)return null;
+ const cs=C.Chat.getModelsArray().filter(c=>c.id&&!/@(newsletter|broadcast)$/.test(c.id._serialized||'')),nm=c=>String(c.formattedTitle||c.name||'').trim(),t=String(title).trim();
+ let a=cs.filter(c=>nm(c)===t);if(!a.length&&limpa(t))a=cs.filter(c=>limpa(nm(c))===limpa(t));return a.length===1?a[0]:null;}catch(e){return null;}}; // dois com o mesmo nome: não arrisca
+N.ativo=()=>{try{const C=mod('WAWebCollections'),a=C&&C.Chat&&C.Chat.getModelsArray().find(c=>c.active);if(!a)return null;const h=limpa(header().split('\n')[0]);return h&&limpa(a.formattedTitle||a.name)===h?a:null;}catch(e){return null;}}; // só confia se bate com o topo da conversa
+N.abrirMod=async chat=>{const m=mod('WAWebCmd'),Cmd=m&&m.Cmd;if(!chat||!Cmd||typeof Cmd.openChatBottom!=='function')return false;const la=()=>mesmo(N.ativo(),chat);if(la())return true;
+ for(const arg of [{chat},chat]){try{Promise.resolve(Cmd.openChatBottom(arg)).catch(()=>{});}catch(e){continue;}if(await wait(la,5000)){await sleep(500);return true;}} // o jeito de chamar mudou entre versões do WhatsApp
+ return false;};
 const titleMatch=(t,title)=>!!t&&(t===title||t.startsWith(title+' ')||(!!limpa(title)&&limpa(t)===limpa(title)));
 // conversa aberta é essa? (aceita emoji virando imagem no cabeçalho e "(você)" no fim)
-N.noChat=check=>{const h=header();if(!h||!check)return false;if(h.startsWith(check))return true;const a=limpa(h.split('\n')[0]),b=limpa(check);return !!a&&!!b&&(a===b||a.startsWith(b+' '));};
-N.abrir=async(title,check)=>{check=check||title;for(let i=0;i<3;i++){if(N.noChat(check))return true;
+N.noChat=check=>{const h=header();if(!h||!check)return false;{const at=N.ativo(),c=at&&N.chatPor(check);if(c)return mesmo(at,c);} // v3.45: confere pela conversa de verdade ("King TCG" não passa por "King TCG 2")
+ if(h.startsWith(check))return true;const a=limpa(h.split('\n')[0]),b=limpa(check);return !!a&&!!b&&(a===b||a.startsWith(b+' '));};
+N.abrir=async(title,check)=>{check=check||title;if(N.noChat(check))return true;
+ if(await N.abrirMod(N.chatPor(title))){N.ultAbrir={via:'módulos',topo:header().split('\n')[0].slice(0,40)};if(N.noChat(check))return true;}
+ for(let i=0;i<3;i++){if(N.noChat(check))return true;
  const acha=sel=>{const a=[...document.querySelectorAll(sel)];return a.find(x=>x.title===title)||a.find(x=>titleMatch(x.title,title));};
  let s=acha('#pane-side span[title]');
  if(!s){const seg=(String(title).split(/[^\p{L}\p{N} ]+/u).map(x=>x.trim()).sort((a,b)=>b.length-a.length)[0])||title;setSearch(i===0||seg.length<4?title:seg);s=await wait(()=>acha('#side span[title]'),8000);}
@@ -426,7 +445,7 @@ N.abrir=async(title,check)=>{check=check||title;for(let i=0;i<3;i++){if(N.noChat
 N.ehSelfRow=r=>{const t=r.querySelector('span[title]')?.getAttribute('title')||'';const nt=nrm(t).trim();
  if(/^(mensagens para mim|message yourself|voce|voce \(voce\))$/.test(nt))return true;
  return (t===N.DONO||t.startsWith(N.DONO+' '))&&(/\(voc[eê]\)/i.test(t)||/\(voc[eê]\)/i.test(r.innerText));};
-N.noSelf=()=>{const h=header();return (/\(voc[eê]\)/i.test(h)&&h.includes(N.DONO))||/^mensagens para mim/im.test(h);};
+N.noSelf=()=>{const h=header();if(!h)return false;{const at=N.ativo();if(at&&mesmo(at,N.selfChat()))return true;}return (/\(voc[eê]\)/i.test(h)&&h.includes(N.DONO))||/^mensagens para mim/im.test(h);};
 N.abrirSelf=async()=>{if(N.noSelf())return true;
  // 1º: igual ao leilão/principal (procura pelo nome e clica no título), que já funciona
  try{await N.abrir(N.DONO,N.DONO);}catch(e){}if(N.noSelf())return true;
@@ -459,7 +478,9 @@ N.colarEnviar=async(txt,opt={})=>{
  if(!certo())throw 'chat mudou';
  const b=document.querySelector('footer [aria-label="Enviar"]');if(!b)throw 'sem botao enviar';(b.closest('button,[role=button]')||b).click();await sleep(1500);return true;};
 // manda no seu chat e volta pro grupo (quem chama precisa estar com a trava)
-N.pv=async txt=>{try{if(!await N.abrirSelf())return false;await N.colarEnviar(txt,{self:true});return true;}
+N.pvMod=async txt=>{const c=N.selfChat(),H=U.__hidetag;if(!c||!H||!H.mandar||!H.ok())return false;try{const r=await H.mandar(c,H.fim(txt));return !!(r&&r.messageSendResult==='OK');}catch(e){N.ev('PV pelos módulos falhou: '+e);return false;}};
+N.pv=async txt=>{if(await N.pvMod(txt))return true; // v3.45: aviso no seu chat sem mexer na tela
+ try{if(!await N.abrirSelf())return false;await N.colarEnviar(txt,{self:true});return true;}
  catch(e){N.ev('PV falhou: '+e);return false;}
  finally{try{const i=document.querySelector('#side input');if(i&&/🤖/.test(i.value))setSearch('');}catch(e){}try{await N.abrir(ms.GROUP||N.GRUPO,ms.GCHK||N.GCHK);}catch(e){}}};
 // os outros scripts acham essas funções em window.__ms (o principal redefine ao carregar; o núcleo põe de volta)
@@ -625,7 +646,7 @@ N.iniciar=async()=>{
   if(A){embrulhar(A,'tick','pix');embrulhar(A,'tickDados','pix');embrulhar(A,'tickDados2','pix');}
   if(W.__installResult)embrulhar(ms,'tick','spoiler');
   if(L)embrulhar(L,'tick','leilao');
-  if(ms.openChat!==N.abrir)ms.openChat=N.abrir;
+  if(ms.openChat!==N.abrir)ms.openChat=N.abrir;if(ms.setSearch!==setSearch)ms.setSearch=setSearch;
   if(W.__installResult&&ms.pv!==N.pv)ms.pv=N.pv;
  }catch(e){N.ev('embrulho erro '+e);}},2000);
  setInterval(()=>{N.cmdTick().catch(e=>N.ev('cmd erro '+e));},5000);
@@ -686,7 +707,8 @@ ms.clearFooter=async()=>{let n=0;for(let i=0;i<6;i++){await ms.sleep(700);n=awai
 if(!window.__oc){window.__oc=HTMLInputElement.prototype.click;HTMLInputElement.prototype.click=function(){if(this.type==='file'&&this.id!=='malori-store'){this.setAttribute('data-claude','fi');if(!this.isConnected){this.style.display='none';document.body.appendChild(this);}return;}return window.__oc.call(this);}}
 let st=document.getElementById('malori-store');if(!st){st=document.createElement('input');st.type='file';st.id='malori-store';st.setAttribute('aria-label','MALORI STORE CLAUDE');st.style.display='none';document.body.appendChild(st);}
 // ---------- PV do Gabriel ----------
-ms.pv=async(txt)=>{try{if(!await ms.openChat('Gabriel Malanzuk','Gabriel Malanzuk'))return false;if(!/\(voc[eê]\)/i.test(ms.header()))return false;const box=document.querySelector('footer [contenteditable=true]');if(box.innerText.trim())return false;box.focus();const dt=new DataTransfer();dt.setData('text/plain',txt);box.dispatchEvent(new ClipboardEvent('paste',{clipboardData:dt,bubbles:true,cancelable:true}));await ms.sleep(700);const s=document.querySelector('footer [aria-label="Enviar"]');(s?.closest('button,[role=button]')||s)?.click();await ms.sleep(1500);await ms.openChat(ms.GROUP,ms.GCHK);return true}catch(e){return false}};
+ms.pv=async(txt)=>{const nu=window.__nucleo;if(nu&&nu.pvMod&&await nu.pvMod(txt))return true; // v3.45: aviso no seu chat sem mexer na tela
+ try{if(!await ms.openChat('Gabriel Malanzuk','Gabriel Malanzuk'))return false;if(!/\(voc[eê]\)/i.test(ms.header()))return false;const box=document.querySelector('footer [contenteditable=true]');if(box.innerText.trim())return false;box.focus();const dt=new DataTransfer();dt.setData('text/plain',txt);box.dispatchEvent(new ClipboardEvent('paste',{clipboardData:dt,bubbles:true,cancelable:true}));await ms.sleep(700);const s=document.querySelector('footer [aria-label="Enviar"]');(s?.closest('button,[role=button]')||s)?.click();await ms.sleep(1500);await ms.openChat(ms.GROUP,ms.GCHK);return true}catch(e){return false}};
 // ================= SPOILER AGENDADO =================
 ms.GROUP='Trubby x Malori 🧬';ms.GCHK='Trubby x Malori';
 ms.CAP=`👀 *SPOILER · LEILÃO #2 · malori TCG* ⚠️ TESTE
@@ -1408,7 +1430,7 @@ L.checar = () => {
 
 // ---------- WhatsApp helpers ----------
 L.openChat = async (title, check) => {
-  if (header().startsWith(check)) return true;
+  if (W.__nucleo && W.__nucleo.noChat ? W.__nucleo.noChat(check) : header().startsWith(check)) return true;
   if (ms.openChat) return ms.openChat(title, check);
   const inp = document.querySelector('#side input'); const set = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value').set;
   set.call(inp, title); inp.dispatchEvent(new Event('input', { bubbles: true }));
@@ -1442,12 +1464,13 @@ L.sendHere = async (txt, check) => {
   await sleep(1500); return true;
 };
 L.sendGroup = async txt => { const c = L.cfg(); await L.closePanel(); if (!await L.openChat(c.grupo, c.gchk)) throw 'nao abriu o grupo'; return L.sendHere(txt, c.gchk); };
+const noSelfL = () => W.__nucleo && W.__nucleo.noSelf ? W.__nucleo.noSelf() : header().includes('(você)');
 L.pv = async txt => {
-  const c = L.cfg(); await L.closePanel();
+  const c = L.cfg(), nu = W.__nucleo;
+  if (nu && nu.pvMod && await nu.pvMod(txt)) return true; // v3.45: pelos módulos primeiro. Pela tela perdia até 50 s quando não achava o seu chat
+  await L.closePanel();
   try {
-    if (!await L.openChat('Gabriel Malanzuk', 'Gabriel Malanzuk') || !header().includes('(você)')) {
-      const nu = W.__nucleo, sc = nu && nu.selfChat && nu.selfChat(), M = sc && typeof U.require === 'function' && U.require('WAWebSendTextMsgChatAction'); // v3.37: não abriu na tela → manda pelos módulos
-      if (!M) return false; const r = await M.sendTextMsgToChat(sc, txt); return !!(r && r.messageSendResult === 'OK'); }
+    if (!await L.openChat('Gabriel Malanzuk', 'Gabriel Malanzuk') || !noSelfL()) return false;
     await L.sendHere(txt, 'Gabriel Malanzuk'); return true;
   } catch (e) { L.ev({ tipo: 'ERRO PV', msg: String(e) }); return false; }
   finally { await L.openChat(c.grupo, c.gchk); }
@@ -1498,7 +1521,7 @@ L.fecharEditor = async () => {
 L.sendFoto = async (file, cap, pv = false) => {
   const c = L.cfg(), dest = pv && pv.t ? pv : pv ? { t: 'Gabriel Malanzuk', chk: 'Gabriel Malanzuk' } : { t: c.grupo, chk: c.gchk }; if (pv && pv.t) pv = false; await L.closePanel();
   const noDest = () => W.__nucleo ? W.__nucleo.noChat(dest.chk) : header().startsWith(dest.chk); // v0.13: nome com emoji
-  if (!await L.openChat(dest.t, dest.chk) || !noDest() || (pv && !header().includes('(você)'))) throw pv ? 'nao abriu o seu PV' : 'nao abriu ' + dest.t;
+  if (!await L.openChat(dest.t, dest.chk) || !noDest() || (pv && !noSelfL())) throw pv ? 'nao abriu o seu PV' : 'nao abriu ' + dest.t;
   const b0 = document.querySelector('footer [contenteditable=true]'); if (b0 && b0.innerText.trim()) throw 'caixa com rascunho';
   if (!b0 && /somente (os )?admin|apenas (os )?admin|only admins/i.test((document.querySelector('#main footer') || document.querySelector('#main')).innerText || '')) throw 'FECHADO'; // v0.13.7: grupo fechado (só admins)
   document.querySelectorAll('input[data-claude]').forEach(e => e.removeAttribute('data-claude'));
@@ -2596,7 +2619,7 @@ L.acharParceiro = async p => {
   const k = chaveN(p.k || p.t), tem = chaveN(p.tem || '').split(' ').filter(Boolean), alvo = chaveN(p.t);
   const ok = t => { const n = chaveN(t); return n.includes(k) && tem.every(w => n.includes(w)); };
   const GEN = ['cards', 'card', 'tcg', 'store', 'house', 'de', 'da', 'do', 'pokemon', 'pokemons', 'leilao', 'leiloes', 'cartas', 'grupo', 'hub'], busca = p.busca || k.split(' ').filter(w => !GEN.includes(w)).sort((a, b) => b.length - a.length)[0] || k;
-  const setS = v => { const inp = document.querySelector('#side input'); if (!inp) return; Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value').set.call(inp, v); inp.dispatchEvent(new Event('input', { bubbles: true })); };
+  const setS = v => { if (W.__nucleo && W.__nucleo.setSearch) return W.__nucleo.setSearch(v); const inp = document.querySelector('#side input'); if (!inp) return; Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value').set.call(inp, v); inp.dispatchEvent(new Event('input', { bubbles: true })); };
   // v0.14.19: ignora o seu chat e textos de mensagem (a prévia da última mensagem também tem title; a lista do /divulga tudo tinha os nomes dos grupos)
   const ehNome = t => t && t.length <= 90 && !/[\n\u202a\u202c]|🤖/.test(t);
   const lista = () => [...new Set([...document.querySelectorAll('#side [role=row], #side [role=listitem]')].filter(r => !(W.__nucleo && W.__nucleo.ehSelfRow && W.__nucleo.ehSelfRow(r)) && !/\(voc[eê]\)|mensagens para mim/i.test(r.innerText.split('\n')[0] || ''))
@@ -2694,7 +2717,14 @@ L.divLacrados = async () => {
     .sort((a, b) => ((b.liga > b.p) - (a.liga > a.p)) || b.d - a.d).slice(0, 3);
 };
 // manda só texto num grupo parceiro (grupo fechado pra admins → 'FECHADO')
-L.sendTextoPara = async (nome, txt) => { await L.closePanel();
+L.sendTextoPara = async (nome, txt) => {
+  // v3.45: texto vai direto pelos módulos (funciona com a janela escondida e não ocupa a tela). Grupo que não aceita mensagem segue pela tela, que sabe dizer o motivo
+  const nu = W.__nucleo, H = U.__hidetag, ch = nu && nu.chatPor && nu.chatPor(nome);
+  if (ch && H && H.mandar && H.ok() && !ch.isReadOnly && /@g\.us$/.test(ch.id._serialized)) { if (L.fechadoMod(nome) === true) throw 'FECHADO'; let q = null, er = '';
+    try { q = await H.mandar(ch, H.fim(txt)); } catch (e) { er = String(e); }
+    if (q && q.messageSendResult === 'OK') return true;
+    L.ev({ tipo: 'divulgação: módulos não confirmaram, vou pela tela', grupo: nome, msg: er || String(JSON.stringify(q)).slice(0, 80) }); }
+  await L.closePanel();
   { const ab = await L.openChat(nome, nome); await sleep(800); if (await L.avisoIndisp()) throw 'INDISPONIVEL'; if (!ab) throw 'nao abriu ' + nome; }
   if (!await L.openChat(nome, nome) || !(W.__nucleo ? W.__nucleo.noChat(nome) : header().startsWith(nome))) throw 'nao abriu ' + nome;
   const b0 = document.querySelector('footer [contenteditable=true]');
@@ -3324,9 +3354,14 @@ L.mandarPagamentos = async () => {
 };
 // v0.8.1: se o comando não está na prévia (outra mensagem chegou depois), abre o seu chat e procura nas mensagens desde 'desde'
 L.cmdNoChat = async (re, desde) => {
-  const c = L.cfg(); await L.closePanel();
+  const c = L.cfg(), nu = W.__nucleo;
+  // v3.45: lê suas mensagens pelos módulos; pela tela só de 15 em 15 min (antes abria o seu chat a cada 2 min enquanto esperava resposta)
+  if (nu && nu.selfChat && nu.selfChat()) {
+    if (nu.selfMsgs((Date.now() - desde) / 60000 + 1).some(m => re.test(m.txt))) return true;
+    if (Date.now() - (L.ultTelaCmd || 0) < 15 * 60000) return false; L.ultTelaCmd = Date.now(); }
+  await L.closePanel();
   try {
-    if (!await L.openChat('Gabriel Malanzuk', 'Gabriel Malanzuk') || !header().includes('(você)')) return false;
+    if (!await L.openChat('Gabriel Malanzuk', 'Gabriel Malanzuk') || !noSelfL()) return false;
     await sleep(1500); L.toBottom(); await sleep(600);
     return [...document.querySelectorAll('#main [role=row]')].slice(-40).some(r => { const t = [...r.querySelectorAll('span.selectable-text')].map(x => x.innerText).join(' ').trim(), tm = rowTime(r); return re.test(t) && (!tm || tm >= desde - 60000); });
   } catch (e) { return false; }
@@ -4102,7 +4137,12 @@ L.tick = async () => {
   if (!document.querySelector('#pane-side')) return 'whatsapp nao carregado';
   if (L.busyOthers()) return 'ocupado';
   const draft = document.querySelector('footer [contenteditable=true]');
-  if (draft && draft.innerText.trim()) return 'rascunho na caixa';
+  // v3.45: rascunho esquecido parava tudo pra sempre (comandos, divulgação, leilão). Resto do robô é apagado; texto seu, parado há 3 min, fica salvo naquela conversa e o script segue
+  const rasc = draft ? draft.innerText.trim() : '';
+  if (rasc && !(rasc.includes('🤖') && W.__nucleo && await W.__nucleo.limparCaixa(true))) {
+    if (!L.rasc || L.rasc.t !== rasc) L.rasc = { t: rasc, ts: Date.now() };
+    if (Date.now() - L.rasc.ts < 3 * 60000) return 'rascunho na caixa';
+  } else L.rasc = null;
   // v0.6: comandos /iniciarleilao e /cancelarleilao no seu chat
   { const cm = await L.cmdTick(); if (cm) return cm; }
   // v0.13: divulgação diária nos parceiros (só leilão valendo no grupo da loja)
@@ -4235,7 +4275,9 @@ L.tick = async () => {
 L.gen = 0;
 L.loop = async (g) => {
   if (g === undefined || g !== L.gen) return;
+  L.tickDesde = Date.now();
   let r; try { r = await L.tick(); } catch (e) { r = 'erro ' + e; L.ev({ tipo: 'ERRO tick', msg: String(e) }); ms.busy = false; L.running = false; }
+  if (g === L.gen) L.tickDesde = 0;
   L.ultimo = now() + ' · ' + r;
   const auto = L.auto().ligado;
   if (g !== L.gen) return; // v0.14.3: não para mais sem leilão (divulgação, /live e /divulga moram aqui)
@@ -4245,7 +4287,10 @@ L.loop = async (g) => {
   L.timer = setTimeout(() => L.loop(g), seg * 1000);
 };
 L.start = () => { L.gen++; clearTimeout(L.timer); L.loop(L.gen); return 'rodando'; };
-L.stop = () => { L.gen++; clearTimeout(L.timer); L.timer = null; return 'parado'; };
+// v3.45: se um ciclo travar no meio, o leilão, a divulgação e os comandos paravam até recarregar. Passou do limite, começa um ciclo novo
+setInterval(() => { const lim = W.__nucleo && W.__nucleo.leilaoRodando && W.__nucleo.leilaoRodando() ? 95 : 45;
+  if (L.timer && L.tickDesde && Date.now() - L.tickDesde > lim * 60000) { L.ev({ tipo: 'CICLO TRAVADO há mais de ' + lim + ' min: recomecei' }); L.tickDesde = 0; L.running = false; L.start(); } }, 60000);
+L.stop = () => { L.tickDesde = 0; L.gen++; clearTimeout(L.timer); L.timer = null; return 'parado'; };
 L.status = () => { const l = L.log(), c = L.cfg(); let fila = 0; try { fila = JSON.parse(localStorage.malori_leilao_fila || '[]').length; } catch (e) {} return { ver: L.VER, leilao: l.n, teste: !!c.teste, postar: !!c.postar, auto: L.auto().ligado, aprovado: L.aprovado(), cancelado: l.cancelado || false, inicio: c.inicio, fim: c.fim, ultimo: L.ultimo, postagem: l.post || null, ultimaChecagem: l.ultimaChecagem, parabens: l.parabens, falhas: l.falhas, encerrado: l.encerrado || false, fechamento: l.fech || null, filaPlanilha: fila, ultimosEventos: (l.eventos || []).slice(-5) }; };
 // espera o WhatsApp carregar e começa
 if (typeof document !== 'undefined' && !W.__leilaoNoAuto) (async () => { await wait(() => document.querySelector('#pane-side'), 120000); await sleep(20000); L.start(); })();
@@ -4368,7 +4413,7 @@ if (typeof document !== 'undefined' && !W.__leilaoNoAuto) (async () => { await w
       try { const nomes = o.fila.slice(0, 8);
         // v2.69: manda pelos módulos (não abre o grupo nem disputa a tela); se não der, vai pela tela como antes
         let r = null; const H = W.__hidetag;
-        if (H && H.ok()) { try { const M = W.require('WAWebSendTextMsgChatAction'), x = await M.sendTextMsgToChat(H.chat(GRUPO), H.fim(texto(nomes))); if (x && x.messageSendResult === 'OK') r = 'ok'; } catch (e) { nu.ev && nu.ev('Boas-vindas pelos módulos falhou: ' + e); } }
+        if (H && H.ok()) { try { const x = await H.mandar(H.chat(GRUPO), H.fim(texto(nomes))); if (x && x.messageSendResult === 'OK') r = 'ok'; } catch (e) { nu.ev && nu.ev('Boas-vindas pelos módulos falhou: ' + e); } }
         if (r !== 'ok') r = await nu.com('boasvindas', 3, async () => { if (!await nu.abrir(GRUPO, GRUPO)) throw 'não abri o grupo'; await sleep(1000); await nu.colarEnviar(texto(nomes), { check: GRUPO, limparRobo: true }); return 'ok'; }, { esperar: true, timeout: 5 * 60000 });
         if (r === 'ok') { const o3 = jget(); o3.fila = (o3.fila || []).filter(n => !nomes.includes(n)); o3.desde = o3.fila.length ? Date.now() : 0; o3.ult = { ts: Date.now(), nomes }; jset(o3); nu.ev && nu.ev('Boas-vindas: ' + nomes.join(', ')); } }
       catch (e) { nu.ev && nu.ev('Boas-vindas falhou: ' + e); const o3 = jget(); o3.desde = Date.now(); jset(o3); }
@@ -4615,6 +4660,7 @@ O.enviarFoto=async(file,cap,tit,todos)=>{const nu=N();
  return mencao;};
 // acha o título exato do grupo na lista (maiúscula/emoji não importam)
 O.titulo=async()=>{const alvo=nrm(CFG.GRUPO);
+ try{const c=U.__hidetag.chat(CFG.GRUPO),tt=String(c.formattedTitle||'').trim();if(tt){localStorage.malori_ofertas_titulo=tt;return tt;}}catch(e){} // v3.45: sem depender da lista na tela
  const acha=sel=>[...document.querySelectorAll(sel)].map(s=>s.getAttribute('title')||'').find(t=>nrm(t)===alvo);
  let t=acha('#pane-side span[title]');
  if(!t&&W.__ms&&W.__ms.setSearch){W.__ms.setSearch(CFG.GRUPO);t=await wait(()=>acha('#side span[title]'),8000);W.__ms.setSearch('');await sleep(600);}
@@ -4982,7 +5028,7 @@ quandoPronto(()=>parte('Atualização',()=>{
 const W=U,RAW='https://raw.githubusercontent.com/gabmaloristore-ops/malori-whatsapp/main/malori-whatsapp-codigo.js',K='malori_atualiza';
 // v2.90: a versão "rodando" vem do próprio cabeçalho (@version) que o carregador 4.0 leu; o número fixo abaixo é só reserva.
 // (10/12: a v2.89 subiu o @version mas esqueceu este número → achava que estava velha e recarregava sem parar.)
-let AQUI='3.44';{const cc=(U.__maloriCarregador||{}).codigo;if(cc&&cc!=='?')AQUI=cc;}
+let AQUI='3.45';{const cc=(U.__maloriCarregador||{}).codigo;if(cc&&cc!=='?')AQUI=cc;}
 const sleep=x=>new Promise(r=>setTimeout(r,x));
 const jg=()=>{try{return JSON.parse(localStorage[K]||'{}')}catch(e){return {}}},js=o=>{try{localStorage[K]=JSON.stringify(o)}catch(e){}};
 const num=v=>String(v||'0').split('.').map(x=>parseInt(x)||0),maior=(a,b)=>{const x=num(a),y=num(b);for(let i=0;i<Math.max(x.length,y.length);i++){if((x[i]||0)!==(y[i]||0))return (x[i]||0)>(y[i]||0);}return false;};
