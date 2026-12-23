@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         malori TCG · WhatsApp (tudo num script só)
 // @namespace    malori-tcg
-// @version      3.52
+// @version      3.53
 // @description  Todos os scripts do WhatsApp da malori TCG num arquivo só: Núcleo (um por vez, /pausa, /status, /cmd), spoiler + Pix/envio + dados de envio, ajuste Pix/frete, lista de clientes, status na planilha, leilão automático, ofertas do grupo (10h, 15h, 19h), Caça Pokémon e /kdpkm.
 // @match        https://web.whatsapp.com/*
 // @grant        GM_xmlhttpRequest
@@ -25,6 +25,7 @@
 // v2.76 (09/12/2026): abrir conversa — se a busca pelo nome inteiro não acha (emoji, "/" no nome, ex.: "🌊 Mar de Cartas/Grifo Geek", "VIT STORE TCG 💎🔥"), busca pelo pedaço de texto do nome e confere pelo título.
 // v2.75 (09/12/2026): atualização sem o Tampermonkey checar — o script instalado vira um carregador (v3.0) que puxa este arquivo (malori-whatsapp-codigo.js) por @require; com "Recursos externos → Intervalo de atualizações: Sempre" no Tampermonkey, a versão nova entra na próxima recarga.
 // v2.74 (09/12/2026): divulgação — no dia da live, a live passa na frente do leilão; VIT, PJ (2 posts/dia) e Biludo (até 5) recebem live E o outro tema no mesmo dia.
+// v3.53 (23/12/2026): leilão que nunca abriu não é mais "encerrado" no grupo quando chega o horário do fim (aconteceu com o #4, sorteado antes da trava). Com o leilão travado, também não abre nem posta spoiler de um que já estava sorteado.
 // v3.52 (23/12/2026): foto própria das cartas. Leilão só entra carta com foto tirada pelo Gabriel (nunca imagem da Liga); ofertas do grupo: mesma regra (sem carta fotografada, saem só os lacrados).
 // v3.51 (23/12/2026): pedido de avaliação: quando o pacote dos Correios consta como entregue (aba Vendas ou SuperFrete), o cliente recebe a mensagem no privado, uma vez por pacote. /avaliar fulano manda na hora; chavinha no menu e /pausa avaliacao.
 // v3.50 (22/12/2026): com o menu aberto o script não começa nada novo (nem troca de conversa, nem recarrega); volta ao fechar o menu ou depois de 5 min sem mexer. Leilão rodando não espera. O menu mostra quem está usando a tela agora.
@@ -179,7 +180,7 @@ const __corpo=function(){
 
 const U=typeof unsafeWindow!=='undefined'?unsafeWindow:window;
 if(U.__maloriTudo)return;
-const TUDO=U.__maloriTudo={versao:((U.__maloriCarregador||{}).codigo)||'3.52',partes:{}};
+const TUDO=U.__maloriTudo={versao:((U.__maloriCarregador||{}).codigo)||'3.53',partes:{}};
 const parte=(nome,fn)=>{try{fn();TUDO.partes[nome]='ok';}catch(e){TUDO.partes[nome]='ERRO: '+e;try{console.error('[malori] parte '+nome+' falhou',e);}catch(x){}}};
 // v2.13: nome que aparece no GRUPO = só o primeiro nome ("Bruna trubby 0770 Ramos" → "Bruna"; "~ João" → "João"; só número → reserva)
 const pNome=(n,reserva)=>{if(n==='Você')return 'Gabriel';const w=String(n||'').replace(/^[~\s]+/,'').split(/\s+/).map(x=>x.replace(/[^\p{L}'-]/gu,'')).find(x=>x.length>=2);return w?w[0].toUpperCase()+w.slice(1).toLowerCase():(reserva||'Alguém');};
@@ -1986,6 +1987,7 @@ const setPost = o => { const l = L.log(); l.post = { ...(l.post || {}), ...o }; 
 const setPostCarta = (k, o) => { const l = L.log(); l.post = l.post || {}; l.post.cartas = l.post.cartas || {}; l.post.cartas[k] = { ...(l.post.cartas[k] || {}), ...o }; L.save(l); };
 L.lock = async fn => { ms.busy = true; L.running = true; try { return await fn(); } finally { await L.closePanel(); ms.busy = false; L.running = false; } };
 L.spoilerCore = async () => {
+  if (LEILAO_TRAVADO) return MSG_TRAVADO; // v3.53
   const c = L.cfg();
   await L.preparar();
   try {
@@ -2006,6 +2008,7 @@ L.spoilerCore = async () => {
   return 'spoiler postado';
 };
 L.abrirCore = async () => {
+  if (LEILAO_TRAVADO && !(L.log().post || {}).comecou) return MSG_TRAVADO; // v3.53: os que já abriram terminam normal
   const c = L.cfg(); let p = L.log().post || {};
   setPost({ comecou: p.comecou || now(), tentativas: (p.tentativas || 0) + 1 });
   const passo = { atual: '' };
@@ -3319,7 +3322,9 @@ L.previa = () => { const r = L.resultado(); return { resultado: r, grupo: L.semM
 
 // ---------- fechamento ----------
 // cada etapa marca l.fech.* — se cair no meio, rodar de novo continua de onde parou sem repetir mensagens
+L.nuncaAbriu = (c = L.cfg(), l = L.log()) => { const p = l.post || {}; return !!c.postar && l.n === c.n && !p.comecou && !p.ok; };
 L.fecharCore = async () => {
+  if (L.nuncaAbriu()) return 'esse leilão nunca abriu, não tem o que fechar'; // v3.53
   const c = L.cfg(), r = L.resultado();
   let l = L.log(); l.fech = l.fech || { pv: {} }; l.fech.pv = l.fech.pv || {}; l.fech.tentativas = (l.fech.tentativas || 0) + 1; l.resultado = r; L.save(l);
   const nota = [];
@@ -4358,6 +4363,14 @@ L.tick = async () => {
   // v0.5: leilão automático (sorteia o próximo quando não tem leilão em andamento)
   if (L.auto().ligado) { const a = await L.autoTick(); if (a) return a; }
   const c = L.cfg(), l0 = L.log(), fimT = new Date(c.fim).getTime();
+  // v3.53: leilão sorteado que nunca abriu. Antes, no horário do fim, o vigia lia o grupo e postava "ENCERRADO" (leilão #4, 23/12)
+  if (L.nuncaAbriu(c, l0) && !l0.cancelado && (LEILAO_TRAVADO || Date.now() >= fimT)) return L.lock(async () => {
+    const l = L.log(), postou = !!(l.fech && l.fech.grupo); l.cancelado = now(); L.save(l); L.ev({ tipo: 'CANCELADO (nunca abriu)' });
+    // não conta como "foi a leilão e ficou sem lance"
+    const H = L.hist(); for (const k in H) { H[k] = H[k].filter(x => x.n !== c.n); if (!H[k].length) delete H[k]; } localStorage.malori_leilao_hist = JSON.stringify(H);
+    await L.pv(`🤖 Leilão #${c.n} cancelado: ele estava sorteado, mas nunca abriu.` + (postou ? ' O aviso de "encerrado" que saiu no grupo foi erro meu, pode apagar.' : ' Não postei nada no grupo.'));
+    return 'cancelado'; });
+  if (l0.cancelado) return 'cancelado';
   if (l0.fech && l0.fech.ok) {
     const f = l0.fech;
     if (f.pagPedido && !f.pagAprovado && Date.now() - (f.pagPedidoTs || 0) < 3 * 864e5) {
@@ -4369,7 +4382,6 @@ L.tick = async () => {
     }
     return 'fechado';
   }
-  if (l0.cancelado) return 'cancelado';
   // v0.4: postagem (spoiler / aviso / abertura). Enquanto a abertura não termina, o vigia não lê.
   if (c.postar && !l0.encerrado && Date.now() < fimT) { const a = await L.agenda(); if (a) return a; }
   // encerrado: tenta fechar (se ainda dentro da janela) e não lê mais nada
@@ -5499,7 +5511,7 @@ quandoPronto(()=>parte('Atualização',()=>{
 const W=U,RAW='https://raw.githubusercontent.com/gabmaloristore-ops/malori-whatsapp/main/malori-whatsapp-codigo.js',K='malori_atualiza';
 // v2.90: a versão "rodando" vem do próprio cabeçalho (@version) que o carregador 4.0 leu; o número fixo abaixo é só reserva.
 // (10/12: a v2.89 subiu o @version mas esqueceu este número → achava que estava velha e recarregava sem parar.)
-let AQUI='3.52';{const cc=(U.__maloriCarregador||{}).codigo;if(cc&&cc!=='?')AQUI=cc;}
+let AQUI='3.53';{const cc=(U.__maloriCarregador||{}).codigo;if(cc&&cc!=='?')AQUI=cc;}
 const sleep=x=>new Promise(r=>setTimeout(r,x));
 const jg=()=>{try{return JSON.parse(localStorage[K]||'{}')}catch(e){return {}}},js=o=>{try{localStorage[K]=JSON.stringify(o)}catch(e){}};
 const num=v=>String(v||'0').split('.').map(x=>parseInt(x)||0),maior=(a,b)=>{const x=num(a),y=num(b);for(let i=0;i<Math.max(x.length,y.length);i++){if((x[i]||0)!==(y[i]||0))return (x[i]||0)>(y[i]||0);}return false;};
