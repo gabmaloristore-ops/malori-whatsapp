@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         malori TCG · WhatsApp (tudo num script só)
 // @namespace    malori-tcg
-// @version      3.50
+// @version      3.51
 // @description  Todos os scripts do WhatsApp da malori TCG num arquivo só: Núcleo (um por vez, /pausa, /status, /cmd), spoiler + Pix/envio + dados de envio, ajuste Pix/frete, lista de clientes, status na planilha, leilão automático, ofertas do grupo (10h, 15h, 19h), Caça Pokémon e /kdpkm.
 // @match        https://web.whatsapp.com/*
 // @grant        GM_xmlhttpRequest
@@ -25,6 +25,7 @@
 // v2.76 (09/12/2026): abrir conversa — se a busca pelo nome inteiro não acha (emoji, "/" no nome, ex.: "🌊 Mar de Cartas/Grifo Geek", "VIT STORE TCG 💎🔥"), busca pelo pedaço de texto do nome e confere pelo título.
 // v2.75 (09/12/2026): atualização sem o Tampermonkey checar — o script instalado vira um carregador (v3.0) que puxa este arquivo (malori-whatsapp-codigo.js) por @require; com "Recursos externos → Intervalo de atualizações: Sempre" no Tampermonkey, a versão nova entra na próxima recarga.
 // v2.74 (09/12/2026): divulgação — no dia da live, a live passa na frente do leilão; VIT, PJ (2 posts/dia) e Biludo (até 5) recebem live E o outro tema no mesmo dia.
+// v3.51 (23/12/2026): pedido de avaliação: quando o pacote dos Correios consta como entregue (aba Vendas ou SuperFrete), o cliente recebe a mensagem no privado, uma vez por pacote. /avaliar fulano manda na hora; chavinha no menu e /pausa avaliacao.
 // v3.50 (22/12/2026): com o menu aberto o script não começa nada novo (nem troca de conversa, nem recarrega); volta ao fechar o menu ou depois de 5 min sem mexer. Leilão rodando não espera. O menu mostra quem está usando a tela agora.
 // v3.49 (22/12/2026): cadastro pelo menu acompanha a conversa aberta (dá pra abrir o cadastro antes ou depois da conversa) e avisa quando a pessoa já é cliente.
 // v3.48 (22/12/2026): grupo parceiro que muda de nome continua sendo achado (guarda o código do grupo); no menu dá pra escolher o grupo quando não achar.
@@ -177,7 +178,7 @@ const __corpo=function(){
 
 const U=typeof unsafeWindow!=='undefined'?unsafeWindow:window;
 if(U.__maloriTudo)return;
-const TUDO=U.__maloriTudo={versao:((U.__maloriCarregador||{}).codigo)||'3.50',partes:{}};
+const TUDO=U.__maloriTudo={versao:((U.__maloriCarregador||{}).codigo)||'3.51',partes:{}};
 const parte=(nome,fn)=>{try{fn();TUDO.partes[nome]='ok';}catch(e){TUDO.partes[nome]='ERRO: '+e;try{console.error('[malori] parte '+nome+' falhou',e);}catch(x){}}};
 // v2.13: nome que aparece no GRUPO = só o primeiro nome ("Bruna trubby 0770 Ramos" → "Bruna"; "~ João" → "João"; só número → reserva)
 const pNome=(n,reserva)=>{if(n==='Você')return 'Gabriel';const w=String(n||'').replace(/^[~\s]+/,'').split(/\s+/).map(x=>x.replace(/[^\p{L}'-]/gu,'')).find(x=>x.length>=2);return w?w[0].toUpperCase()+w.slice(1).toLowerCase():(reserva||'Alguém');};
@@ -340,7 +341,7 @@ const ms=W.__ms=W.__ms||{};
 ms.__nucleo=true;
 const PRIO={nucleo:0,leilao:1,spoiler:2,pix:3,kdpkm:4,caca:4};
 const MAXMIN={nucleo:15,leilao:90,spoiler:10,pix:5,kdpkm:8,caca:12};
-const NOME={nucleo:'núcleo',leilao:'leilão',sorteio:'sorteio automático do leilão',spoiler:'spoiler',pix:'Pix/envio',kdpkm:'jogo /kdpkm',liga:'/liga nos grupos',caca:'Caça Pokémon',divulga:'divulgação nos parceiros',oferta:'ofertas do grupo',boasvindas:'boas-vindas',avisos:'avisos da apostila (Krav Maga)',atualiza:'aviso de atualização'};
+const NOME={nucleo:'núcleo',leilao:'leilão',sorteio:'sorteio automático do leilão',spoiler:'spoiler',pix:'Pix/envio',kdpkm:'jogo /kdpkm',liga:'/liga nos grupos',caca:'Caça Pokémon',divulga:'divulgação nos parceiros',oferta:'ofertas do grupo',boasvindas:'boas-vindas',avaliacao:'pedido de avaliação',avisos:'avisos da apostila (Krav Maga)',atualiza:'aviso de atualização'};
 const DESEJO_MS=45000; // quem pediu a tela e não conseguiu fica na fila por 45 s (renova a cada tentativa)
 const agora=()=>Date.now();
 const sleep=x=>new Promise(r=>setTimeout(r,x));
@@ -363,8 +364,8 @@ const naFrente=(dono,prio)=>{const t=agora();for(const d of Object.keys(N.desejo
 N.pausa=()=>{const p=jget('malori_nucleo_pausa',null);if(p&&p.ate>agora())return p;if(p)localStorage.removeItem('malori_nucleo_pausa');return null;};
 N.pausado=()=>!!N.pausa()||!!(W.__menu&&W.__menu.segura&&W.__menu.segura()); // v3.50: menu aberto também segura
 // v1.2: pausa por parte. {dono:{desde,ate(null = até /volta),via}}
-const ALIAS={avisos:'avisos',apostila:'avisos',krav:'avisos',kravmaga:'avisos',boasvindas:'boasvindas',liga:'liga',leilao:'leilao',leiloes:'leilao',divulga:'divulga',divulgacao:'divulga',parceiros:'divulga',oferta:'oferta',ofertas:'oferta',spoiler:'spoiler',pix:'pix',envio:'pix',auto:'sorteio',sorteio:'sorteio',sorteioauto:'sorteio',leilaoauto:'sorteio',automatico:'sorteio',caca:'caca',cacapokemon:'caca',kdpkm:'kdpkm',jogo:'kdpkm',quemeessepokemon:'kdpkm'};
-N.PARTES=['leilao','sorteio','divulga','oferta','spoiler','pix','caca','kdpkm','liga','boasvindas','avisos'];
+const ALIAS={avaliacao:'avaliacao',avaliacoes:'avaliacao',avaliar:'avaliacao',avisos:'avisos',apostila:'avisos',krav:'avisos',kravmaga:'avisos',boasvindas:'boasvindas',liga:'liga',leilao:'leilao',leiloes:'leilao',divulga:'divulga',divulgacao:'divulga',parceiros:'divulga',oferta:'oferta',ofertas:'oferta',spoiler:'spoiler',pix:'pix',envio:'pix',auto:'sorteio',sorteio:'sorteio',sorteioauto:'sorteio',leilaoauto:'sorteio',automatico:'sorteio',caca:'caca',cacapokemon:'caca',kdpkm:'kdpkm',jogo:'kdpkm',quemeessepokemon:'kdpkm'};
+N.PARTES=['leilao','sorteio','divulga','oferta','spoiler','pix','caca','kdpkm','liga','boasvindas','avaliacao','avisos'];
 N.parteDe=t=>ALIAS[String(t||'').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g,'').replace(/[^a-z]/g,'')]||null;
 N.pausas=()=>{const p=jget('malori_nucleo_pausas',{}),o={};let mudou=false;for(const d in p){if(p[d]&&(p[d].ate==null||p[d].ate>agora()))o[d]=p[d];else mudou=true;}if(mudou)jset('malori_nucleo_pausas',o);return o;};
 N.parado=d=>!!N.pausas()[d];
@@ -565,7 +566,7 @@ N.textoCmds=()=>['🤖 *Comandos dos scripts*','',
  '• /status · como estão os scripts',
  '• /pausa · /pausa 30min · /pausa 2h · pausa tudo (padrão 1 h)',
  '• /pausa caca · /pausa leilao 2h · para só uma parte (sem tempo = até /volta dela)',
- '   partes: leilao, sorteio (só o leilão automático: não sorteia leilão novo), divulga, oferta, spoiler, pix, caca, kdpkm, liga, boasvindas, avisos (Krav Maga)',
+ '   partes: leilao, sorteio (só o leilão automático: não sorteia leilão novo), divulga, oferta, spoiler, pix, caca, kdpkm, liga, boasvindas, avaliacao, avisos (Krav Maga)',
  '   no PC dá pra clicar: botão 🎴 na tela do WhatsApp Web',
  '• /volta caca · religa só essa parte',
  '• /volta · religa tudo',
@@ -584,6 +585,7 @@ N.textoCmds=()=>['🤖 *Comandos dos scripts*','',
  '• /cobranca · lista no seu PV quem ainda não pagou os leilões (aba Leilões). No último dia do prazo eu lembro sozinho.',
  '• /cobrar 2 (nº da lista) · /cobrar fulano · /cobrar todos · monta a mensagem de cobrança e manda a prévia no seu PV; /cobrar ok manda pro cliente',
  '• /guardado fulano · manda pro cliente o que está guardado pra ele (· /guardado fulano ver só pra você)',
+ '• /avaliar fulano · pede a avaliação pro cliente agora (entrega dos Correios eu peço sozinho; use pra Uber ou em mãos)',
  '• /nome 1234 Fulano · dá o nome do cliente novo que entrou como "cliente 1234" (salva o contato e troca na planilha)',
  '• /liga nome código idioma [estado] · nome, menor preço da Liga (e do site, -10%) e foto · ex.: /liga Charizard ex 125/197 pt',
  '   (também funciona no Trubby x Malori e no MALORI TCG: qualquer um manda e eu respondo no grupo, sem preço do site, avisando se tem na loja · /pausa liga desliga nos grupos)',
@@ -3968,6 +3970,70 @@ L.guardadoTick = async () => {
       const num = await H.pvNumero(c.zap, g.txt); L.ev({ tipo: 'GUARDADO enviado', cli: c.apelido });
       await L.pv(`🤖 Mandei pro ${c.apelido} (${num || c.zap}) o que está guardado ✅\n` + g.itens.map(x => '• ' + x).join('\n') + (g.total ? '\nTotal: ' + sfBrl(g.total) : '')); return 'guardado: enviado';
     } catch (x) { await L.pv('🤖 Guardado: ' + x); return 'guardado: erro'; } }); };
+// ===== v3.51 (23/12/2026): pedido de avaliação quando o pacote é entregue =====
+// De onde vem a entrega: aba Vendas (Entrega = "entregue" e código dos Correios em Envio / rastreio) e as etiquetas feitas aqui, pela SuperFrete.
+// malori_aval = { ini, v: { código: quando }, cli: { apelido: quando pediu }, tent: { código: tentativas } }
+const AV_K = 'malori_aval', AV_COD = /[A-Z]{2}\d{9}[A-Z]{2}/g, AV_DIAS = 7, AV_MAX = 4;
+const avKey = q => semAc(q).replace(/~/g, '').trim();
+L.avalGet = () => { const o = jLS(AV_K, {}); return { ini: o.ini || 0, v: o.v || {}, cli: o.cli || {}, tent: o.tent || {}, semLer: o.semLer || '' }; };
+L.avalSet = o => { localStorage[AV_K] = JSON.stringify(o); };
+L.avalTexto = c => { const Pn = sfPrimeiro(c.apelido) || sfPrimeiro(c.nome);
+  return ['🤖 _Mensagem automática da malori TCG_', '', `Fala${Pn ? ', ' + Pn : ''}! Vi aqui que seu pacote chegou 📦🔥`, '', 'Topa deixar uma avaliação? É só escrever do seu jeito: uma frase sobre a compra e uma nota de 1 a 5. A gente faz o resto e coloca no site 😉', '',
+    'Você pode:', '👉 responder aqui mesmo no meu PV, ou', '👉 copiar sua avaliação e postar no grupo com uma foto', '', '🎁 Postando no grupo *COM FOTO*, você garante os 5% de desconto na próxima compra pelo site.', '',
+    '📸 A foto pode ser do que chegou, da abertura ou do hit.', '', 'No site vai só seu primeiro nome com a inicial do sobrenome. Valeu! 🙏'].join('\n'); };
+// linhas da Vendas já entregues, com código. O filtro da aba esconde as entregues: se o CSV normal vier sem elas, lê pelo outro caminho
+L.avalPlanilha = async () => {
+  for (const url of [SF_BASE + '614636644', SF_BASE.replace('export?format=csv&gid=', 'gviz/tq?tqx=out:csv&headers=0&gid=') + '614636644']) {
+    const t = await gmText(url + '&t=' + Date.now()); if (/^\s*<!DOCTYPE|<html/i.test(t)) throw 'o Google pediu login';
+    const out = []; for (const r of csvParse(t)) if (r[1] && semAc(r[9]) === 'entregue') for (const cod of String(r[10] || '').toUpperCase().match(AV_COD) || []) if (!out.some(x => x.cod === cod)) out.push({ cod, cli: String(r[1]).trim() });
+    if (out.length) return out; }
+  return []; };
+// etiquetas feitas pelo /etiqueta que a SuperFrete diz que foram entregues (até 40 dias)
+L.avalSuperFrete = async () => {
+  const out = []; if (!localStorage.malori_sf_token) return out;
+  for (const e of L.sfPend()) { if (!e.fim || /cancel|expirou/i.test(e.fim) || Date.now() - e.ts > 40 * 864e5) continue;
+    if (!e.entregue) { const i = await L.sf('GET', '/order/info/' + e.id); if (!i || !(/^(delivered|entregue)$/i.test(String(i.status || '')) || i.delivered_at)) continue;
+      e.entregue = String(i.tracking || e.rastreio || e.id).toUpperCase(); const p = L.sfPend(), x = p.find(y => y.id === e.id); if (x) { x.entregue = e.entregue; L.sfSetPend(p); } }
+    out.push({ cod: e.entregue, cli: e.cli }); }
+  return out; };
+L.avalManda = async (c, cods) => { const H = W.__hidetag; if (!H || !H.pvNumero || !H.ok()) throw 'o envio pelo WhatsApp não está pronto (recarrega a página)'; if (!String(c.zap || '').replace(/\D/g, '')) throw c.apelido + ' está sem WhatsApp na aba Clientes';
+  const num = await H.pvNumero(c.zap, L.avalTexto(c)), o = L.avalGet(); o.cli[avKey(c.apelido)] = Date.now(); for (const k of cods) { o.v[k] = Date.now(); delete o.tent[k]; } L.avalSet(o);
+  L.avalAvisaMesa(c.apelido, cods); L.ev({ tipo: 'AVALIAÇÃO pedida', cli: c.apelido }); return num || c.zap; };
+// a mesa de Separação lê essa linha e para de pedir a mensagem de avaliação no card
+L.avalAvisaMesa = (cli, cods) => { for (const k of cods.length ? cods : ['']) L.filaPlanilha(`Avaliacao;${String(cli).replace(/[|\n]/g, '/')}|${k}|${new Date().toISOString()}`); };
+L.avalTick = async () => {
+  const p = L.previaSelf ? L.previaSelf() : [], cmd = p.find(x => /^\s*\/avalia(r|cao|ção)(\s|$)/i.test(x));
+  if (cmd) { const sig = cmd + '@' + (p.find(x => /^\d{1,2}:\d{2}$/.test(x)) || '');
+    if (sig !== localStorage.malori_aval_sig) { localStorage.malori_aval_sig = sig; L.ev({ tipo: 'COMANDO', cmd }); const arg = cmd.replace(/^\s*\/\S+\s*/, '').trim();
+      return L.lock(async () => { try {
+        if (!arg) { await L.pv('🤖 *Avaliação*\n• Pacote dos Correios entregue: eu peço a avaliação sozinho, das 9h às 21h.\n• /avaliar fulano · pede agora (entrega em mãos, Uber...)\n• /pausa avaliacao · desliga'); return 'avaliação: ajuda'; }
+        const cs = L.sfAchar(await L.sfClientes(), arg); if (!cs.length) throw `não achei "${arg}" na aba Clientes`; if (cs.length > 1) throw `"${arg}" bate com ${cs.length} clientes: ${cs.slice(0, 6).map(c => c.apelido).join(', ')}.`;
+        const num = await L.avalManda(cs[0], []); await L.pv(`🤖 Pedi a avaliação pro ${cs[0].apelido} (${num}) ✅`); return 'avaliação: enviada'; }
+        catch (x) { await L.pv('🤖 Avaliação: ' + x); return 'avaliação: erro'; } }); } }
+  const agora = Date.now(), h = new Date().getHours(); if (agora - (L.avalUlt || 0) < 10 * 60000) return null;
+  const off = !!(W.__nucleo && W.__nucleo.parado && W.__nucleo.parado('avaliacao')); if (!off && (h < 9 || h >= 21)) return null; L.avalUlt = agora;
+  let o = L.avalGet(), ent; const comSF = !o.ini || agora - (L.avalSfUlt || 0) > 3 * 3600e3;
+  try { ent = await L.avalPlanilha(); } catch (e) { L.ev({ tipo: 'avaliação: não li a planilha', msg: String(e) }); return null; }
+  if (comSF) try { ent.push(...(await L.avalSuperFrete()).filter(x => !ent.some(y => y.cod === x.cod))); L.avalSfUlt = agora; } catch (e) { L.ev({ tipo: 'avaliação: SuperFrete', msg: String(e) }); if (!o.ini) return null; }
+  o = L.avalGet();
+  // 1ª vez: o que já estava entregue antes não recebe mensagem
+  if (!o.ini) { if (!ent.length) { const d = new Date().toDateString(); if (o.semLer !== d) { o.semLer = d; L.avalSet(o); await L.lock(() => L.pv('🤖 ⚠️ Avaliação: não achei nenhuma venda entregue com código dos Correios na aba Vendas, então ainda não estou pedindo avaliação sozinho.')); } return null; }
+    o.ini = agora; for (const x of ent) o.v[x.cod] = agora; L.avalSet(o); L.ev({ tipo: 'avaliação: ligada', jaEntregues: ent.length }); return null; }
+  const novos = ent.filter(x => !o.v[x.cod]); if (!novos.length) return null;
+  const marca = xs => { const q = L.avalGet(); for (const x of xs) { q.v[x.cod] = Date.now(); delete q.tent[x.cod]; } L.avalSet(q); };
+  if (off) { marca(novos); return null; }
+  const quem = [...new Set(novos.map(x => avKey(x.cli)))];
+  // muita entrega de uma vez = a planilha foi mexida ou o filtro mudou: não sai mandando
+  if (quem.length > AV_MAX) { marca(novos); return L.lock(async () => { await L.pv(`🤖 ⚠️ Avaliação: apareceram ${quem.length} clientes entregues de uma vez, então não mandei pra ninguém. Se for pra pedir: ${quem.map(q => '/avaliar ' + q).join(' · ')}`); return 'avaliação: muitos'; }); }
+  L.avalUlt = agora - 8 * 60000; // tem mais gente ou precisa tentar de novo: volta em 2 min
+  const meus = novos.filter(x => avKey(x.cli) === quem[0]), cods = meus.map(x => x.cod), cli = meus[0].cli;
+  if (agora - (o.cli[quem[0]] || 0) < AV_DIAS * 864e5) { marca(meus); L.avalAvisaMesa(cli, cods); L.ev({ tipo: 'avaliação: já pedi faz pouco', cli }); return null; }
+  return L.lock(async () => {
+    let c; try { c = (await L.sfClientes()).find(x => avKey(x.apelido) === quem[0]); } catch (e) { L.ev({ tipo: 'avaliação: não li os clientes', msg: String(e) }); return 'avaliação: tento de novo'; }
+    if (!c || !String(c.zap || '').replace(/\D/g, '')) { marca(meus); await L.pv(`🤖 O pacote do *${cli}* foi entregue (${cods.join(', ')}), mas ele está sem WhatsApp na aba Clientes. Não pedi a avaliação. Preenche o número e manda /avaliar ${cli}`); return 'avaliação: sem zap'; }
+    try { const num = await L.avalManda(c, cods); await L.pv(`🤖 O pacote do *${c.apelido}* foi entregue (${cods.join(', ')}). Pedi a avaliação no PV dele (${num}) ✅`); return 'avaliação: enviada'; }
+    catch (x) { const q = L.avalGet(), n = (q.tent[cods[0]] || 0) + 1; q.tent[cods[0]] = n; L.avalSet(q); L.ev({ tipo: 'avaliação: falhou', cli, tentativa: n, msg: String(x) }); if (n < 3) return 'avaliação: tento de novo';
+      marca(meus); await L.pv(`🤖 ⚠️ O pacote do *${cli}* foi entregue, mas não consegui pedir a avaliação em 3 tentativas (${x}). Pra tentar de novo: /avaliar ${cli}`); return 'avaliação: erro'; } }); };
 // ===== v3.47 (22/12/2026): o que o menu 🎴 usa (a tela dele fica na parte "Menu na tela") =====
 // Nada aqui manda mensagem sozinho: quem manda é o clique de confirmação no menu.
 const mnPlano = () => { const dv = L.divGet(); if (dv.dia !== hojeKey()) throw 'o plano de hoje ainda não foi montado'; dv.plano = dv.plano || {}; return dv; };
@@ -4024,6 +4090,8 @@ L.mn = {
   guardPrevia: async c => { const A = W.__auto, k = mnK8(c.zap), g = await L.guardadoTexto(c.apelido, k && A.CLIENTS[k] ? A.CLIENTS[k].s : null); if (!g.itens.length) throw 'não tem nada guardado pra ' + c.apelido; return g; },
   guardManda: (c, g) => L.lock(async () => { const H = U.__hidetag; if (!H || !H.ok()) throw 'o envio pelo WhatsApp não está pronto (recarrega a página)'; if (!soD(c.zap)) throw c.apelido + ' está sem WhatsApp na planilha';
     await H.pvNumero(c.zap, g.txt); L.ev({ tipo: 'GUARDADO enviado', cli: c.apelido }); await L.pv(`🤖 Mandei pro ${c.apelido} o que está guardado ✅ (pelo menu)\n` + g.itens.map(x => '• ' + x).join('\n')); return 'Mandei pro ' + c.apelido + ' ✅'; }),
+  avalPrevia: c => L.avalTexto(c),
+  avalManda: c => L.lock(async () => { const num = await L.avalManda(c, []); await L.pv(`🤖 Pedi a avaliação pro ${c.apelido} (${num}) ✅ (pelo menu)`); return 'Mandei pro ' + c.apelido + ' ✅'; }),
   fretePrevia: async c => { const d = soD(c.cep); if (d.length !== 8) throw c.apelido + ' está sem CEP na planilha'; if (!soD(c.zap)) throw c.apelido + ' está sem WhatsApp na planilha';
     delete localStorage.malori_sf_env; const t = await L.sfCotarTexto(d, c.apelido, null, { zap: c.zap, end: [c.end, c.cid, 'CEP ' + c.cep].filter(Boolean).join(' · ') }), pe = jL('malori_sf_env', null);
     if (!pe) throw String(t || 'não consegui cotar').replace(/^💰 Frete: /, ''); return { ts: pe.ts, texto: pe.txt, resumo: String(t).split('\n\n*Prévia')[0].replace(/\*/g, '') }; },
@@ -4272,6 +4340,7 @@ L.tick = async () => {
   { const cb = await L.cobrancaTick(); if (cb) return cb; } // v0.16.0
   { const et = await L.etiquetaTick(); if (et) return et; } // v0.18.0
   { const gd = await L.guardadoTick(); if (gd) return gd; } // v3.07
+  { const av = await L.avalTick(); if (av) return av; } // v3.51
   { const vd = await L.vendaTick(); if (vd) return vd; } // v3.41
   { const nm = await L.nomeTick(); if (nm) return nm; } // v3.29
   { const px = await L.pixTick(); if (px) return px; } // v3.30
@@ -5160,7 +5229,7 @@ const M=W.__menu={v:'2.0',aberto:false,tela:'inicio'};
 const ITENS=[
  ['Grupo da loja',[['oferta','Ofertas do grupo','3x por dia. Junto vai a divulgação do leilão no grupo.'],['boasvindas','Boas-vindas','Mensagem pra quem entra no grupo.']]],
  ['Parceiros',[['divulga','Divulgação nos parceiros','Posts do dia nos grupos parceiros.']]],
- ['Clientes no privado',[['pix','Pix e envio automático','Responde quem pede a chave ou o envio.']]],
+ ['Clientes no privado',[['pix','Pix e envio automático','Responde quem pede a chave ou o envio.'],['avaliacao','Pedido de avaliação','Quando os Correios entregam. Desligado, quem receber nesse tempo não ganha a mensagem.']]],
  ['Jogos e consultas',[['caca','Caça Pokémon','Pokémon que aparece no grupo.'],['kdpkm','Quem é esse Pokémon','O jogo do /kdpkm.'],['liga','/liga nos grupos','Preço da Liga pra quem pedir.']]],
  ['Krav Maga',[['avisos','Avisos da apostila','Mensagens pros alunos. Desligado, elas esperam e saem quando você religar.']]]];
 const N=()=>W.__nucleo,L=()=>W.__leilao,O=()=>W.__ofertas,sleep=x=>new Promise(r=>setTimeout(r,x));
@@ -5344,7 +5413,8 @@ TELAS.cliente=['Cliente',async()=>{const vale=pedido(),cv=M.conversa();M.cvId=cv
  const gu=el('div',CARD+'white-space:pre-line','🛍️ Vendo o que está guardado…'),co=el('div',CARD+'white-space:pre-line','💰 Vendo os leilões…'),area=el('div');
  const nz=!so(cl.zap);
  c.append(cab,gu,co,linha(botao('Cotar frete',async()=>{const r=await M.faz('Cotando o frete',()=>l.fretePrevia(cl),{quieto:true,fala:false});if(r&&vale())confirma(area,r.r.resumo+`\n\nMandar pra ${cl.apelido}?`,'Mandar pro cliente',()=>M.faz('Mandando pra '+cl.apelido,()=>l.freteManda(cl,r.r.ts)),r.r.texto);},{cmd:'/frete '+cl.apelido}),
-  botao('Mandar o que está guardado',async()=>{const r=await M.faz('Montando a lista',()=>l.guardPrevia(cl),{solto:true,fala:false});if(r&&vale())confirma(area,nz?'Sem WhatsApp na planilha: completa o cadastro pra poder mandar.':`Mandar essa lista pra ${cl.apelido}?`,'Mandar pro cliente',()=>M.faz('Mandando pra '+cl.apelido,()=>l.guardManda(cl,r.r),{usaR:true}),r.r.txt);},{cmd:'/guardado '+cl.apelido})),
+  botao('Mandar o que está guardado',async()=>{const r=await M.faz('Montando a lista',()=>l.guardPrevia(cl),{solto:true,fala:false});if(r&&vale())confirma(area,nz?'Sem WhatsApp na planilha: completa o cadastro pra poder mandar.':`Mandar essa lista pra ${cl.apelido}?`,'Mandar pro cliente',()=>M.faz('Mandando pra '+cl.apelido,()=>l.guardManda(cl,r.r),{usaR:true}),r.r.txt);},{cmd:'/guardado '+cl.apelido}),
+  botao('Pedir avaliação',()=>confirma(area,nz?'Sem WhatsApp na planilha: completa o cadastro pra poder mandar.':`Pedir avaliação pra ${cl.apelido}?`,'Mandar pro cliente',()=>M.faz('Mandando pra '+cl.apelido,()=>l.avalManda(cl),{usaR:true}),l.avalPrevia(cl)),{cmd:'/avaliar '+cl.apelido})),
   area,el('div',FRACO,'Etiqueta, pelo chat: /etiqueta '+cl.apelido));corpo.replaceChildren(c);lugar();
  l.guardado(cl).then(g=>{gu.textContent=g.itens.length?'🛍️ Guardado:\n'+g.itens.map(x=>'• '+x).join('\n')+(g.total>0?'\nTotal: '+rs(g.total):'')+(g.falta>0.004?'\n❗ Falta pagar: '+rs(g.falta):g.total>0?'\n✅ Tudo pago':'')+(g.reservado>0?'\nReservado, falta pagar: '+rs(g.reservado):''):'🛍️ Nada guardado.';},e=>{gu.textContent='⚠️ Não consegui ler o que está guardado: '+erroTxt(e);}).then(()=>{if(vale())lugar();});
  l.cobAbertos().then(ls=>{const nn=t=>N().norm(t).replace(/~/g,'').trim(),m=ls.filter(x=>nn(x.quem)===nn(cl.apelido));if(!m.length){co.textContent='💰 Nenhum leilão em aberto.';return;}co.replaceChildren(el('div','',`💰 Leilões em aberto: ${rs(m[0].total)}\n`+m[0].cartas.map(x=>'• '+x).join('\n')),linha(botao('Ver cobrança',cobra(co,m[0].quem),{cmd:'/cobrar '+cl.apelido})));},e=>{co.textContent='⚠️ Não consegui ler os leilões: '+erroTxt(e);}).then(()=>{if(vale())lugar();});}];
@@ -5420,7 +5490,7 @@ quandoPronto(()=>parte('Atualização',()=>{
 const W=U,RAW='https://raw.githubusercontent.com/gabmaloristore-ops/malori-whatsapp/main/malori-whatsapp-codigo.js',K='malori_atualiza';
 // v2.90: a versão "rodando" vem do próprio cabeçalho (@version) que o carregador 4.0 leu; o número fixo abaixo é só reserva.
 // (10/12: a v2.89 subiu o @version mas esqueceu este número → achava que estava velha e recarregava sem parar.)
-let AQUI='3.50';{const cc=(U.__maloriCarregador||{}).codigo;if(cc&&cc!=='?')AQUI=cc;}
+let AQUI='3.51';{const cc=(U.__maloriCarregador||{}).codigo;if(cc&&cc!=='?')AQUI=cc;}
 const sleep=x=>new Promise(r=>setTimeout(r,x));
 const jg=()=>{try{return JSON.parse(localStorage[K]||'{}')}catch(e){return {}}},js=o=>{try{localStorage[K]=JSON.stringify(o)}catch(e){}};
 const num=v=>String(v||'0').split('.').map(x=>parseInt(x)||0),maior=(a,b)=>{const x=num(a),y=num(b);for(let i=0;i<Math.max(x.length,y.length);i++){if((x[i]||0)!==(y[i]||0))return (x[i]||0)>(y[i]||0);}return false;};
