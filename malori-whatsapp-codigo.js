@@ -1,0 +1,5707 @@
+// ==UserScript==
+// @name         malori TCG · WhatsApp (tudo num script só)
+// @namespace    malori-tcg
+// @version      3.43
+// @description  Todos os scripts do WhatsApp da malori TCG num arquivo só: Núcleo (um por vez, /pausa, /status, /cmd), spoiler + Pix/envio + dados de envio, ajuste Pix/frete, lista de clientes, status na planilha, leilão automático, ofertas do grupo (10h, 15h, 19h), Caça Pokémon e /kdpkm.
+// @match        https://web.whatsapp.com/*
+// @grant        GM_xmlhttpRequest
+// @grant        unsafeWindow
+// @connect      docs.google.com
+// @connect      googleusercontent.com
+// @connect      raw.githubusercontent.com
+// @connect      repositorio.sbrauble.com
+// @connect      ligapokemon.com.br
+// @connect      *
+// @run-at       document-start
+// @noframes
+// @updateURL    https://raw.githubusercontent.com/gabmaloristore-ops/malori-whatsapp/main/malori-whatsapp-tudo.user.js
+// @downloadURL  https://raw.githubusercontent.com/gabmaloristore-ops/malori-whatsapp/main/malori-whatsapp-tudo.user.js
+// ==/UserScript==
+// v2.81 (09/12/2026): foto da Liga em página de lista: só imagem de carta (pokemon_bkp/cd/), e o nome tem que estar DEPOIS da imagem (antes pegava o ícone da edição: Arceus/Uxie viraram ícone, Meloetta virou "BLK").
+// v2.80 (09/12/2026): /atualiza (ou /atualizar) no seu chat recarrega o WhatsApp na hora (com o carregador, a recarga já traz o código novo do GitHub).
+// v2.79 (09/12/2026): conferência da foto pela 1ª palavra do nome (Uxie LV.55 ↔ Uxie).
+// v2.78 (09/12/2026): leilão 0.16.1 — foto da Liga CONFERIDA: busca sem o que está entre parênteses no nome ("Nidorina (AR, 30th)" → "Nidorina") e só aceita a imagem se a página/lista da Liga for da carta com esse nome (antes vinha Eevee, Bouffalant, Ariados no lugar). Sem foto certa → a carta não entra no sorteio.
+// v2.77 (09/12/2026): leilão 0.16.0 — no último dia do prazo de pagamento (fim + 7 dias), lembrete no seu PV com quem ainda não pagou (aba Leilões da planilha).
+// v2.76 (09/12/2026): abrir conversa — se a busca pelo nome inteiro não acha (emoji, "/" no nome, ex.: "🌊 Mar de Cartas/Grifo Geek", "VIT STORE TCG 💎🔥"), busca pelo pedaço de texto do nome e confere pelo título.
+// v2.75 (09/12/2026): atualização sem o Tampermonkey checar — o script instalado vira um carregador (v3.0) que puxa este arquivo (malori-whatsapp-codigo.js) por @require; com "Recursos externos → Intervalo de atualizações: Sempre" no Tampermonkey, a versão nova entra na próxima recarga.
+// v2.74 (09/12/2026): divulgação — no dia da live, a live passa na frente do leilão; VIT, PJ (2 posts/dia) e Biludo (até 5) recebem live E o outro tema no mesmo dia.
+// v3.43 (22/12/2026): lista de clientes e endereços saíram do código; lê das abas Clientes zap e Clientes com o seu login do Google, sem link público.
+// v3.42 (22/12/2026): /venda (teste) entende "a custo" / "preço de custo".
+// v3.41 (22/12/2026): /venda no seu chat, em MODO TESTE — lê cliente + itens, acha os produtos no Estoque/cartas, mostra preço, estoque e lucro. Não grava nada.
+// v3.40 (22/12/2026): divulgação — quando o grupo não abre, o log guarda em que passo parou (busca, clique, topo da conversa, aviso na tela).
+// v3.39 (22/12/2026): /etiqueta — endereço sem vírgula ("Rua X 81 ap 52") separa certo número e complemento; "Santo André sp" vira cidade, não nome do cliente. Divulgação: com a janela do Chrome escondida, adia em vez de desistir.
+// v3.38 (22/12/2026): acha o seu chat pelo seu número (não pelo nome/tela) pra ler os comandos; grava diagnóstico da tela.
+// v3.37 (22/12/2026): comandos do seu chat lidos direto das mensagens (se a lista de conversas estiver fora da tela, ou se você mandar outra coisa logo depois, o /etiqueta não se perde) e passam na frente da divulgação; depois de erro na divulgação a tela é arrumada.
+// v3.36 (22/12/2026): /etiqueta não trava mais quando a busca da rua pelo CEP não responde (permissão do Tampermonkey pendente): espera 8 s e pede o endereço.
+// v3.35 (22/12/2026): /etiqueta de quem não está na aba Clientes (nome ou CEP), com cadastro incompleto ou sem valor → o script pede os dados no seu PV; você responde ali mesmo (junto ou separado), ele completa a rua pelo CEP, cadastra na planilha e cria a etiqueta. "cancela" desiste. Medida da caixa agora vale em qualquer lugar do comando.
+// v3.34 (21/12/2026): pedido do site — quando o cliente manda "Olá! Pedido na malori TCG: ..." no privado, o script lê (sem responder) e põe na fila da planilha ("Pedido;..."); o Apps Script malori-pedidos-do-site.gs cria a reserva e a mesa de Separação puxa.
+// v3.33 (20/12/2026): /guardado mostra o que falta pagar: item da Vendas com Pagamento ≠ pago (e de Vendas Cartas/Leilões) sai marcado "(falta pagar)" e a mensagem traz "Já pago" e "Falta pagar". Item "embalado" (caixa fechada, ainda não postada) também conta como guardado.
+// v3.32 (19/12/2026): LEILÃO TRAVADO (automático, spoiler, abertura e /iniciarleilao) até revisar o estoque — leilão #3 vendeu cartas que não estavam em estoque.
+// v3.31 (19/12/2026): etiqueta da SuperFrete com rastreio → manda "Rastreio;cliente|código|serviço|preço" pra aba Dados do script; a mesa de separação põe o rastreio no card e na aba Vendas sozinha.
+// v3.30 (19/12/2026): Pix recebido — o Apps Script da planilha lê o e-mail do Nubank (encaminhado do Hotmail pro Gmail), acha o cliente pelo nome de quem pagou, dá baixa no que ele deve (parcial ou a mais também) e deixa a mensagem na aba "Pix recebidos"; o script manda no PV do cliente ("Recebi seu Pix de R$ X… faltam R$ Y / sobraram R$ Z") e te avisa no PV. Pix sem dono: escreva o cliente na coluna D da aba.
+// v3.29 (19/12/2026): quem arrematou no leilão e não está na aba Clientes vira cliente sozinho no fechamento: nome do perfil + 4 últimos dígitos ("Gabriel 2184"), contato salvo no WhatsApp (só se ainda não estiver salvo; nada é apagado) e linha "Cliente;" pra planilha (o Apps Script "cadastro automático" põe no fim da aba Clientes, já ligado às compras do leilão). Nome esquisito → entra como "cliente 1234" e o script pergunta o nome no PV; a resposta (ou /nome 1234 Fulano) troca o nome e salva o contato.
+// v3.28 (19/12/2026): avisos da apostila saem pelos módulos do WhatsApp (pvNumero, igual às cobranças do leilão): sem recarregar e funciona com leilão rodando. O link com recarga fica só de reserva.
+// v3.27 (19/12/2026): /avisos mostra o motivo do último ciclo e o log; leitura da planilha com limite de 45 s.
+// v3.26 (19/12/2026): avisos da apostila — limite do dia só segura até amanhã (não para tudo); só envia se a página abriu mesmo pelo link do número; envio travado no meio vira erro em 6 min.
+// v3.25 (19/12/2026): parte nova "Avisos da apostila": manda no WhatsApp os avisos da Apostila Revans que caem na planilha "Apostila Revans - Avisos WhatsApp" (um por vez, 20–40 s, limite 30/dia, para em QR/bloqueio). /avisos e /avisos volta no seu chat.
+// v3.24 (19/12/2026): /frete (e /cotar) aceita caixa no fim: /frete 09230660 50x30x10 1kg · /frete fulano 30x20x10 500g · /frete fulano lacrado (caixa salva). Peso em kg ou g; sem peso usa 1 kg.
+// v3.23 (19/12/2026): /guardado (e a resposta automática "o que tenho guardado?") também lê a aba Reservas: itens com status "reservado" aparecem marcados "(reservado, falta pagar)" e com o total separado. Eles NÃO entram no valor da declaração da etiqueta.
+// v3.22 (18/12/2026): divulgação nos parceiros não precisa mais do /divulga ok — a prévia continua chegando no seu PV e os posts liberam sozinhos 30 min depois, se você não cancelar. /divulga ok libera na hora · /divulga vit cancelar tira um grupo · /divulga cancelar (sozinho) cancela a divulgação de hoje toda.
+// v3.21 (15/12/2026): /horario N <quando> [duração] no seu chat — muda o horário do leilão preparado que ainda não abriu (ex.: /horario 7 sexta 21h · /horario 7 amanha 20h 2h · /horario 7 agora 30min). Mantém a duração se não disser outra, recalcula o spoiler e pede o /ok de novo.
+// v3.20 (15/12/2026): /leilao (ou /verleilao) no seu chat — mostra o leilão preparado: grade das cartas (imagem) + resumo com status, horários, lance → arremate de cada carta, custo/lucro, totais e o próximo passo. Nada vai pro grupo.
+// v3.19 (15/12/2026): /liga também nos grupos Trubby x Malori e MALORI TCG — qualquer pessoa manda, o script responde no grupo (mensagem automática, primeiro nome de quem pediu, sem preço do site, avisa se tem na loja). Limite: 1 pedido a cada 30 s por pessoa, 30 por hora. /pausa liga desliga.
+// v3.18 (15/12/2026): /liga — Normal/Foil/Reverse só separa em carta comum/incomum/rara; ex, full art, ilustração etc. sai num preço só ("Carta"). Acentos no nome da edição (Her&oacute;is → Heróis).
+// v3.17 (15/12/2026): /frete mandar — acompanha a resposta do cliente pela conversa em que a cotação acabou de ser enviada (antes procurava pelo número e não achava conversas com id novo do WhatsApp, "Não achei a conversa dele na lista").
+// v3.16 (15/12/2026): /liga só com o código vale (/liga 125/197 pt) quando o código é de uma carta só; preço escondido no idioma → mostra o menor visível nesse idioma ao lado do geral.
+// v3.15 (15/12/2026): /liga nome código idioma [estado] no seu chat → foto, edição, quantos anúncios tem no idioma/estado e o menor preço da Liga (+ preço do site, -10%). Sem anúncio no idioma/estado → "preço a combinar".
+// v3.14 (14/12/2026): atualização — recarrega sem o aviso "Quer atualizar o site?" do WhatsApp (a página ficava parada esperando clique).
+// v3.13 (14/12/2026): /cobrar — depois do aviso de prazo do leilão, /cobrar 2 (nº da lista), /cobrar fulano ou /cobrar todos monta a mensagem de cobrança (só o que falta, com o prazo) e manda a PRÉVIA no seu PV; /cobrar ok manda no privado do cliente + chave Pix separada. A lista do /cobranca e do lembrete agora vem numerada.
+// v3.12 (14/12/2026): frete/etiqueta mais simples e só Correios (Mini Envios, PAC, SEDEX). /frete fulano cota (ou /frete CEP) · /frete mandar manda a cotação pro cliente · /etiqueta fulano [pac|sedex|mini] [valor] cria (valor = sacolinha se não passar) · /etiqueta mandar [fulano] [cobrar] avisa o cliente. Cliente que pede Loggi/Jadlog/J&T recebe aviso automático de que é só Correios.
+// v3.11 (12/12/2026): /encerrar não diz mais "todas as cartas foram arrematadas" no resultado (essa frase só sai quando todas foram mesmo).
+// v3.10 (12/12/2026): /encerrar N encerra o leilão que está rodando antes do horário (o vigia lê os votos uma última vez e fecha normal: resultado, planilha, cobranças).
+// v3.09 (11/12/2026): tira o "teste rápido" de leilão que tinha sobrado do teste de 28/11 (sorteava um leilão TESTE de 10 min quando o leilão atual era cancelado). Só volta se for ligado de propósito.
+// v3.08 (11/12/2026): CORREÇÃO: com o sorteio automático pausado (/pausa sorteio), o leilão já sorteado não abria nem avisava (a pausa travava a abertura e depois o leilão era cancelado). Agora a pausa só impede sortear um novo.
+// v3.07 (11/12/2026): o cliente pergunta no PV o que tem guardado ("o que tenho guardado?", "minha sacolinha"...) e recebe a lista na hora (só se achar algo no nome dele; senão só avisa você). Comando no seu PV: /guardado fulano (manda pro cliente) · /guardado fulano ver (só pra você).
+// v3.06 (11/12/2026): etiqueta paga avisa em até 1 min (nas primeiras 3 h depois de criada); link do PDF em A6 (térmica) + A4.
+// v3.05 (11/12/2026): /etiqueta aceita loggi e jadlog (ex.: /etiqueta fulano 100 loggi); cotação também mostra Loggi quando a conta tiver.
+// v3.04 (11/12/2026): muito mais formas de pedir frete/envio ("quanto pra mandar", "frete pro meu cep", "me manda as cartas", "pode postar", "fecha o envio"...) e Pix ("quanto te devo", "fecha a conta", "como te pago", "me passa o total", "qual o cnpj"...).
+// v3.03 (10/12/2026): frete mais limpo — cliente com endereço salvo que pede envio recebe UMA mensagem (o que vai no pacote + endereço + opções de frete) só depois do seu /etiqueta ok; sacolinha soma como a aba Clientes zap (sacolinha/separado + leilão); caixa "lacrado" se tiver lacrado; mesmo nome (apelido) em todas as mensagens.
+// v3.02 (10/12/2026): pedido de envio curto também conta ("Envio", "Faz envio", "faz o envio", "e o envio?", "pode mandar").
+// v3.01 (10/12/2026): quando o cliente escolhe o frete, o script cria a etiqueta sozinho no carrinho da SuperFrete; declaração = soma da sacolinha dele (abas Vendas e Vendas Cartas). Pagamento continua com você.
+// v3.00 (10/12/2026): depois que a cotação vai pro cliente, se ele responder o serviço ("prefiro sedex", "pac", "mini"), chega aviso no seu PV com o comando da etiqueta pronto.
+// v2.99 (10/12/2026): a cotação de frete que chega no seu PV vem com /etiqueta ok → manda a cotação pro cliente (mensagem automática, ele escolhe o serviço).
+// v2.98 (10/12/2026): quando o cliente pede envio (com endereço salvo) ou manda os dados com CEP, o script cota na SuperFrete (PAC, Mini Envios, SEDEX) e manda a cotação no SEU PV (teste; ainda não vai pro cliente).
+// v2.97 (10/12/2026): chave Pix SEMPRE numa mensagem separada, sozinha (resposta automática de Pix, PV do arrematante do leilão e /etiqueta enviar ... valor), pra copiar fácil.
+// v2.96 (10/12/2026): /etiqueta enviar funciona sem rastreio (ex.: /etiqueta enviar fulano valor pra cobrar o frete antes de postar); a mensagem avisa que o código vem depois.
+// v2.95 (10/12/2026): resposta automática de Pix/envio também pra quem está no grupo MALORI TCG (ex.: arrematou no leilão), mesmo sem cadastro na aba Clientes.
+// v2.94 (10/12/2026): /etiqueta enviar fulano valor → a mensagem leva o valor do frete (preço da etiqueta, ou /etiqueta enviar fulano valor 25) e a chave Pix. Sem "valor" vai só o rastreio.
+// v2.93 (10/12/2026): /etiqueta enviar fulano → prévia no seu PV da mensagem automática com o rastreio; /etiqueta ok manda no privado do cliente (número da aba Clientes).
+// v2.92 (10/12/2026): /etiqueta — caixas com nome (/etiqueta caixa lacrado 10x15x20 0.5; depois /etiqueta fulano 300 lacrado) ou medidas no fim do comando. 2x11x16 0.1 continua o padrão das cartas.
+// v2.91 (10/12/2026): leilão 0.18.0 — /etiqueta: cria etiqueta da SuperFrete no carrinho (API oficial) com dados da aba Clientes e declaração de conteúdo; não paga; avisa rastreio + PDF depois de paga.
+// v2.90 (10/12/2026): conserta o loop de recarga — a v2.89 tinha @version 2.89 mas AQUI/versao 2.88. Agora a versão rodando vem do @version lido pelo carregador 4.0.
+// v2.89 (10/12/2026): divulgação — + parceiro Kingdom TCG Store (grupo MERCADO DO REINO da comunidade), 1x/dia, leilão e nosso grupo.
+// v2.88 (10/12/2026): /divulga refazer — refaz o plano de divulgação de hoje dos grupos que ainda não receberam (ex.: plano feito sem leilão, agora tem). Prévia nova + /divulga ok.
+// v2.87 (10/12/2026): /pausa sorteio (ou /pausa auto) para só o sorteio do leilão automático; o leilão que já existe continua normal. /volta sorteio religa.
+// v2.86 (10/12/2026): leilão 0.17.2 — o automático vai pro grupo MALORI TCG (não mais Trubby x Malori). O leilão atual, se ainda não teve spoiler, muda junto.
+// v2.85 (10/12/2026): leilão 0.17.1 — o automático começa sempre 3 dias depois do sorteio, às 20h (sorteio + prévia às 10h; spoiler 2 dias antes do início). Não usa mais terça/sexta.
+// v2.84 (09/12/2026): checa o GitHub a cada 5 min (era 30) e, se recarregou e a versão não entrou, tenta de novo em 10 min (era 30). /atualiza e /atualizar funcionam (a v2.79 só entendia /atualizar). A busca-e-roda da v2.83 foi tirada (CSP do WhatsApp bloqueia eval).
+// v2.82 (09/12/2026): leilão 0.17.0 — foto da carta vem primeiro do SITE (cópia no GitHub fotos/cartas + indice.json), Liga só se o site não tiver.
+// v2.73 (09/12/2026): leilão 0.15.0 — automático sai VALENDO; /iniciarleilao aceita idioma (chines, ingles, japones, portugues) e faixa de lance (-20% +10%).
+// v2.72 (08/12/2026): divulgação — Rota 16 TCG só até as 18h.
+// v2.71 (08/12/2026): atualização — no máximo 4 recargas enquanto o Tampermonkey não instala (antes recarregava a cada versão nova); depois avisa no PV.
+// v2.70 (07/12/2026): caça — /spawnpkm malori solta um Pokémon de teste no MALORI TCG (não salva captura nem pontos, não mexe no horário da próxima).
+// v2.69 (07/12/2026): revisão — divulgação vê pelos módulos se o grupo parceiro está fechado (só admins) e nem abre; "fechado" vai pra planilha 1x por dia;
+//   boas-vindas mandadas pelos módulos (sem abrir o grupo); fotos dos lacrados num arquivo separado no GitHub (script 1,7 MB → 0,4 MB, cópia no navegador);
+//   só guarda os registros dos 5 últimos leilões; /status mostra Boas-vindas, Leilão 3x/dia e Atualização; memória do Pix/envio não cresce sem limite.
+// v2.68 (07/12/2026): aviso "Mensagem automática" sempre no fim também nas mensagens mandadas pelos módulos (marcação oculta, respostas às cartas, PV do leilão).
+// v2.67 (07/12/2026): boas-vindas pra quem entra sem nome no perfil sai só "Bem-vindo(a)", sem nome.
+// v2.66 (07/12/2026): boas-vindas — quem entra no grupo é lido pelos eventos do WhatsApp (não depende mais do grupo estar aberto na tela; tinha gente ficando sem mensagem).
+// v2.65 (06/12/2026): pagamento do leilão chega no PV também de quem não está salvo nos contatos ("~ Nome") — acha a pessoa entre os participantes do grupo.
+// v2.64 (06/12/2026): encerramento do leilão no grupo só agradece e avisa que os arrematantes recebem no privado (sem lista de cartas).
+// v2.63 (06/12/2026): leilão — lembrete na metade marcando todos; faltando 1 h, responde a foto de cada carta sem lance ("Sem lance! Na Liga X e aqui a partir de Y"), sem marcar. Divulgação: LYF = "LYF CARDS 🌳🐸🦎" (nome exato).
+// v2.62 (06/12/2026): divulgação no Arremates só de segunda a sexta.
+// v2.61 (06/12/2026): datas do leilão dizem "HOJE"/"amanhã" quando é o caso; parceiro da divulgação é achado primeiro só entre grupos (contato com o mesmo nome não atrapalha — Giik House).
+// v2.60 (05/12/2026): "COMEÇA AQUI" do leilão responde a foto da carta 1 pelos módulos do WhatsApp (o menu Responder da tela não abria e saía sem citação).
+// v2.59 (05/12/2026): leilão — voto de contato NÃO salvo (nome + telefone no painel) fazia a leitura da carta falhar sempre; arremate e lances dessas cartas não eram vistos. Corrigido.
+// v2.58 (05/12/2026): mensagem de encerramento do leilão no grupo não lista mais as cartas sem lance (só no seu PV).
+// v2.57 (05/12/2026): se recarregou antes do Tampermonkey instalar a versão nova, tenta de novo a cada 30 min (até 4x), em vez de esperar 3 h.
+// v2.56 (05/12/2026): a recarga pra pegar versão nova não espera mais o leilão o dia todo; só segura de 45 min antes da abertura até o fechamento.
+// v2.55 (05/12/2026): teste da atualização automática + comando /atualizar (abre a tela de atualização do Tampermonkey, só com você no PC).
+// v2.54 (05/12/2026): marcação oculta — ofertas com @todos e avisos do leilão marcam todo mundo SEM o "@todos" no texto (parte nova "Marcação oculta"; se falhar, volta pro @todos). Primeira versão entregue pela atualização automática.
+// v2.53 (05/12/2026): atualização automática pelo Tampermonkey (GitHub gabmaloristore-ops/malori-whatsapp). Parte nova "Atualização": vê se tem versão nova no GitHub, recarrega o WhatsApp com a tela livre pra pegar a versão que o Tampermonkey instalou e avisa no PV.
+// v2.52 (05/12/2026): ofertas só com o que tem foto (lacrado com foto do site, carta com imagem achada na Liga). Fotos dos lacrados agora DENTRO deste script (pode apagar o script separado).
+// v2.51 (05/12/2026): divulgação: Nacc's Hub exige "hub" no nome (o contato "Victor naccs" também batia com "nacc" e o grupo era pulado).
+// v2.50 (05/12/2026): Ofertas do grupo (era script separado e parou de rodar desde 02/12) agora DENTRO do script único (parte "Ofertas do grupo" v1.3). /pausa oferta · /volta oferta. Aparece no /status e na planilha de status. Se o script separado de ofertas ainda estiver no Tampermonkey, DESLIGUE.
+// v2.49 (03/12/2026): boas-vindas reconhece "entrou usando UM link de convite" (antes só "o link") + comando /boasvindas Nome.
+// v2.48 (03/12/2026): boas-vindas: espera 30 s (antes 3 min) e fala do desconto exclusivo pra membros no site.
+// v2.47 (03/12/2026): boas-vindas automáticas no MALORI TCG (primeiro nome, junta quem entrar em até 3 min, ignora pedido pra entrar).
+// v2.46 (03/12/2026): a conferência de colagem da v2.42 recusava mensagens em que o "Aviso no fim" muda o 🤖 de lugar (Caça não anunciava captura nem fuga). Corrigido.
+// v2.45 (03/12/2026): nomes certos — LYF = grupo de leilão ("LEILÃO ... LYF CARDS", a comunidade antiga sumiu), Arremates = "💥 ARREMATES 💥 Resultados", Amourah = "Leilão ... AmourahTCG 24h Grupo 2".
+// v2.44 (03/12/2026): grupo/comunidade "não está mais disponível": fecha o aviso, pula o grupo e avisa no PV (antes o aviso travava a tela).
+// v2.43 (03/12/2026): divulgação confundia a prévia do seu chat (que listava os nomes dos grupos) com o nome do grupo e dava "não abriu". Agora ignora o seu chat e textos de mensagem.
+// v2.42 (03/12/2026): resposta no PV ia parar na busca de conversas (lista vazia, script travado). Agora tira o foco da busca antes de colar, confere se a colagem entrou na caixa e limpa a busca se o texto foi parar lá.
+// v2.41 (03/12/2026): a resposta do /divulga tudo agora começava com "/divulga" e o script lia a própria resposta como comando novo.
+// v2.40 (03/12/2026): /cmd mostra os comandos de oferta (/oferta, /oferta agora, /oferta todos) mesmo sem o script de ofertas ter rodado.
+// v2.39 (03/12/2026): ofertas com @todos só à noite (19h), todo dia.
+// v2.38 (03/12/2026): leilão no grupo da loja com horário próprio (~12h, ~17h com @todos, ~21h), longe das ofertas (10h, 15h, 19h); ofertas das 15h sem @todos em dia de leilão.
+// v2.37 (03/12/2026): /divulga tudo agora (todos os parceiros que faltam hoje, 1 por minuto). Grupo parceiro fechado vai pra planilha (aba Divulgação – fechados) e o leilão também confere se o grupo está fechado. Com leilão, o horário das ofertas manda leilão + ofertas (as ofertas não somem).
+// v2.36 (03/12/2026): leilão valendo no grupo da loja → do spoiler até abrir, os 3 horários das Ofertas (manhã, tarde com @todos, noite) divulgam o leilão no lugar das ofertas.
+// v2.35 (03/12/2026): leilão 0.14.17: parceiros — acha grupo de comunidade, busca sem acento, desempata pelo nome cadastrado; Amourah e Psymaniack = grupo de leilão.
+// v2.34 (02/12/2026): leilão 0.14.16: /iniciarleilao repetido (mesmo texto) era ignorado e o automático sorteava no lugar; depois de /cancelarleilao o automático espera 15 min.
+// v2.33 (02/12/2026): leilão 0.14.15: foto da Liga escolhe a edição certa quando o código existe em mais de uma (Pikachu chinês 001/024 do Ney).
+// v2.32 (02/12/2026): leilão 0.14.14: /parceiros lista os grupos parceiros, permissões, dias, horários e a situação de hoje.
+// v2.31 (02/12/2026): leilão 0.14.13: /divulga <grupo> ok (libera só esse) e /divulga <grupo> cancelar (tira esse grupo hoje).
+// v2.30 (02/12/2026): leilão 0.14.12: "COMEÇA AQUI" respondendo a carta 1 — acha o Responder do jeito novo do WhatsApp (e anota os itens do menu se falhar); leilão de 1 carta não manda o COMEÇA AQUI.
+// v2.29 (02/12/2026): leilão 0.14.11: + parceiro [ARX] Pokémon TCG - Leilões (1x/dia, leilão e grupo).
+// v2.28 (02/12/2026): leilão 0.14.10: corrigido — a prévia diária da divulgação nunca saía (no começo do dia o script achava que já tinha mandado).
+// v2.27 (02/12/2026): leilão 0.14.9: busca na Liga com pausa entre páginas e até 3 tentativas (no #16, 10 das 24 cartas do Ney ficaram de fora porque a Liga parou de responder).
+// v2.26 (02/12/2026): leilão 0.14.8: /divulga forçado só barra horário de grupo que tem regra de horário (Arremates, Amourah, Mar de Cartas, Buba); 10h–21h30 é só o padrão do automático.
+// v2.25 (01/12/2026): leilão 0.14.7: /divulga ok atrasado → posts que já passaram da hora ganham horário novo espalhado no resto do dia.
+// v2.24 (01/12/2026): leilão 0.14.6: textos de grupo e de live só citam o que cada parceiro libera (sem lacrados/live/leilão onde não pode); prévia mostra cada versão do texto.
+// v2.23 (01/12/2026): leilão 0.14.5: leilão entra na divulgação assim que é aprovado (/ok), sem esperar o spoiler; no grupo de teste vale qualquer leilão aprovado; resposta diz o motivo quando não dá.
+// v2.22 (01/12/2026): leilão 0.14.4: envio de texto confere a conversa pelo núcleo (grupo com emoji no nome dava 'chat errado'); erro da divulgação aparece na resposta.
+// v2.21 (01/12/2026): leilão 0.14.3: /divulga ... agora posta na hora (não espera o próximo ciclo) e responde se saiu. Sem leilão, o ciclo do leilão agora roda a cada 20 s (antes 5 min ou parava) — comandos /live e /divulga respondem rápido.
+// v2.20 (01/12/2026): leilão 0.14.2: /divulga aceita o grupo de teste (Trubby x Malori) e não confunde mais com o Trubby Cards.
+// v2.19 (01/12/2026): leilão 0.14.1: /divulga [grupo] [tema] [quando] força um post num parceiro (respeita as regras do grupo, a não ser com "mesmo assim").
+// v2.18 (01/12/2026): leilão 0.14: divulgação GERAL nos parceiros (leilão > live > nosso grupo > lacrados, respeitando o que cada grupo libera; /divulga ok; /live). Caça 0.8: palpites que chegam enquanto a foto sobe valem, espera máx. 30 s e a imagem da captura já fica pronta (resposta mais rápida). /cmd completo.
+// v2.17 (01/12/2026): divulgação: + Mar de Cartas e Buba Card Store (seg–sex 10h–18h, 1x/dia, sem lacrados).
+// v2.16 (01/12/2026): Caça: /dex completo (lista todos os capturados, na ordem da Pokédex). Divulgação: Mar de Cartas fora (sem liberação na aba Parcerias); AmourahTCG só seg–sáb 10h–18h.
+// v2.15 (01/12/2026): núcleo 1.2: pausa por parte (/pausa caca · /pausa leilao 2h · /volta caca · /volta religa tudo). Partes: leilao, divulga, spoiler, pix, caca, kdpkm.
+// v2.14 (01/12/2026): /status e planilha de status mostram a divulgação nos parceiros (aguardando /divulga, quantos postados, próximo, falhas).
+// v2.13 (01/12/2026): nome de cliente nas mensagens do grupo: sempre só o primeiro nome (Caça Pokémon: captura, /dex, /topcaca; /kdpkm: chamou o jogo, ACERTOU, /rankpkm). Nunca o nome salvo no contato.
+// v2.12 (01/12/2026): leilão 0.13.7 (grupo parceiro fechado: tenta de novo a cada 30 min, sem erro).
+// v2.11 (01/12/2026): leilão 0.13.6 (+ Mar de Cartas, seg–sáb 10h–18h; parceiro pode ter dias da semana).
+// v2.10 (01/12/2026): leilão 0.13.5 (parceiros achados por palavra-chave: aguenta troca de nome do grupo).
+// v2.9 (01/12/2026): leilão 0.13.4 (+ Chapéu de Palha, 17 parceiros).
+// v2.8 (01/12/2026): leilão 0.13.3 (texto da divulgação do consignado).
+// v2.7 (01/12/2026): leilão 0.13.2 (+ AmourahTCG, 16 parceiros).
+// v2.6 (01/12/2026): leilão 0.13.1 (15 parceiros na divulgação; Arremates TCG só até 18h).
+// v2.5 (01/12/2026): leilão 0.13.0 (divulgação diária nos parceiros com aprovação: /divulga N).
+// v2.4 (01/12/2026): leilão 0.12.0 (leilão no grupo da loja com "malori", "todas ..." nas cartas fixas, consignado com −20% até a Liga e dono na planilha).
+// v2.3 (01/12/2026): leilão 0.11.2 (pagamento com aviso no fim + link curto) e parte nova "Aviso no fim" (toda mensagem automática sai com o aviso no FIM).
+// v2.2 (01/12/2026): leilão 0.11.1 (espera 2 min antes de encerrar por tudo arrematado).
+// v2.1 (01/12/2026): leilão 0.11.0 (todas as cartas arrematadas → encerra na hora).
+// v2.0 (30/11/2026): os 8 scripts num só. Versões dentro: Principal (spoiler + Pix/envio) 1.6 · Ajuste Pix/frete 1.3.2 · Lista de clientes 1.1 · Status na planilha 1.6 · Leilão 0.11.1 · Caça Pokémon 0.7 · Quem é esse Pokémon 1.4 · Núcleo 1.1.1.
+// Cada parte roda separada (se uma der erro ao carregar, as outras continuam). Ver o que carregou: no Console, __maloriTudo
+// O Núcleo liga na hora (document-start); as outras partes quando a página termina de carregar.
+// Para mudar uma parte, edite dentro do bloco dela (cada bloco começa com "// ======== PARTE: nome").
+// DESLIGUE os scripts antigos separados no Tampermonkey (senão Status e Lista de clientes rodam dobrado).
+const __corpo=function(){
+
+const U=typeof unsafeWindow!=='undefined'?unsafeWindow:window;
+if(U.__maloriTudo)return;
+const TUDO=U.__maloriTudo={versao:((U.__maloriCarregador||{}).codigo)||'3.43',partes:{}};
+const parte=(nome,fn)=>{try{fn();TUDO.partes[nome]='ok';}catch(e){TUDO.partes[nome]='ERRO: '+e;try{console.error('[malori] parte '+nome+' falhou',e);}catch(x){}}};
+// v2.13: nome que aparece no GRUPO = só o primeiro nome ("Bruna trubby 0770 Ramos" → "Bruna"; "~ João" → "João"; só número → reserva)
+const pNome=(n,reserva)=>{if(n==='Você')return 'Gabriel';const w=String(n||'').replace(/^[~\s]+/,'').split(/\s+/).map(x=>x.replace(/[^\p{L}'-]/gu,'')).find(x=>x.length>=2);return w?w[0].toUpperCase()+w.slice(1).toLowerCase():(reserva||'Alguém');};
+TUDO.pNome=pNome;
+// v2.18: resumo da divulgação geral nos parceiros (localStorage.malori_div + malori_live). longo=true → lista os grupos (pro /status)
+const divResumo=longo=>{try{const dv=JSON.parse(localStorage.malori_div||'{}'),lv=JSON.parse(localStorage.malori_live||'null'),d=new Date(),hoje=`${d.getFullYear()}-${d.getMonth()+1}-${d.getDate()}`;
+ const hm=t=>new Date(t).toLocaleTimeString('pt-BR').slice(0,5),cur=s=>String(s||'').split(' ').pop().slice(0,5),ICO={leilao:'🔨',live:'🔴',grupo:'👥',lacrado:'📦'};
+ const live=lv&&lv.ts>Date.now()?` · 🔴 live marcada ${new Date(lv.ts).toLocaleDateString('pt-BR').slice(0,5)} ${hm(lv.ts)}`:'';
+ if(dv.dia!==hoje||!Object.keys(dv.plano||{}).length)return '📣 Divulgação: nada planejado hoje'+live;
+ const P=dv.plano,gs=Object.keys(P).sort((a,b)=>P[a].t-P[b].t),f=gs.filter(g=>P[g].feito),dz=gs.filter(g=>!P[g].feito&&P[g].desistiu),ag=gs.filter(g=>!P[g].feito&&!P[g].desistiu&&P[g].ok),pe=gs.filter(g=>!P[g].feito&&!P[g].desistiu&&!P[g].ok);
+ const ls=[`📣 Divulgação: ✅ ${f.length}/${gs.length} postados`+(ag.length?` · ⏰ ${ag.length} liberados`:'')+(pe.length?` · ⏳ ${pe.length} na prévia (liberam sozinhos em 30 min)`:'')+(dz.length?` · ❌ ${dz.length} não foram`:'')+live];
+ if(longo){const it=g=>`${ICO[P[g].tema]||''}${g} ${P[g].feito?cur(P[g].feito):hm(P[g].t)}`;
+  if(f.length)ls.push('  ✅ '+f.map(it).join(', '));if(ag.length)ls.push('  ⏰ '+ag.map(it).join(', '));if(pe.length)ls.push('  ⏳ '+pe.map(it).join(', '));
+  if(dz.length)ls.push('  ❌ '+dz.map(g=>`${g} (${P[g].desistiu})`).join(', '));}
+ return ls.join('\n');}catch(e){return '📣 Divulgação: erro ao ler ('+e+')';}};
+TUDO.divResumo=divResumo;
+const quandoPronto=fn=>{if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',fn,{once:true});else fn();};
+// ======== PARTE: Fotos dos lacrados (dados, 05/12/2026) ========
+// 90 fotos pequenas dos lacrados do site (fotos/lacrados) + logo, usadas pela imagem das Ofertas. Chave = nome do arquivo sem "l-" e ".jpg".
+// Produto novo: peça ao Claude pra regerar este bloco com as fotos do site. Era o script separado "Fotos dos lacrados (dados)" — pode apagar ele.
+parte('Fotos dos lacrados',()=>{
+// v2.69: as fotos (1,3 MB) saíram de dentro do script: ficam em fotos-lacrados.json no GitHub e uma cópia é guardada no navegador (IndexedDB).
+// Foto nova: regerar o .json e trocar FOTOS_VER aqui (o script baixa de novo sozinho).
+const FOTOS_VER='7b17cb3542',FOTOS_URL='https://raw.githubusercontent.com/gabmaloristore-ops/malori-whatsapp/main/fotos-lacrados.json';
+const db=()=>new Promise((res,rej)=>{const r=indexedDB.open('malori',1);r.onupgradeneeded=()=>r.result.createObjectStore('kv');r.onsuccess=()=>res(r.result);r.onerror=()=>rej(r.error);});
+const kg=async k=>{try{const d=await db();return await new Promise(res=>{const q=d.transaction('kv').objectStore('kv').get(k);q.onsuccess=()=>res(q.result);q.onerror=()=>res(null);});}catch(e){return null;}};
+const ks=async(k,v)=>{try{const d=await db();await new Promise(res=>{const t=d.transaction('kv','readwrite');t.objectStore('kv').put(v,k);t.oncomplete=()=>res(true);t.onerror=()=>res(false);});}catch(e){}};
+const baixa=()=>new Promise((res,rej)=>GM_xmlhttpRequest({method:'GET',url:FOTOS_URL+'?v='+FOTOS_VER,timeout:60000,onload:r=>{try{if(r.status!==200)throw 'http '+r.status;const o=JSON.parse(r.responseText);if(!o||!o.fotos)throw 'sem fotos';res(o);}catch(e){rej(e);}},onerror:()=>rej('rede'),ontimeout:()=>rej('timeout')}));
+const F=U.__maloriFotosInfo={ver:FOTOS_VER,de:null,erro:null};
+U.__maloriFotosPronto=(async()=>{if(U.__maloriFotos&&U.__maloriFotos.fotos)return true;const c=await kg('fotos_lacrados');
+ if(c&&c.ver===FOTOS_VER&&c.dados&&c.dados.fotos){U.__maloriFotos=c.dados;F.de='navegador';return true;}
+ for(let i=0;i<3;i++){try{const o=await baixa();U.__maloriFotos=o;F.de='GitHub';await ks('fotos_lacrados',{ver:FOTOS_VER,dados:o,ts:Date.now()});return true;}catch(e){F.erro=String(e);await new Promise(r=>setTimeout(r,20000*(i+1)));}}
+ if(c&&c.dados&&c.dados.fotos){U.__maloriFotos=c.dados;F.de='navegador (versão anterior)';return true;}return false;})();
+});
+// ======== PARTE: Marcação oculta (v1.0, 05/12/2026) ========
+// Manda texto no grupo com TODO MUNDO marcado (notifica até quem silenciou), sem "@todos" aparecendo: usa os módulos internos
+// do WhatsApp Web (require('WAWebSendTextMsgChatAction').sendTextMsgToChat com mentionedJidList = participantes).
+// Testado em 05/12/2026 no grupo Trubby x Malori. Se o WhatsApp mudar os módulos, ok() fica false e tudo volta pro @todos pela tela.
+// Console: __hidetag.ok() · __hidetag.enviar('nome ou id do grupo','texto') · __hidetag.desligado=true (desliga)
+parte('Marcação oculta',()=>{
+const nrm=s=>String(s||'').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g,'').replace(/[^\p{L}\p{N} ]/gu,'').replace(/\s+/g,' ').trim();
+const mod=n=>{try{return typeof U.require==='function'?U.require(n):null;}catch(e){return null;}};
+const H=U.__hidetag={v:'1.0',usos:0,erros:0,desligado:false};
+H.ok=()=>{if(H.desligado)return false;const M=mod('WAWebSendTextMsgChatAction'),C=mod('WAWebCollections');return !!(M&&typeof M.sendTextMsgToChat==='function'&&C&&C.Chat);};
+// v2.68: aviso de mensagem automática sempre no FIM também no envio pelos módulos (a parte 'Aviso no fim' só pega colagem)
+H.fim=t=>{const A='🤖 _Mensagem automática da malori TCG_',RE=/^\s*🤖 _Mensagem automática da malori TCG_[ \t]*\r?\n(\r?\n)?/;t=String(t||'');if(!RE.test(t))return t;const c=t.replace(RE,'').replace(/\s+$/,'');return c?c+'\n\n'+A:t;};
+H.chat=alvo=>{const C=mod('WAWebCollections');if(!C)throw 'sem módulos do WhatsApp';
+ if(/@g\.us$/.test(alvo)){const c=C.Chat.get(alvo);if(!c)throw 'grupo '+alvo+' não achado';return c;}
+ const a=nrm(alvo),cs=C.Chat.getModelsArray().filter(c=>/@g\.us$/.test((c.id&&c.id._serialized)||'')&&nrm(c.formattedTitle||c.name)===a);
+ if(cs.length!==1)throw (cs.length?cs.length+' grupos':'nenhum grupo')+' com o nome "'+alvo+'"';return cs[0];};
+H.enviar=async(alvo,txt)=>{const chat=H.chat(alvo),M=mod('WAWebSendTextMsgChatAction');
+ const P=chat.groupMetadata&&chat.groupMetadata.participants,ps=P&&P.getModelsArray?P.getModelsArray():[];
+ if(!ps.length)throw 'grupo sem lista de participantes';
+ const r=await M.sendTextMsgToChat(chat,H.fim(txt),{mentionedJidList:ps.map(p=>p.id)});
+ if(!r||r.messageSendResult!=='OK'){H.erros++;throw 'envio não confirmado ('+String(JSON.stringify(r)).slice(0,80)+')';}
+ H.usos++;H.ultimo=new Date().toLocaleString('pt-BR')+' · '+(chat.formattedTitle||'')+' · '+ps.length+' marcados';return ps.length;};
+// v2.60: responde (cita) uma mensagem do grupo sem mexer na tela. acha(msg) escolhe a mensagem; pega a mais recente que bate.
+H.responder=async(alvo,acha,txt)=>{const chat=H.chat(alvo),M=mod('WAWebSendTextMsgChatAction');
+ const ms=chat.msgs.getModelsArray().filter(m=>{try{return acha(m);}catch(e){return false;}});
+ const q=ms[ms.length-1];if(!q)throw 'mensagem pra citar não está carregada';
+ const r=await M.sendTextMsgToChat(chat,H.fim(txt),{quotedMsg:q});
+ if(!r||r.messageSendResult!=='OK')throw 'envio não confirmado ('+String(JSON.stringify(r)).slice(0,80)+')';return 'citando';};
+// v2.65: manda no PRIVADO de alguém do grupo pelo nome que aparece no voto ("Fulano cliente 1234" ou "~ Fulano"),
+// mesmo sem contato salvo (acha pelo nome salvo ou pelo nome do perfil entre os participantes; abre a conversa se não existir)
+H.pvMembro=async(grupo,nome,txt)=>{const g=H.chat(grupo),C=mod('WAWebCollections'),M=mod('WAWebSendTextMsgChatAction'),F=mod('WAWebFindChatAction'),WF=mod('WAWebWidFactory');
+ const alvoN=nrm(String(nome).replace(/^[~\s]+/,''));if(!alvoN)throw 'nome vazio';
+ const P=g.groupMetadata&&g.groupMetadata.participants,ps=P&&P.getModelsArray?P.getModelsArray():[];
+ const hits=ps.filter(p=>{const c=C.Contact.get(p.id);if(!c)return false;return [c.name,c.pushname,c.notifyName,c.verifiedName].some(x=>x&&nrm(x)===alvoN);});
+ if(hits.length!==1)throw (hits.length?hits.length+' pessoas':'ninguém')+' com o nome "'+nome+'" no grupo';
+ let chat=C.Chat.get(hits[0].id);
+ if(!chat){const fk=F&&Object.keys(F).find(k=>/create/i.test(k));if(!fk)throw 'sem função pra abrir conversa';const r=await F[fk](WF.createWid(hits[0].id._serialized));chat=r&&(r.chat||r);}
+ if(!chat)throw 'não abri a conversa';
+ const r=await M.sendTextMsgToChat(chat,H.fim(txt));if(!r||r.messageSendResult!=='OK')throw 'envio não confirmado ('+String(JSON.stringify(r)).slice(0,80)+')';return true;};
+ // v2.99: manda no privado pelo TÍTULO exato da conversa (como aparece na lista)
+ H.pvTitulo=async(title,txt)=>{const C=mod('WAWebCollections'),M=mod('WAWebSendTextMsgChatAction');const t=String(title||'').trim();
+  const ch=C.Chat.getModelsArray().find(c=>!(c.id&&c.id.server==='g.us')&&String(c.formattedTitle||'').trim()===t);if(!ch)throw 'não achei a conversa "'+t+'"';
+  const r=await M.sendTextMsgToChat(ch,H.fim?H.fim(txt):txt);if(!r||r.messageSendResult!=='OK')throw 'envio não confirmado ('+String(JSON.stringify(r)).slice(0,80)+')';return t;};
+ // v2.93: manda no privado de um NÚMERO (com DDD; sem +55 assume Brasil). Abre a conversa se não existir.
+ H.pvNumero=async(numero,txt)=>{const C=mod('WAWebCollections'),M=mod('WAWebSendTextMsgChatAction'),F=mod('WAWebFindChatAction'),WF=mod('WAWebWidFactory');
+  let d=String(numero||'').replace(/\D/g,'');if(!/^\+/.test(String(numero).trim())&&(d.length===10||d.length===11))d='55'+d;if(d.length<10)throw 'número inválido ('+numero+')';
+  const wid=WF.createWid(d+'@c.us');let chat=C.Chat.get(wid);
+  if(!chat){const fk=F&&Object.keys(F).find(k=>/create/i.test(k));if(!fk)throw 'sem função pra abrir conversa';const r=await F[fk](wid);chat=r&&(r.chat||r);}
+  if(!chat)throw 'não abri a conversa com '+d;
+  const r=await M.sendTextMsgToChat(chat,H.fim?H.fim(txt):txt);if(!r||r.messageSendResult!=='OK')throw 'envio não confirmado ('+String(JSON.stringify(r)).slice(0,80)+')';H.ultChat={d,titulo:String(chat.formattedTitle||(chat.contact&&(chat.contact.name||chat.contact.pushname))||'').trim(),ts:Date.now()};return d;};// v3.17: guarda o título da conversa usada (o id dela pode não ser o número)
+ // v3.29: dados de um membro do grupo pelo nome do voto: número, nome do perfil e nome salvo (se já estiver na agenda)
+ H.membro=(grupo,nome)=>{const g=H.chat(grupo),C=mod('WAWebCollections');const alvoN=nrm(String(nome).replace(/^[~\s]+/,''));if(!alvoN)throw 'nome vazio';
+  const P=g.groupMetadata&&g.groupMetadata.participants,ps=P&&P.getModelsArray?P.getModelsArray():[];
+  const hits=ps.filter(p=>{const c=C.Contact.get(p.id);return c&&[c.name,c.pushname,c.notifyName,c.verifiedName].some(x=>x&&nrm(x)===alvoN);});
+  if(hits.length!==1)throw (hits.length?hits.length+' pessoas':'ninguém')+' com o nome "'+nome+'" no grupo';
+  const p=hits[0],c=C.Contact.get(p.id)||{},pn=c.phoneNumber;
+  const tel=(pn&&(pn.user||String(pn._serialized||pn).replace(/@.*/,'')))||(p.id.server==='c.us'?p.id.user:'')||'';
+  const salvo=(c.isAddressBookContact||c.isMyContact)&&c.name?c.name:'';
+  return {tel:String(tel).replace(/\D/g,''),push:c.pushname||c.notifyName||c.verifiedName||'',salvo};};
+ // v3.29: salva o contato na agenda (com sincronizar no celular). Só salva quem ainda NÃO está salvo: nunca mexe/apaga contato existente.
+ H.salvarContato=async(tel,nome)=>{const C=mod('WAWebCollections'),WF=mod('WAWebWidFactory'),S=mod('WAWebSaveContactAction');
+  const d=String(tel||'').replace(/\D/g,'');if(d.length<12)throw 'número incompleto ('+tel+')';
+  const wid=WF.createWid(d+'@c.us'),c0=C.Contact.get(wid);if(c0&&(c0.isAddressBookContact||c0.isMyContact)&&c0.name)return 'já estava salvo como '+c0.name;
+  const f=S&&(S.saveContactAction||(S.default&&S.default.saveContactAction));if(typeof f!=='function')throw 'esse WhatsApp Web não tem a função de salvar contato';
+  if(f.length>=6)await f(d,d,null,null,nome,'',true);else await f(d,null,nome,'',true);
+  for(let i=0;i<12;i++){await new Promise(r=>setTimeout(r,800));const c=C.Contact.get(wid);if(c&&c.name&&nrm(c.name)===nrm(nome))return 'salvo';}
+  throw 'pedi pra salvar, mas o WhatsApp não confirmou';};
+ // v3.29: mensagens de texto que a pessoa mandou no privado depois de "desde" (ms)
+ H.respostasDe=(tel,desde)=>{const C=mod('WAWebCollections'),WF=mod('WAWebWidFactory');const d=String(tel||'').replace(/\D/g,'');if(!d)return [];
+  let ch=C.Chat.get(WF.createWid(d+'@c.us'));
+  if(!ch)ch=C.Chat.getModelsArray().find(x=>!(x.id&&x.id.server==='g.us')&&x.contact&&x.contact.phoneNumber&&x.contact.phoneNumber.user===d);
+  if(!ch||!ch.msgs)return [];
+  return ch.msgs.getModelsArray().filter(m=>m.id&&!m.id.fromMe&&m.t*1000>desde&&m.type==='chat').map(m=>String(m.body||''));};
+});
+// ======== PARTE: Aviso no fim (v1.0, liga já) ========
+// Toda mensagem colada pelos scripts que começa com "🤖 _Mensagem automática da malori TCG_" sai com o aviso no FIM
+// (mesmo número de linhas, então as conferências de colagem continuam valendo). Rascunho que começa com outra coisa não muda.
+parte('Aviso no fim',()=>{
+if(U.__avisoFim)return;U.__avisoFim={v:'1.0',trocadas:0};
+const AVISO='🤖 _Mensagem automática da malori TCG_';
+const RE=/^\s*🤖 _Mensagem automática da malori TCG_[ \t]*\r?\n(\r?\n)?/;
+const marcados=new WeakSet();
+U.addEventListener('paste',e=>{
+  if(marcados.has(e)||!e.clipboardData)return;
+  const t=e.clipboardData.getData('text/plain');
+  if(!t||!RE.test(t))return;
+  const corpo=t.replace(RE,'').replace(/\s+$/,'');
+  if(!corpo)return;
+  const novo=corpo+'\n\n'+AVISO;
+  e.stopImmediatePropagation();e.preventDefault();
+  const dt=new DataTransfer();dt.setData('text/plain',novo);
+  const ev=new ClipboardEvent('paste',{clipboardData:dt,bubbles:true,cancelable:true});
+  marcados.add(ev);
+  e.target.dispatchEvent(ev);
+  U.__avisoFim.trocadas++;
+},true);
+});
+// ======== PARTE: Núcleo (liga já) ========
+parte('Núcleo',()=>{(function(window,HTMLInputElement){
+// v1.2 (01/12): pausa por parte. /pausa <parte> [tempo] (sem tempo = até /volta <parte>) · /volta <parte> · /volta sozinho religa tudo.
+//   Partes: leilao, divulga (só os posts nos parceiros), spoiler, pix (Pix/envio/dados), caca, kdpkm. Guardado em localStorage.malori_nucleo_pausas.
+// v1.1.1 (30/11): tempo máximo da Caça 8 → 12 min (fuga agora vai até 180 s).
+// v1.1 (30/11): /cmd (ou /comandos) no seu chat mostra todos os comandos de todos os scripts.
+// v1.0.3 (30/11): o mesmo comando mandado de novo (ex.: /status duas vezes seguidas) vale de novo: a marca leva o horário da mensagem.
+// v1.0.2 (30/11): abre o seu chat do mesmo jeito que o leilão (pelo nome); se a resposta falhar, tenta de novo (até 3x) em vez de ignorar o comando.
+// v1.0.1 (30/11): também marca o tickDados2 do script "Ajuste Pix/frete" como Pix/envio (antes contava como leilão).
+// v1.0 (30/11/2026)
+// INSTALAR NO TOPO da lista do Tampermonkey (tem que carregar antes dos outros).
+// Comandos no seu chat "Gabriel Malanzuk (você)": /pausa (1 h) · /pausa 30min · /pausa 2h · /volta · /status · /cmd
+// Prioridade: leilão (1) > spoiler (2) > Pix/envio (3) > jogos (4). Quem está no meio termina; quando a tela fica livre,
+//   quem tem prioridade maior e está esperando passa na frente.
+// Tempo máximo segurando a tela: leilão 90 min, spoiler 10, Caça 12, /kdpkm 8, Pix/envio 5. Passou disso, solta e anota (aparece no /status).
+// Funciona com o principal (v1.6) e o leilão (v0.10.x) SEM mexer neles: o núcleo assume o window.__ms.busy deles
+//   e marca quem é quem embrulhando os ticks (__auto.tick/tickDados = Pix/envio, __ms.tick = spoiler, __leilao.tick = leilão).
+//   Caça (v0.6+) e /kdpkm (v1.4+) usam o núcleo direto.
+// Log: localStorage.malori_nucleo_log · status: localStorage.malori_nucleo_status · pausa: localStorage.malori_nucleo_pausa
+// Console: __nucleo.status() · __nucleo.textoStatus() · __nucleo.pausar(min) · __nucleo.voltar() · __nucleo.trava
+(function(){
+'use strict';
+const W=window;
+if(W.__nucleo)return;
+const N=W.__nucleo={VER:'1.2'};
+const ms=W.__ms=W.__ms||{};
+ms.__nucleo=true;
+const PRIO={nucleo:0,leilao:1,spoiler:2,pix:3,kdpkm:4,caca:4};
+const MAXMIN={nucleo:15,leilao:90,spoiler:10,pix:5,kdpkm:8,caca:12};
+const NOME={nucleo:'núcleo',leilao:'leilão',sorteio:'sorteio automático do leilão',spoiler:'spoiler',pix:'Pix/envio',kdpkm:'jogo /kdpkm',liga:'/liga nos grupos',caca:'Caça Pokémon',divulga:'divulgação nos parceiros',oferta:'ofertas do grupo'};
+const DESEJO_MS=45000; // quem pediu a tela e não conseguiu fica na fila por 45 s (renova a cada tentativa)
+const agora=()=>Date.now();
+const sleep=x=>new Promise(r=>setTimeout(r,x));
+const hora=t=>new Date(t).toLocaleString('pt-BR');
+const hm=t=>new Date(t).toLocaleTimeString('pt-BR',{hour:'2-digit',minute:'2-digit'});
+const durTxt=x=>{const m=Math.round(x/60000);return m<60?m+' min':Math.floor(m/60)+'h'+(m%60?String(m%60).padStart(2,'0'):'');};
+const jget=(k,d)=>{try{const v=JSON.parse(localStorage.getItem(k)||'null');return v==null?d:v}catch(e){return d}};
+const jset=(k,v)=>{try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}};
+N.ev=m=>{const l=jget('malori_nucleo_log',{});l.eventos=(l.eventos||[]).slice(-150);l.eventos.push(hora(agora())+' · '+m);jset('malori_nucleo_log',l);};
+N.log=()=>jget('malori_nucleo_log',{});
+N.nome=d=>NOME[d]||d;
+
+// ================= TRAVA =================
+N.trava=null;N.desejos={};N.ctx=null;N.vencidas=jget('malori_nucleo_vencidas',[]);
+const prioDe=(d,p)=>p!=null?p:(PRIO[d]!=null?PRIO[d]:3);
+const vence=()=>{const t=N.trava;if(!t||agora()-t.desde<=t.max)return;
+ const msg=`${N.nome(t.dono)} segurou a tela ${durTxt(agora()-t.desde)} (máx ${durTxt(t.max)})`;N.ev('TRAVA VENCIDA: '+msg+'. Soltei.');
+ N.vencidas=[...N.vencidas,{ts:agora(),msg}].slice(-20);jset('malori_nucleo_vencidas',N.vencidas);N.trava=null;};
+const naFrente=(dono,prio)=>{const t=agora();for(const d of Object.keys(N.desejos)){const w=N.desejos[d];if(t-w.ts>DESEJO_MS){delete N.desejos[d];continue;}if(d!==dono&&w.prio<prio)return d;}return null;};
+N.pausa=()=>{const p=jget('malori_nucleo_pausa',null);if(p&&p.ate>agora())return p;if(p)localStorage.removeItem('malori_nucleo_pausa');return null;};
+N.pausado=()=>!!N.pausa();
+// v1.2: pausa por parte. {dono:{desde,ate(null = até /volta),via}}
+const ALIAS={liga:'liga',leilao:'leilao',leiloes:'leilao',divulga:'divulga',divulgacao:'divulga',parceiros:'divulga',oferta:'oferta',ofertas:'oferta',spoiler:'spoiler',pix:'pix',envio:'pix',auto:'sorteio',sorteio:'sorteio',sorteioauto:'sorteio',leilaoauto:'sorteio',automatico:'sorteio',caca:'caca',cacapokemon:'caca',kdpkm:'kdpkm',jogo:'kdpkm',quemeessepokemon:'kdpkm'};
+N.PARTES=['leilao','sorteio','divulga','oferta','spoiler','pix','caca','kdpkm','liga'];
+N.parteDe=t=>ALIAS[String(t||'').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g,'').replace(/[^a-z]/g,'')]||null;
+N.pausas=()=>{const p=jget('malori_nucleo_pausas',{}),o={};let mudou=false;for(const d in p){if(p[d]&&(p[d].ate==null||p[d].ate>agora()))o[d]=p[d];else mudou=true;}if(mudou)jset('malori_nucleo_pausas',o);return o;};
+N.parado=d=>!!N.pausas()[d];
+N.pararParte=(d,min,via)=>{const p=N.pausas();p[d]={desde:agora(),ate:min?agora()+min*60000:null,via:via||'console'};jset('malori_nucleo_pausas',p);delete N.desejos[d];N.ev('PAUSA '+N.nome(d)+(min?' até '+hora(p[d].ate):' até /volta')+' ('+p[d].via+')');return p[d];};
+N.voltarParte=(d,via)=>{const p=N.pausas(),tinha=!!p[d];delete p[d];jset('malori_nucleo_pausas',p);N.ev('VOLTA '+N.nome(d)+' ('+(via||'console')+')');return tinha;};
+N.textoPausas=()=>Object.entries(N.pausas()).map(([d,x])=>`⏸️ ${N.nome(d)} parado `+(x.ate?`até ${hm(x.ate)}`:'até /volta '+d));
+// a tela está livre pra esse dono? (não muda nada)
+N.livrePara=(dono,prio)=>{vence();prio=prioDe(dono,prio);if(N.parado(dono))return false;const t=N.trava;if(t)return t.dono===dono;if(dono!=='nucleo'&&N.pausado())return false;return !naFrente(dono,prio);};
+N.livre=()=>{vence();return !N.trava&&!N.pausado();};
+N.querer=(dono,prio)=>{N.desejos[dono]={prio:prioDe(dono,prio),ts:agora()};};
+// tenta pegar a tela agora; se não der, entra na fila (pela prioridade) e devolve false. Mesmo dono pode pegar de novo (conta).
+N.pegar=(dono,prio,opt={})=>{prio=prioDe(dono,prio);
+ if(N.parado(dono))return false; // parte pausada: nem entra na fila
+ if(!N.livrePara(dono,prio)){N.querer(dono,prio);return false;}
+ if(N.trava){N.trava.n++;return true;}
+ N.trava={dono,prio,desde:agora(),max:(opt.maxMin||MAXMIN[dono]||10)*60000,n:1};delete N.desejos[dono];return true;};
+N.soltar=dono=>{const t=N.trava;if(!t||t.dono!==dono)return false;if(--t.n>0)return true;N.trava=null;N.ultimo={dono,ate:agora(),durou:agora()-t.desde};return true;};
+N.esperar=async(dono,prio,opt={})=>{const fim=agora()+(opt.timeout||60000);for(;;){if(N.pegar(dono,prio,opt))return true;if(agora()>=fim)return false;await sleep(500);}};
+N.OCUPADO='ocupado';
+// roda fn segurando a tela; devolve N.OCUPADO se não conseguiu
+N.com=async(dono,prio,fn,opt={})=>{const ok=opt.esperar?await N.esperar(dono,prio,opt):N.pegar(dono,prio,opt);if(!ok)return N.OCUPADO;try{return await fn();}finally{N.soltar(dono);}};
+
+// ---------- compatibilidade com window.__ms.busy (principal v1.6 e leilão v0.10.x) ----------
+// ler busy  = "não posso mexer na tela agora" (alguém com a trava, pausa, ou alguém mais importante esperando)
+// busy=true = pega a trava · busy=false = solta (só a trava pega por esse caminho; nunca a da Caça/kdpkm)
+// Quem é "eu": N.ctx, marcado pelos embrulhos dos ticks; sem marca = leilão.
+const donoShim=()=>N.ctx||'leilao';
+Object.defineProperty(ms,'busy',{configurable:true,enumerable:true,
+ get(){vence();const d=donoShim();
+  if(N.parado(d))return true; // v1.2: parte pausada
+  if(N.trava){if(N.ctx&&N.trava.dono!==d)N.querer(d);return true;}
+  if(N.pausado())return true;
+  if(naFrente(d,prioDe(d))){if(N.ctx)N.querer(d);return true;}
+  if(N.ctx)delete N.desejos[d];return false;},
+ set(v){if(v){vence();const d=donoShim();
+   if(N.parado(d))return;
+   if(N.trava){if(!N.trava.shim)N.ev('busy=true de '+N.nome(d)+' com a tela em uso por '+N.nome(N.trava.dono)+' (não peguei)');return;}
+   N.trava={dono:d,prio:prioDe(d),desde:agora(),max:(MAXMIN[d]||10)*60000,n:1,shim:true};delete N.desejos[d];}
+  else if(N.trava&&N.trava.shim){N.ultimo={dono:N.trava.dono,ate:agora(),durou:agora()-N.trava.desde};N.trava=null;}}});
+// marca o dono durante a parte síncrona de cada tick (é ali que eles conferem e pegam o busy)
+const embrulhar=(obj,nome,dono)=>{if(!obj||typeof obj[nome]!=='function'||obj[nome].__nucleo)return false;const o=obj[nome];
+ const w=function(...a){const ant=N.ctx;N.ctx=dono;try{return o.apply(this,a);}finally{N.ctx=ant;}};w.__nucleo=true;w.orig=o;obj[nome]=w;return true;};
+N.embrulhar=embrulhar;
+
+// ================= WHATSAPP: abrir conversa, PV, colar e enviar (compartilhado) =================
+N.DONO='Gabriel Malanzuk';N.GRUPO='Trubby x Malori 🧬';N.GCHK='Trubby x Malori';
+const limpa=N.limpa=s=>String(s||'').normalize('NFC').replace(/[^\p{L}\p{N} ]/gu,'').replace(/\s+/g,' ').trim();
+const nrm=N.norm=s=>String(s||'').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g,'').replace(/[‎‏‪-‮]/g,'');
+const header=()=>document.querySelector('#main header')?.innerText||'';
+const click=el=>{const r=el.getBoundingClientRect();const o={bubbles:true,cancelable:true,view:W,clientX:r.x+r.width/2,clientY:r.y+r.height/2,button:0};['pointerdown','mousedown','pointerup','mouseup','click'].forEach(t=>el.dispatchEvent(new (t.startsWith('pointer')?PointerEvent:MouseEvent)(t,{...o,pointerId:1,isPrimary:true})));};
+const wait=async(fn,t=10000)=>{const s=agora();while(agora()-s<t){const v=fn();if(v)return v;await sleep(300);}return null};
+const setSearch=v=>{const inp=document.querySelector('#side input');if(!inp)return;const set=Object.getOwnPropertyDescriptor(HTMLInputElement.prototype,'value').set;set.call(inp,v);inp.dispatchEvent(new Event('input',{bubbles:true}));};
+const titleMatch=(t,title)=>!!t&&(t===title||t.startsWith(title+' ')||(!!limpa(title)&&limpa(t)===limpa(title)));
+// conversa aberta é essa? (aceita emoji virando imagem no cabeçalho e "(você)" no fim)
+N.noChat=check=>{const h=header();if(!h||!check)return false;if(h.startsWith(check))return true;const a=limpa(h.split('\n')[0]),b=limpa(check);return !!a&&!!b&&(a===b||a.startsWith(b+' '));};
+N.abrir=async(title,check)=>{check=check||title;for(let i=0;i<3;i++){if(N.noChat(check))return true;
+ const acha=sel=>{const a=[...document.querySelectorAll(sel)];return a.find(x=>x.title===title)||a.find(x=>titleMatch(x.title,title));};
+ let s=acha('#pane-side span[title]');
+ if(!s){const seg=(String(title).split(/[^\p{L}\p{N} ]+/u).map(x=>x.trim()).sort((a,b)=>b.length-a.length)[0])||title;setSearch(i===0||seg.length<4?title:seg);s=await wait(()=>acha('#side span[title]'),8000);}
+ // v3.40: anota onde parou (só pro log de erro)
+ const inp=document.querySelector('#side input');N.ultAbrir={tent:i+1,caixa:!!inp,busca:inp?inp.value.slice(0,30):'',linhas:document.querySelectorAll('#side [role=row],#side [role=listitem]').length,achou:!!s,vis:document.visibilityState};
+ if(s){click(s.closest('[role=gridcell],[role=listitem],[role=row]')||s);await wait(()=>N.noChat(check),6000);}
+ N.ultAbrir.topo=header().split('\n')[0].slice(0,40);N.ultAbrir.aviso=[...document.querySelectorAll('[role=dialog]')].map(x=>x.innerText.replace(/\s+/g,' ').slice(0,80))[0]||'';
+ setSearch('');await sleep(800);if(N.noChat(check))return true;await sleep(1500);}
+ return N.noChat(check);};
+// seu chat: "Gabriel Malanzuk (você)", "Mensagens para mim" ou "Você"
+N.ehSelfRow=r=>{const t=r.querySelector('span[title]')?.getAttribute('title')||'';const nt=nrm(t).trim();
+ if(/^(mensagens para mim|message yourself|voce|voce \(voce\))$/.test(nt))return true;
+ return (t===N.DONO||t.startsWith(N.DONO+' '))&&(/\(voc[eê]\)/i.test(t)||/\(voc[eê]\)/i.test(r.innerText));};
+N.noSelf=()=>{const h=header();return (/\(voc[eê]\)/i.test(h)&&h.includes(N.DONO))||/^mensagens para mim/im.test(h);};
+N.abrirSelf=async()=>{if(N.noSelf())return true;
+ // 1º: igual ao leilão/principal (procura pelo nome e clica no título), que já funciona
+ try{await N.abrir(N.DONO,N.DONO);}catch(e){}if(N.noSelf())return true;
+ for(let i=0;i<2;i++){if(N.noSelf())return true;
+ let row=[...document.querySelectorAll('#pane-side [role=row]')].find(N.ehSelfRow);
+ for(const q of [N.DONO,'Mensagens para mim']){if(row)break;setSearch(q);row=await wait(()=>[...document.querySelectorAll('#side [role=row]')].find(N.ehSelfRow),5000);}
+ if(row){click(row.querySelector('[role=gridcell]')||row);await wait(N.noSelf,6000);}
+ setSearch('');await sleep(800);if(N.noSelf())return true;}
+ return N.noSelf();};
+// apaga a caixa de mensagem; soRobo = só se o rascunho tiver 🤖 (nunca apaga texto seu)
+N.limparCaixa=async soRobo=>{for(let i=0;i<6;i++){const b=document.querySelector('footer [contenteditable=true]');if(!b||!b.innerText.trim())return true;if(soRobo&&!b.innerText.includes('🤖'))return false;
+ b.focus();const sel=getSelection(),r=document.createRange();r.selectNodeContents(b);sel.removeAllRanges();sel.addRange(r);
+ b.dispatchEvent(new InputEvent('beforeinput',{inputType:'deleteContentBackward',bubbles:true,cancelable:true}));await sleep(700);}
+ return !document.querySelector('footer [contenteditable=true]')?.innerText.trim();};
+// opt: check (conversa esperada) · self (seu chat) · limparRobo (apaga rascunho com 🤖) · linhas (confere a colagem)
+N.colarEnviar=async(txt,opt={})=>{
+ const certo=()=>opt.self?N.noSelf():opt.check?N.noChat(opt.check):true;
+ if(!certo())throw 'chat errado';
+ const b0=document.querySelector('footer [contenteditable=true]');if(!b0)throw 'sem caixa de texto';
+ if(b0.innerText.trim()&&!(opt.limparRobo&&await N.limparCaixa(true)))throw 'caixa com rascunho';
+ const box=document.querySelector('footer [contenteditable=true]');
+ // v2.42: se o foco estiver na busca da lista de conversas, a colagem ia parar lá
+ const ae=document.activeElement;if(ae&&ae.closest&&ae.closest('#side'))ae.blur();
+ box.focus();
+ const dt=new DataTransfer();dt.setData('text/plain',txt);box.dispatchEvent(new ClipboardEvent('paste',{clipboardData:dt,bubbles:true,cancelable:true}));await sleep(800);
+ const naBusca=()=>{const i=document.querySelector('#side input');return i&&i.value&&txt.startsWith(i.value.slice(0,12));};
+ if(naBusca()){setSearch('');throw 'colagem foi pra busca';}
+ const ini20=limpa(box.innerText).slice(0,20);if(!ini20||!limpa(txt).includes(ini20)){await N.limparCaixa(false);throw 'colagem não entrou na caixa';}
+ if(opt.linhas&&box.children.length!==txt.split('\n').length){await N.limparCaixa(false);throw 'colagem errada';}
+ if(!certo())throw 'chat mudou';
+ const b=document.querySelector('footer [aria-label="Enviar"]');if(!b)throw 'sem botao enviar';(b.closest('button,[role=button]')||b).click();await sleep(1500);return true;};
+// manda no seu chat e volta pro grupo (quem chama precisa estar com a trava)
+N.pv=async txt=>{try{if(!await N.abrirSelf())return false;await N.colarEnviar(txt,{self:true});return true;}
+ catch(e){N.ev('PV falhou: '+e);return false;}
+ finally{try{const i=document.querySelector('#side input');if(i&&/🤖/.test(i.value))setSearch('');}catch(e){}try{await N.abrir(ms.GROUP||N.GRUPO,ms.GCHK||N.GCHK);}catch(e){}}};
+// os outros scripts acham essas funções em window.__ms (o principal redefine ao carregar; o núcleo põe de volta)
+ms.sleep=ms.sleep||sleep;ms.click=ms.click||click;ms.header=ms.header||header;ms.wait=ms.wait||wait;ms.setSearch=ms.setSearch||setSearch;
+ms.titleMatch=ms.titleMatch||titleMatch;ms.openChat=N.abrir;
+
+// ================= /pausa · /volta · /status =================
+// v3.37: o seu chat pelos módulos do WhatsApp (não depende da lista de conversas estar na tela)
+// v3.38: acha pelo SEU NÚMERO (id), não pelo título — o WhatsApp mudou o nome desse chat ("Minhas notas"); reserva: o chat onde o próprio script avisou "Script atualizado"
+N.meusIds=()=>{const o=new Set(),add=v=>{const u=String((v&&(v.user||v._serialized))||v||'').replace(/^"|"$/g,'').split('@')[0].split(':')[0].replace(/\D/g,'');if(u.length>=8)o.add(u);};
+ try{const m=U.require('WAWebUserPrefsMeUser');for(const f of ['getMaybeMePnUser','getMaybeMeLidUser','getMaybeMeUser','getMeUser'])try{if(m&&typeof m[f]==='function')add(m[f]());}catch(e){}}catch(e){}
+ for(const k of ['last-wid-md','last-wid','WALid'])try{add(localStorage.getItem(k));}catch(e){}return o;};
+N.selfChat=()=>{try{const q=typeof U.require==='function'?U.require:null,C=q&&q('WAWebCollections');if(!C||!C.Chat)return null;const ids=N.meusIds();
+ const todos=C.Chat.getModelsArray().filter(c=>c.id&&!/@(g\.us|newsletter|broadcast)$/.test(c.id._serialized||''));
+ let cs=todos.filter(c=>ids.has(String(c.id.user||'')));N.selfVia='numero';
+ if(!cs.length){cs=todos.filter(c=>(c.contact&&c.contact.isMe)||/\((voc[eê]|you)\)\s*$/i.test(String(c.formattedTitle||'')));N.selfVia='titulo';}
+ if(!cs.length){cs=todos.filter(c=>c.msgs&&c.msgs.getModelsArray().some(m=>m.id&&m.id.fromMe&&/^🤖 Script atualizado: v/.test(String(m.body||''))));N.selfVia='aviso';}
+ if(!cs.length){N.selfVia='nao achei';return null;}
+ return cs.sort((a,b)=>(b.t||0)-(a.t||0))[0];}catch(e){N.selfVia='erro '+e;return null;}};
+// diagnóstico (só contagens, sem conversa de ninguém): localStorage.malori_diag, a cada 1 min
+N.diag=()=>{const rows=[...document.querySelectorAll('#pane-side [role=row]')],inp=document.querySelector('#side input'),c=N.selfChat(),d={hora:hora(agora()),v:TUDO.versao};
+ try{d.linhas=rows.length;d.itens=document.querySelectorAll('#pane-side [role=listitem],#pane-side [role=gridcell]').length;d.spans=document.querySelectorAll('#pane-side span[title]').length;d.painel=!!document.querySelector('#pane-side');d.minhaLinha=rows.some(N.ehSelfRow);
+  d.pareceMinha=[...document.querySelectorAll('#pane-side span')].map(x=>(x.getAttribute('title')||x.innerText||'')).filter(t=>t.length<60&&/gabriel malanzuk|minhas notas|\(voc[eê]\)/i.test(t)).slice(0,4);
+  d.busca=inp?inp.value.slice(0,40):(document.querySelector('#side [contenteditable=true]')?'caixa editavel':'sem caixa');d.filtro=[...document.querySelectorAll('#side [aria-selected=true],#side [aria-pressed=true]')].filter(x=>!x.closest('#pane-side')).map(x=>(x.innerText||x.getAttribute('aria-label')||'').slice(0,20)).slice(0,4);
+  d.avisos=[...document.querySelectorAll('[role=dialog]')].map(x=>x.innerText.replace(/\s+/g,' ').slice(0,160)).slice(0,2);d.rascunho=!!(document.querySelector('footer [contenteditable=true]')||{innerText:''}).innerText.trim();
+  d.janela=innerWidth+'x'+innerHeight+' '+document.visibilityState;d.ids=N.meusIds().size;d.via=N.selfVia;d.chat=!!c;d.msgs=c&&c.msgs?c.msgs.getModelsArray().length:0;d.minhas10=N.selfMsgs(10).length;d.leilao=W.__leilao&&W.__leilao.ultimo;}catch(e){d.erro=String(e);}
+ jset('malori_diag',d);return d;};
+// mensagens que VOCÊ escreveu no seu chat nos últimos "min" minutos (sem as do robô), da mais velha pra mais nova
+N.selfMsgs=min=>{try{const c=N.selfChat();if(!c||!c.msgs)return [];const de=agora()-(min||10)*60000;
+ return c.msgs.getModelsArray().filter(m=>m.id&&m.id.fromMe&&m.type==='chat'&&m.t*1000>=de).map(m=>({id:String(m.id.id||m.id._serialized),raw:String(m.body||''),t:m.t*1000,txt:String(m.body||'').replace(/\s+/g,' ').trim()})).filter(m=>m.txt).sort((a,b)=>a.t-b.t);}catch(e){return [];}};
+N.hhmm=t=>{const d=new Date(t);return String(d.getHours()).padStart(2,'0')+':'+String(d.getMinutes()).padStart(2,'0');};
+N.previaMod=()=>{const m=N.selfMsgs(10).pop();return m&&!m.txt.includes('🤖')?[m.txt,N.hhmm(m.t)]:[];};
+N.previaSelf=()=>{const row=[...document.querySelectorAll('#pane-side [role=row]')].find(N.ehSelfRow);if(!row)return N.previaMod();
+ return [...[...row.querySelectorAll('span[title]')].map(s=>s.getAttribute('title')||''),...row.innerText.split('\n')].map(t=>t.replace(/^\s*Você:\s*/i,'').trim()).filter(Boolean);};
+// minutos da pausa: "/pausa" = 60 · "/pausa 30" ou "30min" = 30 · "/pausa 2h" = 120 (1 min a 24 h)
+N.minPausa=c=>{const m=nrm(c).trim().match(/^\/pausa(?:\s+(\d+(?:[.,]\d+)?)\s*(min|minutos?|m|h|horas?)?)?$/);if(!m)return null;if(!m[1])return 60;
+ const v=parseFloat(m[1].replace(',','.')),min=/^h/.test(m[2]||'')?v*60:v;return min>=1&&min<=24*60?Math.round(min):null;};
+N.pausar=(min,via)=>{const p={desde:agora(),ate:agora()+min*60000,via:via||'console'};jset('malori_nucleo_pausa',p);N.ev('PAUSA até '+hora(p.ate)+' ('+p.via+')');return p;};
+N.voltar=via=>{const tinha=N.pausado();localStorage.removeItem('malori_nucleo_pausa');N.ev('VOLTA ('+(via||'console')+')');return tinha;};
+N.leilaoRodando=()=>{try{const s=W.__leilao&&W.__leilao.status&&W.__leilao.status();return !!(s&&s.postagem&&s.postagem.comecou&&!s.cancelado&&!(s.fechamento&&s.fechamento.ok))?s:null;}catch(e){return null}};
+N.scripts=()=>{const st=jget('malori_status',null),cz=jget('malori_clientes_zap',null),se=+(localStorage.getItem('malori_status_envio')||0),L=W.__leilao,A=W.__auto;
+ const czErro=localStorage.getItem('malori_clientes_zap_erro');
+ return [
+  ['Principal (spoiler + Pix/envio)',A&&A.timer?'v'+((st&&st.versao)||'?')+(st&&agora()-st.ts<5*60000?'':' ⚠️ sem sinal há '+durTxt(agora()-((st&&st.ts)||0))):null],
+  ['Leilão',L&&L.VER?'v'+L.VER+(L.ultimo?' · '+String(L.ultimo).slice(0,90):''):null],
+  ['Ofertas do grupo',W.__ofertas&&W.__ofertas.CFG?'v'+W.__ofertas.v+(W.__ofertas.resumo?' · hoje: '+W.__ofertas.resumo():''):null],
+  ['Marcação oculta',W.__hidetag?(W.__hidetag.ok()?'v'+W.__hidetag.v+' · usada '+W.__hidetag.usos+'x'+(W.__hidetag.erros?' · '+W.__hidetag.erros+' erro(s)':''):'⚠️ sem módulos do WhatsApp (usando @todos)'):null],
+  ['Boas-vindas',W.__boasvindas?(()=>{try{const o=W.__boasvindas.estado(),u=o.ult;return 'ativa'+(u&&u.ts?' · última: '+hora(u.ts)+(u.nomes&&u.nomes.length?' ('+u.nomes.join(', ')+')':''):'')+(o.fila&&o.fila.length?' · na fila: '+o.fila.length:'');}catch(e){return 'ativa';}})():null],
+  ['Leilão no grupo 3x/dia',W.__leilao3x?'v'+W.__leilao3x.v+(W.__leilao3x.promo()?' · divulgando leilão':' · sem leilão pra divulgar'):null],
+  ['Atualização',W.__atualiza?'v'+W.__atualiza.v+(W.__atualiza.ultima&&W.__atualiza.ultima.v!==W.__atualiza.v?' · GitHub tem v'+W.__atualiza.ultima.v:''):null],
+  ['Caça Pokémon',W.__caca?'v'+W.__caca.v:null],
+  ['Quem é esse Pokémon',W.__kdpkm?'v'+W.__kdpkm.v:null],
+  ['Lista de clientes',cz&&cz.ts?'lista de '+hora(cz.ts)+(czErro?' ⚠️ erro: '+czErro:''):null],
+  ['Status na planilha',se?'último envio '+hora(se):null]];};
+N.textoStatus=()=>{vence();const p=N.pausa(),t=N.trava,vh=N.vencidas.filter(v=>agora()-v.ts<86400000),fila=Object.keys(N.desejos).filter(d=>agora()-N.desejos[d].ts<=DESEJO_MS);
+ const ls=[`🤖 *Status dos scripts* · ${hm(agora())}`,'',
+  p?`⏸️ *Pausados* até ${hm(p.ate)}`:'▶️ Rodando',...N.textoPausas(),
+  t?`🔒 Tela em uso: ${N.nome(t.dono)} (há ${durTxt(agora()-t.desde)})`:'🔓 Tela livre'];
+ if(fila.length)ls.push('⏳ Esperando a tela: '+fila.map(N.nome).join(', '));
+ ls.push('');
+ for(const [n,v] of N.scripts())ls.push(`${v?'✅':'❌'} ${n}${v?': '+v:': não carregou'}`);
+ ls.push('',divResumo(true));
+ if(vh.length)ls.push('',`⚠️ ${vh.length} trava(s) vencida(s) nas últimas 24 h. Última: ${vh[vh.length-1].msg}`);
+ ls.push('','Todos os comandos: manda /cmd');
+ return ls.join('\n');};
+N.status=()=>({ts:agora(),ver:N.VER,pausa:N.pausa(),pausas:N.pausas(),trava:N.trava&&{dono:N.trava.dono,desde:N.trava.desde},esperando:Object.keys(N.desejos),
+ scripts:Object.fromEntries(N.scripts()),vencidas24h:N.vencidas.filter(v=>agora()-v.ts<86400000).length,ultimaVencida:(N.vencidas.slice(-1)[0]||{}).msg||''});
+// lista de comandos (/cmd). Cada comando vem depois de "• " pra nenhum script achar que é um comando de verdade.
+N.__ofertasCmd=true; // v2.40: as linhas do /oferta já estão aqui
+N.textoCmds=()=>['🤖 *Comandos dos scripts*','',
+ '📱 *No seu chat (você)*','_Geral_',
+ '• /status · como estão os scripts',
+ '• /pausa · /pausa 30min · /pausa 2h · pausa tudo (padrão 1 h)',
+ '• /pausa caca · /pausa leilao 2h · para só uma parte (sem tempo = até /volta dela)',
+ '   partes: leilao, sorteio (só o leilão automático: não sorteia leilão novo), divulga, spoiler, pix, caca, kdpkm, liga',
+ '• /volta caca · religa só essa parte',
+ '• /volta · religa tudo',
+ '• /cmd · esta lista',
+ '• /avisos · avisos da apostila (/avisos volta religa)','',
+ '_Leilão_',
+ '• /iniciarleilao 20 sexta 20h · sorteia e manda a prévia',
+ '   (qtde · quando: agora, 21h, amanha 20h, sexta 20h, 05/12 20h · duração: 30min, 2h, 24h · teste/valendo · chines/ingles/japones · lances -20% +10% · semspoiler · + cartas fixas separadas por ;)',
+ '• /ok N · aprova o leilão N',
+ '• /tira N · troca a carta N (até o spoiler sair)',
+ '• /leilao · mostra o leilão preparado (grade + cartas, preços, lucro e status)',
+ '• /horario N sexta 21h · muda o horário do leilão N antes de abrir (duração opcional: /horario N amanha 20h 2h)',
+ '• /cancelarleilao N · cancela antes de abrir',
+ '• /encerrar N · encerra o leilão que está rodando antes do horário (fecha normal)',
+ '• /envia N · manda as cobranças no PV dos arrematantes',
+ '• /cobranca · lista no seu PV quem ainda não pagou os leilões (aba Leilões). No último dia do prazo eu lembro sozinho.',
+ '• /cobrar 2 (nº da lista) · /cobrar fulano · /cobrar todos · monta a mensagem de cobrança e manda a prévia no seu PV; /cobrar ok manda pro cliente',
+ '• /guardado fulano · manda pro cliente o que está guardado pra ele (· /guardado fulano ver só pra você)',
+ '• /nome 1234 Fulano · dá o nome do cliente novo que entrou como "cliente 1234" (salva o contato e troca na planilha)',
+ '• /liga nome código idioma [estado] · nome, menor preço da Liga (e do site, -10%) e foto · ex.: /liga Charizard ex 125/197 pt',
+ '   (também funciona no Trubby x Malori e no MALORI TCG: qualquer um manda e eu respondo no grupo, sem preço do site, avisando se tem na loja · /pausa liga desliga nos grupos)',
+ '• /venda fulano + itens nas linhas de baixo · EM TESTE: mostra o resumo da venda, não grava · /venda ajuda','• /frete fulano · cota o frete (Correios) · /frete mandar manda pro cliente',
+ '• /etiqueta fulano [mini|pac|sedex] · faz a etiqueta (valor = sacolinha) · /etiqueta mandar fulano [cobrar] avisa o cliente · /etiqueta pra ver tudo','',
+ '_Divulgação nos parceiros_',
+ '• /divulga ok · libera já os posts da prévia (sem isso liberam sozinhos em 30 min) · /divulga cancelar · cancela a divulgação de hoje',
+ '• /divulga vit ok · libera só esse grupo · /divulga vit cancelar · tira esse grupo hoje',
+ '• /parceiros · lista os grupos parceiros, o que cada um libera e como está hoje',
+ '• /divulga tudo agora · manda pra todos os parceiros que faltam hoje, 1 por minuto',
+ '• /divulga refazer · refaz o plano de hoje dos grupos que ainda não receberam (ex.: agora tem leilão)',
+ '• /divulga vit leilao agora · /divulga biludo live 18h · força um post (temas: leilao, live, grupo, lacrado; "mesmo assim" no fim passa por cima das regras do grupo)',
+ '• /live hoje 20h · /live sexta 19h30 · /live 05/12 20h · marca live (divulga 1 a 2 h antes)',
+ '• /live cancela · desmarca a live','',
+ '_Caça Pokémon_',
+ '• /spawnpkm · solta um Pokémon no grupo (pode pôr nome, shiny, comum/incomum/raro/lendario)',
+ '• /spawnpkm malori · teste no MALORI TCG (não conta pontos; dá pra juntar: /spawnpkm malori pikachu shiny)',
+ '• /resetdex todos · /resetdex nome · zera a Pokédex',
+ '• /cacainfo · próxima aparição e contadores','',
+ '👋 Boas-vindas: quem entra no MALORI TCG recebe uma mensagem curta sozinho (junta quem entrar em até 30 s)',
+ '• /boasvindas Victor · manda as boas-vindas já (vários: /boasvindas Victor, Ana)','',
+ '🔥 *Ofertas do grupo* (10h, 15h, 19h com @todos · em dia de leilão: leilão ~12h, ~17h com @todos, ~21h)',
+ '• /oferta · prévia da próxima',
+ '• /oferta agora · posta já (sem @todos)',
+ '• /oferta todos · posta já com @todos','',
+ '👥 *No grupo*',
+ '• /kdpkm · Quem é esse Pokémon',
+ '• /rankpkm · ranking do jogo',
+ '• /resetpkm · zera o ranking (só vale se for você)',
+ '• /dex · Pokédex de quem mandou (/dex completo = lista todos)',
+ '• /topcaca · ranking da caça da semana'].join('\n');
+const RE_CMD=/^\/(pausa|volta|status|cmd|comandos)\b/i;N.falhas={};
+N.cmdTick=async()=>{if(N.cmdRodando)return;
+ const pv=N.previaSelf(),cmd=pv.find(t=>RE_CMD.test(t)),ult=localStorage.getItem('malori_nucleo_cmdult')||'';
+ if(!cmd){if(ult)localStorage.removeItem('malori_nucleo_cmdult');return;}
+ const sig=cmd+' @'+(pv.find(t=>/^\d{1,2}:\d{2}$/.test(t))||'');
+ if(sig===ult)return;
+ localStorage.setItem('malori_nucleo_cmdult',sig);N.ev('COMANDO '+cmd);N.cmdRodando=true;
+ try{const c=nrm(cmd).trim();let resp;
+  const mp=c.match(/^\/(pausa|volta)\s+([a-z]+)\s*(.*)$/),parte=mp&&N.parteDe(mp[2]);
+  if(mp&&!parte&&!(mp[1]==='pausa'&&/^\d/.test(mp[2])))resp=`🤖 Não conheço a parte "${mp[2]}". Partes: ${N.PARTES.join(', ')}.\nEx.: /pausa caca · /pausa leilao 2h · /volta caca`;
+  else if(parte&&mp[1]==='pausa'){let min=null;if(mp[3].trim()){min=N.minPausa('/pausa '+mp[3].trim());if(min==null)resp='🤖 Não entendi o tempo. Ex.: /pausa '+parte+' 30min · /pausa '+parte+' 2h · /pausa '+parte+' (até /volta '+parte+')';}
+   if(!resp){const x=N.pararParte(parte,min,'comando');
+    resp=`🤖 ⏸️ ${N.nome(parte)} parado `+(x.ate?`até ${hm(x.ate)}.`:`até você mandar /volta ${parte}.`)+'\nO que estava no meio termina; o resto continua rodando.'+
+     (parte==='leilao'&&N.leilaoRodando()?'\n\n⚠️ Tem leilão rodando: o vigia também para. Se passar do fim, ele fecha quando voltar (até 6 h depois do fim).':'')+
+     (parte==='leilao'?'\n(Junto para a divulgação nos parceiros, que roda dentro do leilão.)':'');}}
+  else if(parte&&mp[1]==='volta')resp=N.voltarParte(parte,'comando')?`🤖 ▶️ ${N.nome(parte)} religado.`:`🤖 ${N.nome(parte)} já estava rodando.`;
+  else if(c.startsWith('/pausa')){const min=N.minPausa(c);
+   if(min==null)resp='🤖 Não entendi o tempo da pausa. Exemplos: /pausa · /pausa 30min · /pausa 2h (até 24h).';
+   else{const p=N.pausar(min,'comando'),s=N.leilaoRodando();
+    resp=`🤖 ⏸️ Scripts pausados até ${hm(p.ate)} (${durTxt(min*60000)}).\nO que estava no meio termina; nada novo começa.\nPra religar antes, manda: /volta`+
+     (s?`\n\n⚠️ O leilão #${s.leilao} está rodando e o vigia também para. Se passar do fim, ele fecha quando voltar (até 6 h depois do fim).`:'');}}
+  else if(c.startsWith('/volta')){const ps=Object.keys(N.pausas());for(const d of ps)N.voltarParte(d,'comando');const g=N.voltar('comando');
+   resp=g||ps.length?'🤖 ▶️ Tudo religado'+(ps.length?' (inclusive '+ps.map(N.nome).join(', ')+')':'')+'.':'🤖 Os scripts já estavam rodando (não tinha pausa).';}
+  else if(/^\/(cmd|comandos)\b/.test(c))resp=N.textoCmds();
+  else resp=N.textoStatus();
+  // a resposta passa na frente de todo mundo, mas espera quem está no meio terminar
+  const r=await N.com('nucleo',0,()=>N.pv(resp),{esperar:true,timeout:10*60000});
+  if(r!==true){N.ev('não consegui responder '+cmd+' ('+r+') · cabeçalho: '+header().split('\n')[0]);
+   N.falhas[cmd]=(N.falhas[cmd]||0)+1;if(N.falhas[cmd]<3)localStorage.removeItem('malori_nucleo_cmdult');} // tenta de novo no próximo ciclo
+  else delete N.falhas[cmd];
+ }catch(e){N.ev('ERRO comando '+cmd+': '+e);}finally{N.cmdRodando=false;}};
+
+// ================= LIGA =================
+N.iniciar=async()=>{
+ if(typeof document==='undefined')return;
+ await wait(()=>document.querySelector('#pane-side'),30*60000);
+ N.ev('núcleo v'+N.VER+' carregado');
+ setInterval(()=>{try{
+  const A=W.__auto,L=W.__leilao;
+  if(A){embrulhar(A,'tick','pix');embrulhar(A,'tickDados','pix');embrulhar(A,'tickDados2','pix');}
+  if(W.__installResult)embrulhar(ms,'tick','spoiler');
+  if(L)embrulhar(L,'tick','leilao');
+  if(ms.openChat!==N.abrir)ms.openChat=N.abrir;
+  if(W.__installResult&&ms.pv!==N.pv)ms.pv=N.pv;
+ }catch(e){N.ev('embrulho erro '+e);}},2000);
+ setInterval(()=>{N.cmdTick().catch(e=>N.ev('cmd erro '+e));},5000);
+ setInterval(()=>{try{N.diag();}catch(e){}},60000);
+ const st=()=>{try{vence();jset('malori_nucleo_status',N.status());}catch(e){}};st();setInterval(st,30000);
+};
+if(!W.__nucleoNoAuto)N.iniciar();
+})();
+}).call(U,U,U.HTMLInputElement);});
+quandoPronto(()=>{
+// ======== PARTE: Principal (spoiler + Pix/envio) (v1.6) ========
+parte('Principal (spoiler + Pix/envio)',()=>{
+(function(window,HTMLInputElement,indexedDB){
+// v1.1 (18/11): mensagem automática de Pix/envio só para clientes cadastrados (A.ONLY_CLIENTS=true)
+// v1.2 (18/11): mensagens num tom mais solto; pra cliente com cadastro completo, o pedido de envio mostra o endereço salvo pra ele conferir.
+// v1.3 (26/11): lista de clientes regerada da aba Clientes em 26/11/2026.
+//               Se o cliente mandou 2+ mensagens não lidas e a última não pede nada, o script abre a conversa e lê as não lidas
+//               (ex.: "me passa a chave" seguido de "tinha perdido a nossa conversa"). Acha o seu PV mesmo se o nome vier com "(você)".
+// v1.3.1 (26/11): depois de ler, volta pro grupo e marca a conversa do cliente como NÃO LIDA (só olha de novo quando chegar mensagem nova).
+// v1.4 (26/11): lista de clientes vem da aba "Clientes zap" (baixada pelo script "Lista de clientes", atualiza a cada 1 h, sem recarregar).
+//               A lista abaixo fica só de reserva e para o endereço salvo na mensagem de envio (endereço não vai pro CSV público).
+// v1.5 (26/11): pedido de envio mostra pro cliente o que está guardado pra ele (coluna Sacolinha da aba Clientes zap); se não tem nada,
+//               avisa só o Gabriel no PV. Quando o cliente manda os dados, o script separa nome/CPF/CEP/endereço/envio e manda organizado no PV.
+// v1.6 (26/11): os dados de envio também vão pra planilha (aba "Dados recebidos"), pelo form "malori - dados do script".
+//               Quem envia é o script de Status (fila localStorage.malori_leilao_fila, linha "Envio;...").
+(function(){
+if(window.__maloriBoot)return;window.__maloriBoot=true;
+// ---- guarda a imagem do spoiler no navegador (IndexedDB "malori") ----
+const mdb=()=>new Promise((res,rej)=>{const r=indexedDB.open('malori',1);r.onupgradeneeded=()=>r.result.createObjectStore('kv');r.onsuccess=()=>res(r.result);r.onerror=()=>rej(r.error)});
+const kvGet=async k=>{const d=await mdb();return new Promise(res=>{const q=d.transaction('kv').objectStore('kv').get(k);q.onsuccess=()=>res(q.result);q.onerror=()=>res(null)})};
+const kvSet=async(k,v)=>{const d=await mdb();return new Promise(res=>{const t=d.transaction('kv','readwrite');t.objectStore('kv').put(v,k);t.oncomplete=()=>res(true);t.onerror=()=>res(false)})};
+window.__maloriKV={get:kvGet,set:kvSet};
+const start=async()=>{
+ window.__ms=window.__ms||{};
+ try{const f=await kvGet('spoiler_img');if(f&&!window.__ms.file){window.__ms.file=f;window.__maloriSavedFile=f;}}catch(e){}
+ if(!window.__installResult){
+// v3.43: a lista de clientes NÃO fica mais no código (o GitHub é público). Vem da planilha com o seu login do Google (parte "Lista de clientes"). Nunca colocar dado de cliente aqui.
+// ===== malori TCG · scripts do WhatsApp Web (instalador) =====
+// Logs: localStorage.malori_spoiler_log e localStorage.malori_auto_log
+(async()=>{
+const ms=window.__ms=window.__ms||{};
+ms.sleep=x=>new Promise(r=>setTimeout(r,x));
+ms.click=el=>{const r=el.getBoundingClientRect();const o={bubbles:true,cancelable:true,view:window,clientX:r.x+r.width/2,clientY:r.y+r.height/2,button:0};['pointerdown','mousedown','pointerup','mouseup','click'].forEach(t=>el.dispatchEvent(new (t.startsWith('pointer')?PointerEvent:MouseEvent)(t,{...o,pointerId:1,isPrimary:true})));};
+ms.header=()=>document.querySelector('#main header')?.innerText||'';
+ms.wait=async(fn,t=10000)=>{const s=Date.now();while(Date.now()-s<t){const v=fn();if(v)return v;await ms.sleep(300);}return null};
+ms.setSearch=v=>{const inp=document.querySelector('#side input');if(!inp)return;const set=Object.getOwnPropertyDescriptor(HTMLInputElement.prototype,'value').set;set.call(inp,v);inp.dispatchEvent(new Event('input',{bubbles:true}));};
+// v1.3: aceita título igual ou começando com o nome + espaço (ex.: "Gabriel Malanzuk (você)")
+ms.titleMatch=(t,title)=>!!t&&(t===title||t.startsWith(title+' '));
+ms.openChat=async(title,check)=>{for(let tent=0;tent<3;tent++){if(ms.header().startsWith(check))return true;
+ let s=[...document.querySelectorAll('#pane-side span[title]')].find(x=>x.title===title)||[...document.querySelectorAll('#pane-side span[title]')].find(x=>ms.titleMatch(x.title,title));
+ if(!s){ms.setSearch(title);s=await ms.wait(()=>[...document.querySelectorAll('#side span[title]')].find(x=>ms.titleMatch(x.title,title)),8000);}
+ if(s){ms.click(s.closest('[role=gridcell],[role=listitem],[role=row]')||s);await ms.wait(()=>ms.header().startsWith(check),6000);}
+ ms.setSearch('');await ms.sleep(800);if(ms.header().startsWith(check))return true;await ms.sleep(1500);}
+ return ms.header().startsWith(check);};
+ms.capBox=()=>[...document.querySelectorAll('[contenteditable=true]')].filter(e=>!e.closest('footer')&&!e.closest('#side')&&e.offsetParent).pop();
+ms.clearOnce=async()=>{const b=document.querySelector('footer [contenteditable=true]');if(!b)return 0;b.focus();const sel=getSelection();const r=document.createRange();r.selectNodeContents(b);sel.removeAllRanges();sel.addRange(r);b.dispatchEvent(new InputEvent('beforeinput',{inputType:'deleteContentBackward',bubbles:true,cancelable:true}));await ms.sleep(400);return b.innerText.trim().length;};
+ms.clearFooter=async()=>{let n=0;for(let i=0;i<6;i++){await ms.sleep(700);n=await ms.clearOnce();if(!n)return 0;}return n;};
+if(!window.__oc){window.__oc=HTMLInputElement.prototype.click;HTMLInputElement.prototype.click=function(){if(this.type==='file'&&this.id!=='malori-store'){this.setAttribute('data-claude','fi');if(!this.isConnected){this.style.display='none';document.body.appendChild(this);}return;}return window.__oc.call(this);}}
+let st=document.getElementById('malori-store');if(!st){st=document.createElement('input');st.type='file';st.id='malori-store';st.setAttribute('aria-label','MALORI STORE CLAUDE');st.style.display='none';document.body.appendChild(st);}
+// ---------- PV do Gabriel ----------
+ms.pv=async(txt)=>{try{if(!await ms.openChat('Gabriel Malanzuk','Gabriel Malanzuk'))return false;if(!/\(voc[eê]\)/i.test(ms.header()))return false;const box=document.querySelector('footer [contenteditable=true]');if(box.innerText.trim())return false;box.focus();const dt=new DataTransfer();dt.setData('text/plain',txt);box.dispatchEvent(new ClipboardEvent('paste',{clipboardData:dt,bubbles:true,cancelable:true}));await ms.sleep(700);const s=document.querySelector('footer [aria-label="Enviar"]');(s?.closest('button,[role=button]')||s)?.click();await ms.sleep(1500);await ms.openChat(ms.GROUP,ms.GCHK);return true}catch(e){return false}};
+// ================= SPOILER AGENDADO =================
+ms.GROUP='Trubby x Malori 🧬';ms.GCHK='Trubby x Malori';
+ms.CAP=`👀 *SPOILER · LEILÃO #2 · malori TCG* ⚠️ TESTE
+
+🗓️ Quarta 18/11 às 20h, aqui no grupo
+⏳ 24h de leilão (até quinta 19/11 às 20h)
+
+Marca aquele amigo que tá precisando de uma dessas 👀
+Quarta, 20h. Não vai dormir no ponto ⏰`;
+ms.SLOTS=['2026-11-16T15:00','2026-11-16T19:30','2026-11-17T10:00','2026-11-17T15:00','2026-11-17T19:30','2026-11-18T10:00','2026-11-18T15:00','2026-11-18T18:30'];
+ms.KEY='malori_spoiler_log';
+ms.log=()=>{try{return JSON.parse(localStorage[ms.KEY]||'{}')}catch(e){return {}}};
+ms.save=l=>localStorage[ms.KEY]=JSON.stringify(l);
+ms.ev=m=>{const l=ms.log();l.eventos=(l.eventos||[]).slice(-80);l.eventos.push(new Date().toLocaleString('pt-BR')+' · '+m);ms.save(l);};
+ms.spRows=()=>[...document.querySelectorAll('#main [role=row]')].filter(r=>r.innerText.includes('SPOILER · LEILÃO #2'));
+ms.rowTime=r=>{const p=r.querySelector('[data-pre-plain-text]')?.getAttribute('data-pre-plain-text')||'';const m=p.match(/\[(\d{2}):(\d{2}), (\d{2})\/(\d{2})\/(\d{4})\]/);return m?new Date(`${m[5]}-${m[4]}-${m[3]}T${m[1]}:${m[2]}:00-03:00`).getTime():null};
+ms.postedSince=t=>ms.spRows().some(r=>{const x=ms.rowTime(r);return x===null||x>=t});
+ms.post=async(dry,slotT)=>{
+ if(!ms.file)throw {pre:true,m:'sem imagem carregada'};
+ if(!await ms.openChat(ms.GROUP,ms.GCHK))throw {pre:true,m:'nao abriu o grupo'};
+ await ms.sleep(1500);
+ if(slotT&&ms.postedSince(slotT))return 'ja estava postado';
+ const fb=document.querySelector('footer [contenteditable=true]');if(fb&&fb.innerText.trim())throw {pre:true,m:'caixa de mensagem com rascunho'};
+ const ids=new Set(ms.spRows().map(r=>r.querySelector('[data-id]')?.getAttribute('data-id')));
+ document.querySelectorAll('input[data-claude]').forEach(e=>e.removeAttribute('data-claude'));
+ const plus=document.querySelector('footer [aria-label="Anexar"], footer button[title="Anexar"], footer [data-icon="plus-rounded"], footer [data-icon="plus"]');if(!plus)throw {pre:true,m:'sem botao +'};(plus.closest('button,[role=button]')||plus).click();
+ const it=await ms.wait(()=>{const a=[...document.querySelectorAll('*')].filter(e=>e.children.length<4&&/^Fotos e vídeos$/.test(e.innerText?.trim()));return a[a.length-1]},5000);if(!it)throw {pre:true,m:'menu sem Fotos e vídeos'};
+ (it.closest('li,[role=button],[role=menuitem],button,div[tabindex]')||it).click();
+ const fi=await ms.wait(()=>document.querySelector('input[data-claude]'),5000);if(!fi)throw {pre:true,m:'sem input de foto'};
+ if(!/image/.test(fi.accept))throw {pre:true,m:'input errado'};
+ const dt=new DataTransfer();dt.items.add(ms.file);fi.files=dt.files;fi.dispatchEvent(new Event('change',{bubbles:true}));
+ const box=await ms.wait(()=>ms.capBox(),12000);if(!box)throw {pre:true,m:'editor nao abriu'};
+ await ms.sleep(800);box.focus();const d2=new DataTransfer();d2.setData('text/plain',ms.CAP);box.dispatchEvent(new ClipboardEvent('paste',{clipboardData:d2,bubbles:true,cancelable:true}));await ms.sleep(800);
+ const ps=[...box.children].map(c=>c.textContent);if(ps.length!==ms.CAP.split('\n').length||!ps[0].includes('SPOILER'))throw {pre:true,m:'legenda errada'};
+ if(!ms.header().startsWith(ms.GCHK))throw {pre:true,m:'grupo errado'};
+ if(dry)return 'dry';
+ const send=[...document.querySelectorAll('[aria-label^="Enviar"]')].filter(e=>e.offsetParent&&!e.closest('footer')).pop();if(!send)throw {pre:true,m:'sem botao enviar'};(send.closest('button,[role=button]')||send).click();
+ const ok=await ms.wait(()=>ms.spRows().some(r=>!ids.has(r.querySelector('[data-id]')?.getAttribute('data-id'))),120000);
+ if(!ok)throw {pre:false,m:'cliquei enviar mas nao vi a mensagem em 2 min'};return 'enviado';};
+ms.busy=false;
+ms.tick=async()=>{const l=ms.log();l.heartbeat=new Date().toLocaleString('pt-BR');l.slots=l.slots||{};ms.save(l);if(ms.busy)return;
+ if(!document.querySelector('#pane-side'))return;
+ for(const s of ms.SLOTS){const st=l.slots[s]||{};if(st.ok||st.desistiu)continue;const t=new Date(s+':00-03:00').getTime(),now=Date.now();if(now<t)continue;
+  if(now-t>90*60000){st.desistiu=true;l.slots[s]=st;ms.save(l);ms.ev('PULOU '+s+' (90 min sem conseguir)');await ms.pv('⚠️ Spoiler das '+s.slice(11)+' do dia '+s.slice(8,10)+'/11 não saiu em 1h30 de tentativas ('+(st.erro||'passou do horário')+'). Leilão #2 TESTE.');continue;}
+  if(st.ultima&&now-st.ultima<120000)continue;
+  ms.busy=true;st.tentativas=(st.tentativas||0)+1;st.ultima=now;l.slots[s]=st;ms.save(l);
+  try{const r=await ms.post(false,t);st.ok=true;ms.ev(r.toUpperCase()+' '+s);}catch(e){const m=e?.m||String(e);st.erro=m;ms.ev('ERRO '+s+' tentativa '+st.tentativas+': '+m);
+   const x=[...document.querySelectorAll('[role=dialog] button')].find(b=>b.innerText.trim()==='Descartar');if(!x){const c=[...document.querySelectorAll('[aria-label="Fechar"]')].filter(e=>e.offsetParent).pop();c?.click();await ms.sleep(800);[...document.querySelectorAll('[role=dialog] button')].find(b=>b.innerText.trim()==='Descartar')?.click();}else x.click();
+   await ms.sleep(800);const fb=document.querySelector('footer [contenteditable=true]');if(fb&&fb.innerText.includes('SPOILER · LEILÃO #2'))await ms.clearFooter();
+   if(e?.pre===false){st.desistiu=true;await ms.pv('⚠️ Spoiler das '+s.slice(11)+': '+m+'. Confere no grupo Trubby x Malori. Não vou reenviar.');}}
+  const l2=ms.log();l2.slots[s]=st;ms.save(l2);ms.busy=false;break;}};
+if(ms.timer)clearInterval(ms.timer);ms.timer=setInterval(()=>ms.tick().catch(e=>{ms.busy=false;ms.ev('tick erro '+e)}),30000);
+// ================= PIX / ENVIO AUTOMÁTICO =================
+const A=window.__auto=window.__auto||{};
+A.ONLY_CLIENTS=true; // true = só clientes da aba Clientes com WhatsApp (desde 18/11/2026)
+A.CLIENTS={}; // {chave: {n:nome, d:temDadosCompletos, e:endereço pra conferir}} chave = DDD + 8 últimos dígitos
+A.key=p=>{let d=String(p||'').replace(/@.*/,'').replace(/\D/g,'');if(!d)return null;if(d.startsWith('1')&&d.length===11)return 'X'+d;if(d.startsWith('55')&&d.length>=12)d=d.slice(2);return d.slice(0,2)+d.slice(-8);};
+A.norm=s=>(s||'').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g,'').replace(/[‎‏‪-‮]/g,'');
+A.cleanT=s=>(s||'').normalize('NFC').replace(/[‎‏‪-‮]/g,'').replace(/\s+/g,' ').trim();
+const idb=n=>new Promise((res,rej)=>{const r=indexedDB.open(n);r.onsuccess=()=>res(r.result);r.onerror=()=>rej(r.error)});
+const db=await idb('model-storage');
+const all=(s,f)=>new Promise(res=>{const a=[];const c=db.transaction(s,'readonly').objectStore(s).openCursor();c.onsuccess=e=>{const cur=e.target.result;if(cur){const v=f(cur.value);if(v)a.push(v);cur.continue()}else res(a)}});
+A.titleKey={};A.titleKeyC={};
+for(const [n,p] of await all('contact',v=>v.name&&(v.phoneNumber||String(v.id).endsWith('@c.us'))?[v.name,v.phoneNumber||v.id]:null)){const k=A.key(p);if(k){A.titleKey[n]=k;A.titleKeyC[A.cleanT(n)]=k;}}
+// v1.4: junta a lista da aba "Clientes zap" (localStorage.malori_clientes_zap) com os endereços da aba Clientes (localStorage.malori_clientes_end, v3.43)
+A.BASE={};
+A.keySheet=p=>{const t=String(p||'').trim();const d=t.replace(/\D/g,'');if(!d)return null;if(t.startsWith('+1'))return 'X'+d;let x=d;if(x.startsWith('55')&&x.length>=12)x=x.slice(2);return x.slice(0,2)+x.slice(-8);};
+A.mergeClients=()=>{try{const z=JSON.parse(localStorage.malori_clientes_zap||'null');if(!z||!Array.isArray(z.itens)||!z.itens.length)return 0;
+ try{A.BASE=(JSON.parse(localStorage.malori_clientes_end||'null')||{}).c||{};}catch(e){A.BASE={}}
+ const C={};for(const it of z.itens){const k=A.keySheet(it.w);if(!k)continue;const b=A.BASE[k]||{};const d=/^s/.test(it.d||'');
+  const sc=(it.s||'').split('|').map(x=>x.trim()).filter(Boolean);
+  if(C[k]){C[k].n+=' / '+it.n;C[k].s=(C[k].s||[]).concat(sc);}else C[k]={n:it.n,d:d&&!!b.e,e:d?b.e:undefined,s:sc,temLista:true};}
+ try{const nv=JSON.parse(localStorage.malori_clientes_novos||'{}');for(const k in nv){if(C[k]||Date.now()-nv[k].ts>3*864e5)continue;C[k]={n:nv[k].n,d:false,s:[]};}}catch(e){} // v3.29
+ A.CLIENTS=C;A.listaTs=z.ts;return Object.keys(C).length;}catch(e){return 0}};
+A.mergeClients();setInterval(A.mergeClients,10*60*1000);
+A.groupSubjects=new Set(await all('group-metadata',v=>v.subject?A.cleanT(v.subject):null));
+A.isGroupRow=(r,title)=>A.groupSubjects.has(A.cleanT(title))||/ic-group|default-group|community/.test(r.innerHTML.slice(0,4000))||r.innerText.includes('ic-group');
+A.RX_PIX=/\b(pix|chave)\b/;
+A.RX_PIX_ASK=/(mand|envi|pass|qual|cade|pode|poderia|me ve|me da|\bda (a|o|ai|a chave)\b|quero|fala|favor|\?|chave|segue|bora|vou|joga|cola|solta|libera|ai)/;
+A.RX_PAGAR=/((quero|vou|deixa eu|deixa|posso|preciso|consigo|ja quero|bora|pode|ja vou|to querendo|queria|gostaria de)\s.{0,15}\b(pagar|acertar|quitar|transferir|fazer o pagamento)\b)|\bcomo (eu )?(pago|faco (pra|para) pagar|que pago|e o pagamento|vai ser o pagamento)\b|\bonde (eu )?pago\b|\b(me cobra|pode cobrar|cobra ai|manda a cobranca|dados (de|do|pra|para) (pagamento|pagar)|forma de pagamento|pagamento como)\b|\bja (posso|pode) pagar\b/;
+A.RX_PIX_NO=/(ja (te )?(mandei|enviei|fiz|paguei|transferi|pago)|\bpaguei\b|comprovante|fiz o pix|segue o (pix|comprovante|pagamento)|\bta pago\b|\besta pago\b|caiu\b|recebeu|cartao|parcel|credito|debito|link de pagamento|boleto)/;
+A.RX_ENV=/((pode|podem|poderia|quero|queria|gostaria|consegue|da pra|ja pode|pode ja|bora|vamos|ja quero|quando)\s.{0,25}\b(enviar|envia|envie|envio|mandar|manda|mande|despachar|despacha|postar|posta|receber|fechar o envio|tirar da sacolinha)\b(?!.*\b(foto|fotos|video|print|audio|link|valor do|preco|lista|pix|chave)\b))|\b(manda|mande|envia|envie|despacha|posta) (pra|para) (mim|minha casa|casa)\b|\b(manda|envia|envie|mande) (as cartas|o pedido|minhas coisas|tudo|minha sacolinha|a sacolinha|meu pedido)\b|\bquero (o |fazer o )?envio\b|\bpode (ja )?enviar\b|\b(qual|quanto|quanto fica|quanto da|calcula|faz|faca|cota|me passa) (o )?frete\b|\bfrete (pra|para|ate)\b|\bvalor do frete\b|\b(manda|envia) (pelos?|pela) (correios|sedex|pac|loggi|uber)\b|\bsacolinha\b.{0,20}\b(envia|manda|enviar|mandar|despacha)\b|\b(envia|manda|enviar|mandar) .{0,10}sacolinha\b/;
+A.classify=t=>{const n=A.norm(t).replace(/\s+/g,' ').trim();if(A.RX_PIX_NO.test(n))return A.RX_ENV.test(n)?'envio':null; /* v3.04: "paguei o pix, pode enviar" = envio */
+ if(A.RX_PIX.test(n)&&(A.RX_PIX_ASK.test(n)||n.split(' ').length<=3))return 'pix';
+ if(A.RX_PAGAR.test(n))return 'pix';
+ if(!A.RX_PIX.test(n)&&A.RX_ENV.test(n))return 'envio';return null;};
+A.MSG_PIX=`🤖 _Mensagem automática da malori TCG_
+
+Bora! 💳 A chave *Pix (CNPJ)* vai na mensagem de baixo, sozinha, pra copiar fácil 👇
+
+Assim que pagar, manda o comprovante aqui 🙏`;A.PIX_KEY='62155261000138'; // v2.97: chave sempre em mensagem separada
+// {END} = endereço salvo do cliente (nome, endereço, cidade/UF e CEP), pra ele conferir
+A.MSG_ENV_OK=`🤖 _Mensagem automática da malori TCG_
+
+Bora enviar! 📦 Seus dados já tão salvos aqui ✅
+Só confirma pra mim:
+1️⃣ O endereço continua o mesmo?
+📍 {END}
+2️⃣ Qual envio você prefere? (Correios: Mini Envios, PAC ou SEDEX · ou Uber/retirada)
+
+Aí já te passo o valor do frete 😉`;
+A.MSG_ENV_NEW=`🤖 _Mensagem automática da malori TCG_
+
+Bora enviar! 📦 Me manda esses dados:
+👤 Nome completo
+🪪 CPF
+📮 CEP
+🏠 Endereço completo (rua, número, complemento, bairro, cidade/UF)
+🚚 Qual envio prefere (Correios: Mini Envios, PAC ou SEDEX · ou Uber/retirada)
+
+Com isso já te passo o frete 😉`;
+A.msgEnvOk=c=>A.MSG_ENV_OK.replace('{END}',c.e||'');
+// v1.5: lista do que está guardado pro cliente, colada depois da 1ª linha ("Bora enviar! 📦 ...")
+A.txtSacolinha=c=>(c&&c.s&&c.s.length)?'🛍️ *Guardado pra você:*\n'+c.s.map(x=>'• '+x).join('\n'):'';
+A.comSacolinha=(txt,c)=>{const l=A.txtSacolinha(c);if(!l)return txt;const i=txt.indexOf('Bora enviar');return txt.slice(0,i)+l+'\n\n'+txt.slice(i);};
+A.isEnvOk=txt=>txt.includes('Seus dados já tão salvos aqui');A.isEnvNew=txt=>txt.includes('Me manda esses dados:');
+A.KEY='malori_auto_log';A.log=()=>{try{return JSON.parse(localStorage[A.KEY]||'{}')}catch(e){return {}}};A.save=l=>localStorage[A.KEY]=JSON.stringify(l);
+A.ev=m=>{const l=A.log();l.eventos=(l.eventos||[]).slice(-80);l.eventos.push(new Date().toLocaleString('pt-BR')+' · '+m);A.save(l);};
+// v1.3: olha as últimas 15 linhas (antes 8)
+A.lastIncoming=()=>[...document.querySelectorAll('#main [role=row]')].slice(-15).map(r=>{const p=r.querySelector('[data-pre-plain-text]')?.getAttribute('data-pre-plain-text')||'';const mine=p.includes('] Gabriel:')||[...r.querySelectorAll('[aria-label]')].some(e=>/^\s*(Você:|Enviada|Entregue|Lida|Pendente)\s*$/.test(e.getAttribute('aria-label')));const txt=[...r.querySelectorAll('span.selectable-text, [data-pre-plain-text] span')].map(s=>s.innerText).join(' ')||r.innerText;return {mine,p,txt};});
+A.recentMine=(needle,mins)=>{const now=Date.now();return [...document.querySelectorAll('#main [role=row]')].some(r=>{const p=r.querySelector('[data-pre-plain-text]')?.getAttribute('data-pre-plain-text')||'';if(!p.includes('] Gabriel:')||!A.norm(r.innerText).includes(needle))return false;const t=ms.rowTime(r);return t&&now-t<mins*60000;});};
+A.send=async(title,txt)=>{const box=document.querySelector('footer [contenteditable=true]');if(!box||box.innerText.trim())throw 'rascunho';if(!ms.header().split('\n').some(l=>l.trim()===title.trim()))throw 'chat errado';
+ box.focus();const dt=new DataTransfer();dt.setData('text/plain',txt);box.dispatchEvent(new ClipboardEvent('paste',{clipboardData:dt,bubbles:true,cancelable:true}));await ms.sleep(800);
+ if([...box.children].length!==txt.split('\n').length){await ms.clearFooter();throw 'colagem'}
+ const b=document.querySelector('footer [aria-label="Enviar"]');(b.closest('button,[role=button]')||b).click();
+ const marca=A.norm(txt.replace(/[*_]/g,'').split('\n').filter(Boolean).pop()).slice(0,20);
+ const ok=await ms.wait(()=>{const x=[...document.querySelectorAll('#main [role=row]')].pop();return x&&A.norm(x.innerText).includes(marca)},10000);if(!ok)throw 'nao confirmou';};
+// tipo: 'pix' | 'envio' | '?' (v1.3: '?' = a última não pede nada, procura nas n mensagens não lidas)
+A.handle=async(title,k,tipo,n)=>{
+ const s=[...document.querySelectorAll('#pane-side span[title]')].find(x=>x.getAttribute('title')===title);if(!s)return 'sumiu';
+ ms.click(s.closest('[role=gridcell],[role=listitem],[role=row]')||s);await ms.sleep(2500);
+ if(!ms.header().split('\n').some(l=>l.trim()===title.trim()))return 'nao abriu';
+ if(document.querySelector('#main header [aria-label="Dados do grupo"]')||/\(voc[eê]\)/i.test(ms.header()))return 'grupo ou proprio chat';
+ const inc=A.lastIncoming();const lastMine=inc.map(x=>x.mine).lastIndexOf(true);let after=inc.slice(lastMine+1).filter(x=>!x.mine);
+ if(n>0)after=after.slice(-Math.max(n,1));
+ const hit=after.slice().reverse().find(x=>tipo==='?'?!!A.classify(x.txt):A.classify(x.txt)===tipo);if(!hit)return 'sem pedido confirmado';
+ if(tipo==='?')tipo=A.classify(hit.txt);
+ if(tipo==='pix'&&A.recentMine('62155261000138',30))return 'chave ja enviada <30min';
+ if(tipo==='envio'&&(A.recentMine('cpf',30)||A.recentMine('endereco',30)))return 'dados ja pedidos <30min';
+ const c=(k&&A.CLIENTS[k])||{n:'não cadastrado',d:false};const comEnd=!!(c.d&&c.e);
+ if(tipo==='guardado'){ // v3.07
+  if(A.recentMine('guardado com a gente',30))return 'lista ja enviada <30min';
+  const Lz=window.__leilao;if(!Lz||!Lz.guardadoTexto)return 'modulo de etiqueta nao carregou';
+  const ap=(k&&A.CLIENTS[k])?String(c.n).split(' / ')[0].trim():'';let g=null;if(ap){try{g=await Lz.guardadoTexto(ap,c.s);}catch(e){A.ev('guardado erro '+e);}}
+  if(!g||!g.itens.length){await ms.pv('🤖 Auto: *'+title+'* perguntou o que tem guardado ("'+hit.txt.slice(0,100)+'"), mas '+(ap?'não achei nada guardado no nome de '+ap+' na planilha':'ele não está na aba Clientes')+'. Não respondi.\nSe tiver algo, lança na planilha e manda /guardado '+(ap||'apelido'));return 'nada guardado';}
+  await A.send(title,g.txt);A.ev('ENVIADO guardado → '+title+' ('+ap+')');
+  await ms.pv('🤖 Auto: mandei pra *'+title+'* ('+ap+') o que tem guardado:\n'+g.itens.map(x=>'• '+x).join('\n')+(g.total?'\nTotal: R$ '+g.total.toFixed(2).replace('.',','):'')+'\nEscreveu: "'+hit.txt.slice(0,120)+'"');
+  return 'enviado';}
+ if(tipo==='envio'&&comEnd&&localStorage.malori_sf_token&&window.__leilao&&window.__leilao.sfCotarTexto){const cep=(String(c.e||'').match(/\b\d{5}-?\d{3}\b/)||[])[0];if(cep){const t=await window.__leilao.sfCotarTexto(cep,c.n||title,title,{end:c.e,guardado:c.s});if(t&&/etiqueta ok/.test(t)){await ms.pv('📦 *'+title+'* ('+(c.n||'?')+') pediu envio: "'+hit.txt.slice(0,80)+'"\n\n'+t);A.ev('COTAÇÃO no PV (envio) → '+title);return 'cotação no seu PV (esperando /etiqueta ok)';}}} // v3.03: uma mensagem só, depois do seu ok
+ let txt=tipo==='pix'?A.MSG_PIX:(comEnd?A.msgEnvOk(c):A.MSG_ENV_NEW);
+ const temLista=!!c.temLista,sac=(c.s||[]);
+ if(tipo==='envio')txt=A.comSacolinha(txt,c);
+ await A.send(title,txt);if(tipo==='pix'){await ms.sleep(1200);try{await A.send(title,A.PIX_KEY);}catch(e){A.ev('chave Pix separada falhou: '+e);}}
+ A.ev('ENVIADO '+tipo+' → '+title+' ('+c.n+') · pediu: '+hit.txt.slice(0,60));
+ if(tipo==='envio'&&comEnd){try{const Lz=window.__leilao,cep=(String(c.e||'').match(/\b\d{5}-?\d{3}\b/)||[])[0];if(Lz&&Lz.sfCotarTexto&&cep){const t=await Lz.sfCotarTexto(cep,c.n||title,title);if(t)await ms.pv(t);}}catch(e){A.ev('cotação falhou: '+e);}} // v2.98
+ const sacNota=tipo!=='envio'?'':(!temLista?'\n(lista da planilha ainda não carregou, não sei o que tem guardado)':sac.length?'\n🛍️ Guardado: '+sac.join(' | '):'\n⚠️ *Não tem nada guardado pra '+c.n+'* na planilha (sacolinha/separado). Confere se falta lançar a venda.');
+ await ms.pv('🤖 Auto: mandei '+(tipo==='pix'?'a chave Pix':(comEnd?'o pedido de confirmação de envio (com o endereço salvo)':'o pedido de dados de envio'))+' pra *'+title+'* ('+c.n+').\nEscreveu: "'+hit.txt.slice(0,120)+'"'+sacNota);
+ return 'enviado';};
+// v1.3.1: depois que o script abre e lê uma conversa não lida, volta pro grupo e marca a conversa como não lida de novo
+A.markUnread=async title=>{try{
+ if(ms.header().split('\n').some(l=>l.trim()===title.trim()))return 'ainda aberta';
+ const s=[...document.querySelectorAll('#pane-side span[title]')].find(x=>x.getAttribute('title')===title);if(!s)return 'sumiu da lista';
+ const row=s.closest('[role=row],[role=listitem]')||s;
+ const already=[...row.querySelectorAll('[aria-label]')].some(a=>/n[aã]o lida/i.test(a.getAttribute('aria-label')));if(already)return 'ja estava';
+ const find=()=>[...document.querySelectorAll('[role=application] [role=button],[role=application] li,ul li,[role=menuitem],[role=button]')].find(e=>e.offsetParent&&/^marcar como n[aã]o lida$/i.test((e.innerText||'').trim()));
+ const r=(s.closest('[role=gridcell]')||row).getBoundingClientRect();
+ (s.closest('[role=gridcell]')||row).dispatchEvent(new MouseEvent('contextmenu',{bubbles:true,cancelable:true,view:window,button:2,clientX:r.x+r.width/2,clientY:r.y+r.height/2}));
+ let it=await ms.wait(find,2500);
+ if(!it){ // plano B: setinha do menu da conversa (aparece no hover)
+  row.dispatchEvent(new MouseEvent('mouseover',{bubbles:true}));await ms.sleep(400);
+  const arrow=row.querySelector('[aria-label="Abrir menu da conversa"],[data-icon="down"],[data-icon="ic-chevron-down-menu"],[data-icon="chevron-down"]');
+  if(arrow){ms.click(arrow.closest('button,[role=button]')||arrow);it=await ms.wait(find,2500);}}
+ if(!it){document.body.dispatchEvent(new KeyboardEvent('keydown',{key:'Escape',bubbles:true}));return 'menu sem opcao';}
+ ms.click(it);await ms.sleep(600);return 'ok';}catch(e){return 'erro '+e;}};
+A.marcadas=()=>{try{return JSON.parse(localStorage.malori_auto_naolidas||'{}')}catch(e){return {}}};
+A.jaMarcada=(title,prev)=>A.marcadas()[title]===prev;
+A.lembraMarcada=(title,prev)=>{const m=A.marcadas();m[title]=prev;const k=Object.keys(m);if(k.length>200)delete m[k[0]];localStorage.malori_auto_naolidas=JSON.stringify(m);};
+// v2.95 (10/12): quem está no grupo MALORI TCG (ex.: arrematou no leilão) também recebe resposta automática de Pix/envio, mesmo sem cadastro na aba Clientes. Quem não é cliente nem está no grupo continua sendo ignorado.
+A.membroCache=A.membroCache||new Map();
+A.membroLoja=title=>{const h=A.membroCache.get(title);if(h&&Date.now()-h.ts<10*60000)return h.ok;let ok=false;
+ try{const rq=window.require||require,C=rq('WAWebCollections'),cs=C.Chat.getModelsArray();const ch=cs.find(c=>!(c.id&&c.id.server==='g.us')&&String(c.formattedTitle||'').trim()===String(title).trim());
+  const g=cs.find(c=>c.id&&c.id.server==='g.us'&&/^MALORI TCG$/i.test(String(c.formattedTitle||'').trim()));const P=g&&g.groupMetadata&&g.groupMetadata.participants;
+  ok=!!(ch&&P&&(P.get?P.get(ch.id):null));}catch(e){}
+ A.membroCache.set(title,{ok,ts:Date.now()});return ok;};
+A.seen=A.seen||new Set();
+A.unreadN=r=>{const b=[...r.querySelectorAll('[aria-label]')].find(a=>/mensage(m|ns) não lida/.test(a.getAttribute('aria-label')));if(!b)return 0;const m=(b.getAttribute('aria-label')||'').match(/\d+/)||(b.innerText||'').match(/\d+/);return m?parseInt(m[0]):1;};
+A.tick=async()=>{const l=A.log();l.heartbeat=new Date().toLocaleString('pt-BR');A.save(l);if(ms.busy||!document.querySelector('#pane-side'))return;
+ for(const r of [...document.querySelectorAll('#pane-side [role=row]')]){const ts=[...r.querySelectorAll('span[title]')].map(s=>s.getAttribute('title'));const title=ts[0];if(!title)continue;
+  const n=A.unreadN(r);if(!n)continue;
+  if(/^Gabriel Malanzuk/.test(title)||A.isGroupRow(r,title))continue;
+  const k=A.titleKey[title]||A.titleKeyC[A.cleanT(title)]||(/^\+?\d[\d\s()-]{8,}$/.test(title)?A.key(title):null);
+  if(A.ONLY_CLIENTS&&(!k||!A.CLIENTS[k])&&!A.membroLoja(title))continue;
+  const prev=(ts[1]||'').replace(/[‎‏‪-‮]/g,'');if(/^~?[^:]{1,40}: /.test(prev)&&!k)continue;
+  if(A.jaMarcada(title,prev))continue; // já li e marquei como não lida; só volta a olhar se chegar mensagem nova
+  let tipo=A.classify(prev);
+  if(!tipo&&n>=2)tipo='?'; // v1.3: a última não pede nada, mas tem outras não lidas antes
+  if(!tipo)continue;
+  const sig=title+'|'+prev+'|'+n;if(A.seen.has(sig))continue;A.seen.add(sig);
+  ms.busy=true;let res;try{res=await A.handle(title,k,tipo,n);}catch(e){res='erro '+e;}
+  if(res!=='enviado')A.ev(tipo+' '+title+': '+res);
+  try{await ms.openChat(ms.GROUP,ms.GCHK);}catch(e){}
+  if(res!=='sumiu'){const u=await A.markUnread(title);if(u!=='ok')A.ev('nao lida '+title+': '+u);A.lembraMarcada(title,prev);}
+  ms.busy=false;break;}};
+if(A.timer)clearInterval(A.timer);A.timer=setInterval(()=>A.tick().catch(e=>{ms.busy=false;A.ev('tick erro '+e)}),20000);
+ms.ev('instalador rodou');A.ev('instalador rodou v1.4 ('+Object.keys(A.CLIENTS).length+' clientes'+(A.listaTs?', lista da planilha de '+new Date(A.listaTs).toLocaleString('pt-BR'):', lista da planilha ainda não baixou')+')');
+window.__installResult={spoiler:!!ms.timer,auto:!!A.timer,clientes:Object.keys(A.CLIENTS).length,contatos:Object.keys(A.titleKey).length};
+})();
+// ===== Módulo de dados de envio (resposta automática + pendentes de frete) =====
+(async()=>{await new Promise(r=>{const i=setInterval(()=>{if(window.__installResult){clearInterval(i);r()}},300)});
+const ms=window.__ms,A=window.__auto;
+A.MSG_ACK=`🤖 _Mensagem automática da malori TCG_
+
+Recebi seus dados, valeu! 📦
+Já já te mando as opções e o valor do frete 😉`;
+A.RX_DADOS=/(\b\d{3}\.?\d{3}\.?\d{3}-?\d{2}\b)|(\b\d{5}-?\d{3}\b)|\b(rua|avenida|av\.|travessa|estrada|alameda|rodovia|bairro|apto|apartamento|casa \d|n[º°o]\s?\d)/i;
+A.RX_CONF=/\b(sim|isso|mesmo|mesma|continua|pode ser|correios|pac|sedex|loggi|uber|retir|tanto faz|o mais barato|qualquer)\b/;
+A.pend=()=>A.log().pendentes||{};
+// v1.5: separa os dados que o cliente mandou (pode vir em várias mensagens)
+A.parseDados=t=>{const L=t.split(/\n| \| /).map(x=>x.replace(/^[\s•*_\-–👤🪪📮🏠🚚📍]+/u,'').trim()).filter(Boolean);const o={};
+ const tira=(x,re)=>x.replace(re,'').replace(/^[:\-–\s]+/,'').trim();
+ const cpf=t.match(/\b\d{3}\.?\d{3}\.?\d{3}-?\d{2}\b/);if(cpf)o.cpf=cpf[0];
+ const cep=t.replace(cpf?cpf[0]:'#','').match(/\b\d{2}\.?\d{3}-?\d{3}\b/);if(cep)o.cep=cep[0];
+ const env=A.norm(t).match(/\b(sedex|pac|loggi|uber|retirada|retirar|retiro|em maos|correios|mais barato)\b/);if(env)o.envio=env[1];
+ const end=[];for(const l0 of L){const l=l0,n=A.norm(l);
+  if(/^nome\b/.test(n)){o.nome=tira(l,/^nome( completo)?/i);continue;}
+  if(/^(cpf|cep)\b/.test(n)&&!/\b(rua|av|avenida)\b/.test(n))continue;
+  if(/^(envio|frete|entrega)\b/.test(n))continue;
+  if(/\b(rua|r\.|avenida|av\.?|travessa|tv\.|estrada|alameda|rodovia|praca|quadra|qd|bairro|apto|apartamento|bloco|casa|condominio|numero|n[º°o]|cidade|complemento)\b/.test(n)||/^endereco/.test(n)||/\/[a-z]{2}\b/.test(n)){end.push(tira(l,/^endere[cç]o( completo)?/i));continue;}
+  if(!o.nome&&!/\d/.test(l)&&l.split(/\s+/).length>=2&&l.length<=60&&!/\b(sim|isso|oi|ola|bom dia|boa tarde|boa noite|obrigad|valeu|pode|quero|segue)\b/.test(n))o.nome=l;}
+ if(end.length)o.endereco=end.join(', ');return o;};
+// v1.6: formata CPF/CEP e põe na fila que o script de Status manda pro form (mesma fila/form do leilão)
+A.FORM={url:'https://docs.google.com/forms/d/e/1FAIpQLSfom2laoQvcuoEg1mgU9VyqoWVUuC3BFso2zn18QOVZuCAncw/formResponse',entry:'entry.881405093'};
+try{if(!localStorage.malori_leilao_form)localStorage.malori_leilao_form=JSON.stringify(A.FORM);}catch(e){}
+A.fmtCpf=x=>{const d=String(x||'').replace(/\D/g,'');return d.length===11?d.replace(/(\d{3})(\d{3})(\d{3})(\d{2})/,'$1.$2.$3-$4'):(x||'');};
+A.fmtCep=x=>{const d=String(x||'').replace(/\D/g,'');return d.length===8?d.replace(/(\d{5})(\d{3})/,'$1-$2'):(x||'');};
+A.filaPlanilha=(cli,title,o,sac,orig)=>{try{const f=JSON.parse(localStorage.malori_leilao_fila||'[]');
+ const c=v=>String(v||'').replace(/[|\n]+/g,' / ').trim();
+ f.push({ts:Date.now(),txt:'Envio;'+[cli,title,o.nome,A.fmtCpf(o.cpf),A.fmtCep(o.cep),o.endereco,o.envio,sac,orig].map(c).join('|')});
+ localStorage.malori_leilao_fila=JSON.stringify(f);return true;}catch(e){return false}};
+A.fmtDados=o=>['👤 '+(o.nome||'—'),'🪪 '+(o.cpf||'—'),'📮 '+(o.cep||'—'),'🏠 '+(o.endereco||'—'),'🚚 '+(o.envio||'—')].join('\n');
+A.savePend=p=>{const l=A.log();l.pendentes=p;A.save(l);};
+A.markAsked=(title,k,temDados)=>{const p=A.pend();p[title]={k:k||null,pedido:Date.now(),temDados:!!temDados,status:'aguardando dados'};A.savePend(p);};
+const _send=A.send;
+A.send=async(title,txt)=>{await _send(title,txt);if(A.isEnvOk(txt)||A.isEnvNew(txt)){const k=A.titleKey[title]||A.titleKeyC[A.cleanT(title)]||null;A.markAsked(title,k,A.isEnvOk(txt));}};
+A.handleDados=async(title)=>{const s=[...document.querySelectorAll('#pane-side span[title]')].find(x=>x.getAttribute('title')===title);if(!s)return 'sumiu';
+ ms.click(s.closest('[role=gridcell],[role=listitem],[role=row]')||s);await ms.sleep(2500);
+ if(!ms.header().split('\n').some(l=>l.trim()===title.trim()))return 'nao abriu';
+ if(document.querySelector('#main header [aria-label="Dados do grupo"]')||/\(voc[eê]\)/i.test(ms.header()))return 'grupo ou proprio chat';
+ const inc=A.lastIncoming();const lastMine=inc.map(x=>x.mine).lastIndexOf(true);const after=inc.slice(lastMine+1).filter(x=>!x.mine);
+ const p=A.pend()[title];const txt=after.map(x=>x.txt).join(' | ');
+ const ok=after.some(x=>A.RX_DADOS.test(x.txt))||(p.temDados&&after.some(x=>A.RX_CONF.test(A.norm(x.txt))));
+ if(!ok)return 'resposta sem dados';
+ await _send(title,A.MSG_ACK);
+ const c=(p.k&&A.CLIENTS[p.k])||{};const temNovos=after.some(x=>A.RX_DADOS.test(x.txt));
+ const dados=temNovos?A.parseDados(after.map(x=>x.txt).join('\n')):{nome:'(mesmo endereço salvo)',endereco:(c.e||'').replace(/\n/g,', '),envio:(A.norm(txt).match(/\b(sedex|pac|loggi|uber|retirada|retirar|correios|mais barato)\b/)||[])[1]};
+ const pp=A.pend();pp[title].status='dados recebidos';pp[title].recebido=Date.now();pp[title].dados=dados;A.savePend(pp);
+ A.ev('DADOS recebidos de '+title+' → respondi e deixei pendente pra cotar frete');
+ A.filaPlanilha(c.n||'',title,dados,(c.s||[]).join(' / '),txt.slice(0,400));
+ const sac=c.temLista?(c.s&&c.s.length?'\n\n🛍️ Guardado: '+c.s.join(' | '):'\n\n⚠️ Não tem nada guardado pra ele na planilha.'):'';
+ await ms.pv('📦 Auto: *'+title+'*'+(c.n?' ('+c.n+')':'')+' mandou os dados de envio. Respondi que já já passo o frete.\n\n'+A.fmtDados(dados)+sac+'\n\nTexto original: "'+txt.slice(0,300)+'"\n📊 Vai pra aba Dados recebidos da planilha.');
+ try{const Lz=window.__leilao,cep=(JSON.stringify(dados).match(/\b\d{5}-?\d{3}\b/)||String(c.e||'').match(/\b\d{5}-?\d{3}\b/)||[])[0];if(Lz&&Lz.sfCotarTexto&&cep){const t=await Lz.sfCotarTexto(cep,c.n||title,title);if(t)await ms.pv(t);}}catch(e){A.ev('cotação falhou: '+e);}
+ return 'ack';};
+A.tickDados=async()=>{if(ms.busy||!document.querySelector('#pane-side'))return;const p=A.pend();
+ for(const r of [...document.querySelectorAll('#pane-side [role=row]')]){const title=r.querySelector('span[title]')?.getAttribute('title');if(!title||!p[title]||p[title].status!=='aguardando dados')continue;
+  if(Date.now()-p[title].pedido>48*3600000)continue;
+  const unread=[...r.querySelectorAll('[aria-label]')].some(a=>/mensage(m|ns) não lida/.test(a.getAttribute('aria-label')));if(!unread)continue;
+  const prev=(r.querySelectorAll('span[title]')[1]?.getAttribute('title')||'');if(A.jaMarcada(title,prev.replace(/[\u200e\u200f\u202a-\u202e]/g,'')))continue;const sig='D|'+title+'|'+prev;if(A.seen.has(sig))continue;A.seen.add(sig);
+  ms.busy=true;let res;try{res=await A.handleDados(title);}catch(e){res='erro '+e;}if(res!=='ack')A.ev('dados '+title+': '+res);
+  try{await ms.openChat(ms.GROUP,ms.GCHK);}catch(e){}
+  if(res!=='sumiu'){const u=await A.markUnread(title);if(u!=='ok')A.ev('nao lida '+title+': '+u);A.lembraMarcada(title,prev.replace(/[\u200e\u200f\u202a-\u202e]/g,''));}
+  ms.busy=false;break;}};
+A.timerD&&clearInterval(A.timerD);A.timerD=setInterval(()=>A.tickDados().catch(e=>{ms.busy=false;A.ev('tickDados erro '+e)}),20000);
+A.ev('modulo de dados de envio instalado');window.__installResult.dados=true;
+})();
+// ===== Ajustes de reconhecimento (17/11 00:20) =====
+(async()=>{await new Promise(r=>{const i=setInterval(()=>{if(window.__installResult&&window.__auto?.RX_PIX_NO){clearInterval(i);r()}},300)});const A=window.__auto;
+A.RX_PIX_NO=new RegExp(A.RX_PIX_NO.source.slice(0,-1)+'|\\bmeu pix\\b|\\bminha chave\\b|\\bte passar (o |é |e )?meu)');
+A.RX_ENV=new RegExp(A.RX_ENV.source+'|\\b(manda|mande|passa|passe|me passa|me fala|fala|e o|cade o|qual e o|quanto e o) (o )?frete\\b'); A.RX_ENV=new RegExp(A.RX_ENV.source+'|\\b(faz|faca|fazer|pode fazer|pode faze|bora fazer|vamos fazer|quero fazer|ja faz|da pra fazer|consegue fazer) (o |um |meu )?envio\\b|^\\s*(o )?(envio|enviar|envia|envia ai|manda ai|pode mandar|pode enviar|despacha|bora enviar|bora mandar)[\\s!.?]*$|\\b(e o|cade o|como fica o|como faz o|e sobre o) envio\\b'); // v3.02: "Envio", "Faz envio" (Ney 10/12) A.RX_ENV=new RegExp(A.RX_ENV.source+'|'+"\\b(quero|queria|gostaria de|preciso|vou querer|bora) (receber|que (envie|mande|envia|manda|despache|poste))\\b|\\b(como|quando) (eu )?(recebo|faco pra receber|faz pra receber|vai ser o envio|fica o envio)\\b|\\b(me envia|me envie|me manda|me mande) (as cartas|o pedido|minhas coisas|tudo|o que ta guardado|o que esta guardado|o box|os boosters|minha compra)\\b|\\b(manda|envia|mande|envie) (as minhas|o que ta guardado|o que esta guardado|minha compra|meus itens|minhas cartas)\\b|\\b(pode|consegue|da pra|ja pode|ja da pra) (postar|despachar|entregar|mandar pelos correios|enviar pelos correios|mandar pra mim|enviar pra mim)\\b|\\b(fecha|fechar|fechamos|vamos fechar|bora fechar) (o|meu)? ?(envio|pacote|frete)\\b|\\b(quanto|qual o valor|qual valor|quanto custa|quanto sai|quanto fica|quanto da|quanto vai ficar|quanto ficaria) (pra|para) (mandar|enviar|postar|despachar|entregar)\\b|\\b(quanto custa|preco|pre\u00e7o|custo|valor) (do|de|pro) (frete|envio|sedex|pac)\\b|\\b(frete|envio) (pro|pra|para o|para) (meu )?(cep|endereco|cidade|estado|casa)\\b|\\bcalcula(r)? (o )?(frete|envio)\\b|\\b(cota|cotar|cotacao|orcamento) (do |de )?(frete|envio)\\b|^\\s*(e )?(o )?(frete|envio|sedex|pac|correios|frete \\?)\\s*\\??\\s*$|\\b(e|cade|como fica|como faz|e sobre) o frete\\b|\\b(tira|tirar|libera|liberar) (da|minha) sacolinha\\b|\\bpode (mandar|enviar|despachar|postar) (tudo|o pacote|o que tem|as cartas)\\b"); A.RX_PAGAR=new RegExp(A.RX_PAGAR.source+'|'+"\\b(quanto (eu )?te devo|quanto (que )?(deu|ficou|fica|da) (tudo|o total|no total|minha conta|meu pedido)|me (manda|passa|fala) (o )?total|qual (e )?(o )?total|fecha (a )?(conta|minha conta|meu pedido|pra mim)|faz (a )?conta|manda (os )?dados (pra|para|de) (pagar|pagamento|transferencia|deposito)|qual (a |o |e o |e a )?(conta|cnpj|chave)|^\\s*cnpj\\s*\\??\\s*$|(posso|vou|ja vou|quero) (te )?(pagar|transferir|depositar|mandar o dinheiro|fazer a transferencia|fazer o pagamento)|(como|onde) (eu )?(te )?(pago|transfiro|deposito|fa\u00e7o o pagamento|faco o pagamento)|(quero|vou|bora) (acertar|quitar|pagar) (tudo|a conta|o que devo|o leilao|os leiloes|as cartas)?|(manda|passa|me da|me passa) (os )?dados (bancarios|pra transferencia)|aceita (pix|transferencia))\\b"); // v3.04: muitas formas de pedir frete/envio e Pix
+})();
+
+ }
+ // ---- status a cada 30 s (lido pelo script de status → planilha) ----
+ const stat=async()=>{try{
+  const ms=window.__ms||{},A=window.__auto||{};
+  if(ms.file&&ms.file!==window.__maloriSavedFile){window.__maloriSavedFile=ms.file;await kvSet('spoiler_img',ms.file);}
+  if(!document.querySelector('#pane-side'))return;
+  const sl=JSON.parse(localStorage.malori_spoiler_log||'{}'),al=JSON.parse(localStorage.malori_auto_log||'{}');
+  const next=(ms.SLOTS||[]).find(s=>{const st=(sl.slots||{})[s]||{};return !st.ok&&!st.desistiu;});
+  const pend=Object.entries(al.pendentes||{}).filter(([k,v])=>v.status==='dados recebidos').map(([k])=>k);
+  localStorage.malori_status=JSON.stringify({ts:Date.now(),whatsapp:true,spoiler:!!ms.timer,auto:!!A.timer,dados:!!A.timerD,imagem:!!ms.file,proximoSpoiler:next||'nenhum',ultSpoiler:(sl.eventos||[]).slice(-1)[0]||'',ultAuto:(al.eventos||[]).slice(-1)[0]||'',pendentesFrete:pend.join(', '),versao:'1.6',clientes:Object.keys(A.CLIENTS||{}).length+(A.listaTs?' (planilha '+new Date(A.listaTs).toLocaleString('pt-BR')+')':' (lista embutida)')+(localStorage.malori_clientes_zap_erro?' · erro lista: '+localStorage.malori_clientes_zap_erro:'')});
+ }catch(e){}};
+ setTimeout(stat,5000);setInterval(stat,30000);
+};
+const w=setInterval(()=>{if(document.querySelector('#pane-side')){clearInterval(w);setTimeout(start,4000);}},2000);
+})();
+}).call(U,U,U.HTMLInputElement,U.indexedDB||indexedDB);
+});
+// ======== PARTE: Ajuste Pix/frete (v1.3.2) ========
+parte('Ajuste Pix/frete',()=>{
+(function(window,HTMLInputElement,indexedDB){
+// v1.3   (19/11): "frete" em qualquer frase; "já respondi" vale 30 min; olha as últimas prévias da conversa.
+// v1.3.1 (19/11): ignora citação da mensagem automática.
+// v1.3.2 (19/11): em vez de ignorar a mensagem inteira, tira só o trecho citado (a cliente responde citando e manda os dados);
+//                 dados de envio são lidos mesmo se a conversa já foi lida no celular.
+(async () => {
+const W = window;
+await new Promise(r => { const i = setInterval(() => { const A = W.__auto; if (W.__installResult && A && A.classify && A.seen && A.RX_DADOS && A.handleDados) { clearInterval(i); r(); } }, 500); });
+const A = W.__auto, ms = W.__ms;
+if (A.__ajuste13) return; A.__ajuste13 = true;
+
+// ---- tira da mensagem o trecho citado da mensagem automática ----
+const N = s => A.norm(s).replace(/[^a-z0-9]+/g, ' ').trim();
+A.botLines = () => [A.MSG_PIX, A.MSG_ENV_NEW, A.MSG_ENV_OK, A.MSG_ACK].filter(Boolean).join('\n').split('\n')
+  .map(x => N(x.replace(/\{END\}/, ''))).filter(x => x.length >= 6).sort((a, b) => b.length - a.length);
+A.semCitacao = t => { let n = ' ' + N(t) + ' '; n = n.replace(/^ voce /, ' '); for (const l of A.botLines()) n = n.split(' ' + l + ' ').join(' '); n = n.replace(/mensagem automatica da malori tcg/g, ' '); return n.replace(/\s+/g, ' ').trim(); };
+
+// ---- classificação: "frete" em qualquer frase + histórico de prévias ----
+const orig = A.classify;
+const frete = t => { const r = orig(t); if (r) return r; const n = A.norm(t); if (/\bfrete/.test(n) && !/\bfrete gratis\b/.test(n)) return 'envio'; return null; };
+A.prevHist = A.prevHist || {};
+A.classify = t => {
+  const r = A.semCitacao(t); if (!r) return null;
+  const x = frete(r); if (x) return x;
+  if (A.__override) for (const [title, hit] of Object.entries(A.__override)) { const h = A.prevHist[title] || []; if (h[h.length - 1] === t) { const s = A.semCitacao(hit); return s ? frete(s) : null; } }
+  return null;
+};
+// v3.07: "o que eu tenho guardado?" → manda a lista da sacolinha (pix/envio têm prioridade: "pode enviar o que tenho guardado" = envio)
+A.RX_GUARD = /\b(o que|oque|oq|q|que|quais|quanto|qnt|qto|qual)\b.{0,30}\b(guardad|separad|sacolinha|reservad)|\b(minha|minhas|na minha|da minha|ver minha|ver a minha) (sacolinha|coisas guardadas|cartas guardadas|coisas separadas)|\b(tenho|tem|ficou|ta|esta) (algo |alguma coisa |coisa |mais alguma coisa |alguma carta |carta |cartas |mais coisa )?(guardad|separad|na sacolinha|reservad)|\blista\b.{0,20}\b(guardad|separad|sacolinha)|^sacolinha\??$/;
+{ const cls2 = A.classify; A.classify = t => { const r0 = cls2(t); if (r0 === 'pix' || r0 === 'envio') return r0; const r = A.semCitacao(t); if (r && A.RX_GUARD.test(A.norm(r).replace(/\s+/g, ' ').trim())) return 'guardado'; return r0; }; }
+const rx = new RegExp(A.RX_DADOS.source, 'i');
+A.RX_DADOS = { test: t => { const r = A.semCitacao(t); return !!r && rx.test(r); }, source: rx.source };
+
+// ---- "já vi essa prévia" vale só 30 min ----
+{ const m = new Map(); for (const s of A.seen) m.set(s, Date.now()); A.seen = { has: s => { const t = m.get(s); return !!t && Date.now() - t < 30 * 60000; }, add: s => { m.set(s, Date.now()); if (m.size > 500) { const lim = Date.now() - 30 * 60000; for (const [k, t] of m) if (t < lim) m.delete(k); } return A.seen; } }; } // v2.69: esquece o que passou de 30 min
+
+// ---- guarda as prévias vistas de cada conversa não lida (cliente que manda várias mensagens seguidas) ----
+setInterval(() => { try { for (const r of document.querySelectorAll('#pane-side [role=row]')) { const ts = [...r.querySelectorAll('span[title]')].map(s => s.getAttribute('title')); const title = ts[0]; if (!title) continue; const unread = [...r.querySelectorAll('[aria-label]')].some(a => /mensage(m|ns) não lida/.test(a.getAttribute('aria-label'))); if (!unread) { delete A.prevHist[title]; continue; } const p = (ts[1] || '').replace(/[‎‏‪-‮]/g, ''); const h = A.prevHist[title] = A.prevHist[title] || []; if (p && h[h.length - 1] !== p) h.push(p); if (h.length > 12) h.shift(); } } catch (e) {} }, 3000);
+const tick0 = A.tick;
+A.tick = async () => { A.__override = null; for (const [title, h] of Object.entries(A.prevHist)) { const hit = [...h].reverse().find(x => A.classify(x)); if (hit) (A.__override = A.__override || {})[title] = hit; } return tick0(); };
+if (A.timer) { clearInterval(A.timer); A.timer = setInterval(() => A.tick().catch(e => { ms.busy = false; A.ev('tick erro ' + e); }), 20000); }
+
+// ---- dados de envio mesmo com a conversa já lida (ex.: Gabriel abriu no celular) ----
+A.__d2last = {};
+for (const r of document.querySelectorAll('#pane-side [role=row]')) { const ts = [...r.querySelectorAll('span[title]')].map(s => s.getAttribute('title')); if (ts[0]) A.__d2last[ts[0]] = (ts[1] || '').replace(/[‎‏‪-‮]/g, ''); }
+A.tickDados2 = async () => {
+  if (ms.busy || !document.querySelector('#pane-side')) return; const p = A.pend();
+  for (const r of document.querySelectorAll('#pane-side [role=row]')) {
+    const ts = [...r.querySelectorAll('span[title]')].map(s => s.getAttribute('title')); const title = ts[0];
+    if (!title || !p[title] || p[title].status !== 'aguardando dados' || Date.now() - p[title].pedido > 48 * 3600000) continue;
+    const prev = (ts[1] || '').replace(/[‎‏‪-‮]/g, ''); if (!prev || A.__d2last[title] === prev) continue; A.__d2last[title] = prev;
+    if (!A.semCitacao(prev) || A.seen.has('D|' + title + '|' + prev)) continue;
+    ms.busy = true; let res; try { res = await A.handleDados(title); } catch (e) { res = 'erro ' + e; }
+    if (res !== 'ack') A.ev('dados(lida) ' + title + ': ' + res);
+    try { await ms.openChat(ms.GROUP, ms.GCHK); } catch (e) {} ms.busy = false; break;
+  }
+};
+A.timerD2 = setInterval(() => A.tickDados2().catch(e => { ms.busy = false; A.ev('tickDados2 erro ' + e); }), 20000);
+
+A.ev && A.ev('ajuste v1.3.2 carregado');
+})();
+}).call(U,U,U.HTMLInputElement,U.indexedDB||indexedDB);
+});
+// ======== PARTE: Lista de clientes (v1.1) ========
+parte('Lista de clientes',()=>{
+if(U.__maloriClientesBoot)return;U.__maloriClientesBoot=true;
+// v1.1 (26/11): lê também a coluna "Sacolinha" (itens guardados p/ envio: sacolinha, separado, separar; "(falta pagar)" quando não pago).
+// v1.0 (26/11/2026). Resultado em localStorage.malori_clientes_zap = {ts, itens:[{n:cliente, w:whatsapp, d:"sim"/"não", s:"1x item | 2x item"}]}
+// Erro do último download em localStorage.malori_clientes_zap_erro. O script principal (v1.4+) junta essa lista com a dele.
+(function(){
+// v3.43: lê com o seu login do Google (como a etiqueta), sem depender da aba publicada na web
+const URL_CSV='https://docs.google.com/spreadsheets/d/1Ryr9-9qtVfedK3_iVlz11IJLfQyBdJWlHYa-YsyZq0E/export?format=csv&gid=2016870664',URL_END='https://docs.google.com/spreadsheets/d/1Ryr9-9qtVfedK3_iVlz11IJLfQyBdJWlHYa-YsyZq0E/export?format=csv&gid=248692430';
+const CADA=60*60*1000; // 1 h
+const csv=t=>{const rows=[];let row=[],f='',q=false;
+ for(let i=0;i<t.length;i++){const c=t[i];
+  if(q){if(c==='"'){if(t[i+1]==='"'){f+='"';i++;}else q=false;}else f+=c;}
+  else if(c==='"')q=true;else if(c===','){row.push(f);f='';}
+  else if(c==='\n'||c==='\r'){if(c==='\r'&&t[i+1]==='\n')i++;row.push(f);rows.push(row);row=[];f='';}
+  else f+=c;}
+ if(f||row.length){row.push(f);rows.push(row);}return rows;};
+const baixar=()=>GM_xmlhttpRequest({method:'GET',url:URL_CSV+'&t='+Date.now(),timeout:30000,
+ onload:r=>{try{
+  if(r.status!==200)throw 'http '+r.status;
+  if(/^\s*<!DOCTYPE|<html/i.test(r.responseText))throw 'o Google pediu login (abre a planilha neste Chrome)';
+  const rows=csv(r.responseText);const h=(rows[0]||[]).map(x=>x.trim().toLowerCase());
+  const iN=h.indexOf('cliente'),iW=h.findIndex(x=>x.startsWith('whatsapp')),iD=h.findIndex(x=>x.startsWith('dados')),iS=h.findIndex(x=>x.startsWith('sacolinha'));
+  if(iN<0||iW<0)throw 'cabeçalho inesperado: '+rows[0];
+  const itens=rows.slice(1).map(x=>({n:(x[iN]||'').trim(),w:(x[iW]||'').trim(),d:(x[iD]||'').trim().toLowerCase(),s:iS<0?'':(x[iS]||'').trim()})).filter(x=>x.n&&/\d{8}/.test(x.w.replace(/\D/g,'')));
+  if(!itens.length)throw 'lista vazia';
+  localStorage.malori_clientes_zap=JSON.stringify({ts:Date.now(),itens});delete localStorage.malori_clientes_zap_erro;juntar();
+ }catch(e){localStorage.malori_clientes_zap_erro=new Date().toLocaleString('pt-BR')+' · '+e;}},
+ onerror:()=>{localStorage.malori_clientes_zap_erro=new Date().toLocaleString('pt-BR')+' · rede';},
+ ontimeout:()=>{localStorage.malori_clientes_zap_erro=new Date().toLocaleString('pt-BR')+' · timeout';}});
+// v3.43: nome, endereço e CEP de quem tem cadastro completo → localStorage.malori_clientes_end = {ts, c:{chave:{e:texto}}} (fica só neste navegador)
+const juntar=()=>{try{const A=U.__auto;if(A&&A.mergeClients)A.mergeClients();}catch(e){}};
+const chave=p=>{const t=String(p||'').trim(),d=t.replace(/\D/g,'');if(d.length<8)return null;if(t.startsWith('+1'))return 'X'+d;const x=d.startsWith('55')&&d.length>=12?d.slice(2):d;return x.slice(0,2)+x.slice(-8);};
+const erroEnd=m=>{localStorage.malori_clientes_end_erro=new Date().toLocaleString('pt-BR')+' · '+m;};
+const baixarEnd=()=>GM_xmlhttpRequest({method:'GET',url:URL_END+'&t='+Date.now(),timeout:30000,
+ onload:r=>{try{
+  if(r.status!==200)throw 'http '+r.status;
+  if(/^\s*<!DOCTYPE|<html/i.test(r.responseText))throw 'o Google pediu login (abre a planilha neste Chrome)';
+  const rows=csv(r.responseText),hi=rows.findIndex(x=>(x[0]||'').trim().toLowerCase()==='cliente');if(hi<0)throw 'cabeçalho da aba Clientes não achado';
+  const h=rows[hi].map(x=>x.trim().toLowerCase()),col=(ini)=>h.findIndex(x=>x.startsWith(ini));
+  const iW=col('whatsapp'),iN=col('nome completo'),iE=col('endere'),iC=col('cidade'),iZ=col('cep');if([iW,iN,iE,iC,iZ].some(x=>x<0))throw 'colunas da aba Clientes mudaram';
+  const c={};for(const x of rows.slice(hi+1)){const v=i=>(x[i]||'').trim(),k=chave(v(iW));if(!k||c[k]||!v(iN)||!v(iE)||!v(iZ))continue;
+   const z=v(iZ).replace(/\D/g,'').padStart(8,'0');c[k]={e:v(iN)+'\n'+v(iE)+'\n'+(v(iC)?v(iC)+' · ':'')+'CEP '+z.slice(0,5)+'-'+z.slice(5)};}
+  localStorage.malori_clientes_end=JSON.stringify({ts:Date.now(),c});delete localStorage.malori_clientes_end_erro;juntar();
+ }catch(e){erroEnd(e);}},onerror:()=>erroEnd('rede'),ontimeout:()=>erroEnd('timeout')});
+setTimeout(baixar,3000);setInterval(baixar,CADA);setTimeout(baixarEnd,5000);setInterval(baixarEnd,CADA);
+})();
+});
+// ======== PARTE: Status na planilha (v1.6) ========
+parte('Status na planilha',()=>{
+if(U.__maloriStatusBoot)return;U.__maloriStatusBoot=true;
+// v1.6 (30/11): status único com o Núcleo: situação mostra PAUSADO e falta do Núcleo; detalhes ganham a linha do Núcleo
+//       (tela em uso, quem espera, travas vencidas e versão de cada script). Marca localStorage.malori_status_envio a cada envio.
+// v1.5: envia a fila de resultados do leilão (localStorage.malori_leilao_fila) pro form configurado em localStorage.malori_leilao_form
+//       = {"url":"https://docs.google.com/forms/d/e/<id>/formResponse","entry":"entry.<n>"}; mostra a fila no status.
+// v1.4: mostra os últimos eventos do jogo /kdpkm no status. v1.3: corrigido o link da lista de Pokémon (os "&" estavam quebrados na v1.2)
+(function(){
+// ---------------- status dos scripts ----------------
+const FORM='https://docs.google.com/forms/d/e/1FAIpQLSdRtYmmJubtUiJ3ZBDQZDFUeDpOLaC8vjEoIpvwBO8yhMwYhw/formResponse';
+const E_SIT='entry.1483776763',E_DET='entry.36561697';
+const sim=v=>v?'sim':'NÃO';
+const hm=t=>new Date(t).toLocaleTimeString('pt-BR',{hour:'2-digit',minute:'2-digit'});
+const send=()=>{let s=null,nu=null;try{s=JSON.parse(localStorage.malori_status||'null')}catch(e){}try{nu=JSON.parse(localStorage.malori_nucleo_status||'null')}catch(e){}
+ const wa=!!document.querySelector('#pane-side');const idade=s?Math.round((Date.now()-s.ts)/1000):null;
+ const nuOk=nu&&Date.now()-nu.ts<5*60000;
+ let sit='OK';
+ if(!s)sit='SEM STATUS (script principal não rodou)';
+ else if(!wa)sit='WhatsApp desconectado / aberto em outra janela';
+ else if(idade>180)sit='PARADO há '+Math.round(idade/60)+' min';
+ else if(!nuOk)sit='SEM NÚCLEO (instalar/ligar o script Núcleo no topo do Tampermonkey)';
+ else if(nu.pausa)sit='PAUSADO até '+hm(nu.pausa.ate)+' (/volta no seu chat)';
+ else if(!s.spoiler||!s.auto)sit='Script incompleto';
+ let kd='não carregado';try{const l=JSON.parse(localStorage.malori_kdpkm_lista||'null');kd=l?(l.itens.length+' Pokémon, lista de '+new Date(l.ts).toLocaleString('pt-BR')):'lista ainda não baixada'+(localStorage.malori_kdpkm_lista_erro?' ('+localStorage.malori_kdpkm_lista_erro+')':'');}catch(e){}
+ let lei='—';try{const l=JSON.parse(localStorage.malori_leilao_log||'{}'),f=JSON.parse(localStorage.malori_leilao_fila||'[]');
+  lei=l.n?('#'+l.n+' · '+(l.fech&&l.fech.ok?'fechado '+l.fech.ok:l.encerrado?'encerrado, fechamento pendente':'vigia, última checagem '+(l.ultimaChecagem||'—'))+' · fila planilha: '+f.length+(f.length&&!localStorage.malori_leilao_form?' (form não configurado)':'')+(localStorage.malori_leilao_form_erro?' · erro: '+localStorage.malori_leilao_form_erro:'')):'—';}catch(e){}
+ let nuc='NÃO está rodando';
+ if(nuOk){const sc=Object.entries(nu.scripts||{}).map(([n,v])=>(v?'✅ ':'❌ ')+n+(v?' '+String(v).split(' · ')[0]:'')).join(' | ');
+  nuc='v'+nu.ver+' · '+(nu.pausa?'PAUSADO até '+hm(nu.pausa.ate):'rodando')+(nu.pausas&&Object.keys(nu.pausas).length?' · parados: '+Object.entries(nu.pausas).map(([d,x])=>d+(x.ate?' até '+hm(x.ate):' até /volta')).join(', '):'')+' · tela: '+(nu.trava?nu.trava.dono+' há '+Math.round((Date.now()-nu.trava.desde)/60000)+' min':'livre')+
+   ((nu.esperando||[]).length?' · esperando: '+nu.esperando.join(', '):'')+(nu.vencidas24h?' · ⚠️ '+nu.vencidas24h+' trava(s) vencida(s) em 24 h (última: '+nu.ultimaVencida+')':'')+'\nScripts: '+sc;}
+ const det=s?[
+  'Núcleo: '+nuc,
+  'Spoiler: '+sim(s.spoiler)+' · Pix/envio: '+sim(s.auto)+' · Dados de envio: '+sim(s.dados)+' · Imagem do spoiler: '+sim(s.imagem),
+  'Próximo spoiler: '+s.proximoSpoiler,
+  'Último spoiler: '+s.ultSpoiler,
+  'Último Pix/envio: '+s.ultAuto,
+  'Pendentes de frete: '+(s.pendentesFrete||'nenhum'),
+  'Jogo /kdpkm: '+kd,
+  'Último evento do jogo: '+((()=>{try{return (JSON.parse(localStorage.malori_kdpkm_log||'{}').eventos||[]).slice(-3).join(' | ')}catch(e){return ''}})()||'nenhum'),
+  'Leilão: '+lei,'🔥 Ofertas: '+(U.__ofertas&&U.__ofertas.resumo?U.__ofertas.resumo():'NÃO carregou'),divResumo(false)].join('\n'):'—';
+ const body=E_SIT+'='+encodeURIComponent(sit)+'&'+E_DET+'='+encodeURIComponent(det);
+ GM_xmlhttpRequest({method:'POST',url:FORM,headers:{'Content-Type':'application/x-www-form-urlencoded'},data:body,
+  onload:r=>{if(r.status===200)localStorage.malori_status_envio=String(Date.now());}});};
+setTimeout(send,90000);setInterval(send,15*60000);
+
+// ---------------- jogo /kdpkm: lista de Pokémon ----------------
+const LISTA_URL='https://docs.google.com/spreadsheets/d/e/2PACX-1vSJOu6FMHDcOyyUC0J6bfEr-CP8mVjxwzzDIBtcPTQBVNzD7WNEcHtCtSxHuiXwePBM0kbFZo3mD8I7/pub?gid=1976863146&single=true&output=csv';
+const csv=t=>{const rows=[];let r=[],f='',q=false;
+ for(let i=0;i<t.length;i++){const c=t[i];
+  if(q){if(c==='"'){if(t[i+1]==='"'){f+='"';i++;}else q=false;}else f+=c;}
+  else if(c==='"')q=true;else if(c===','){r.push(f);f='';}
+  else if(c==='\n'||c==='\r'){if(c==='\r'&&t[i+1]==='\n')i++;r.push(f);rows.push(r);r=[];f='';}
+  else f+=c;}
+ if(f!==''||r.length){r.push(f);rows.push(r);}return rows;};
+const nrm=s=>(s||'').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g,'').replace(/[^a-z0-9]/g,'');
+const baixarLista=()=>GM_xmlhttpRequest({method:'GET',url:LISTA_URL+'&t='+Date.now(),anonymous:true,timeout:60000,onload:r=>{
+ try{if(r.status!==200)throw 'status '+r.status;
+  const rows=csv(r.responseText);const H=rows.shift().map(h=>nrm(h));const c=k=>H.findIndex(h=>h.startsWith(k));
+  const I={n:c('n'),nome:c('nome'),aceita:c('aceita'),cor:c('cor'),alt:c('altura'),peso:c('peso'),hab:c('habitat'),ger:c('geracao'),reg:c('regiao'),tipos:c('tipos'),de:c('evoluide'),para:c('evoluipara'),esp:c('especial'),ex:c('dicasextras'),at:c('ativo')};
+  const itens=rows.filter(x=>x[I.nome]&&nrm(x[I.at]||'sim')!=='nao').map(x=>({
+   n:+x[I.n],nome:x[I.nome].trim(),
+   aceita:[...new Set([nrm(x[I.nome]),...(x[I.aceita]||'').split(',').map(nrm)])].filter(Boolean),
+   cor:x[I.cor],altura:x[I.alt],peso:x[I.peso],habitat:x[I.hab],geracao:+x[I.ger]||'',regiao:x[I.reg],
+   tipos:(x[I.tipos]||'').split('/').map(s=>s.trim()).filter(Boolean),de:x[I.de],para:x[I.para],especial:x[I.esp],
+   extras:(x[I.ex]||'').split('|').map(s=>s.trim()).filter(Boolean)}));
+  if(itens.length<1)throw 'lista vazia';
+  localStorage.malori_kdpkm_lista=JSON.stringify({ts:Date.now(),itens});
+  delete localStorage.malori_kdpkm_lista_erro;
+ }catch(e){localStorage.malori_kdpkm_lista_erro=String(e);console.log('[malori] lista kdpkm: '+e);}},
+ onerror:()=>{localStorage.malori_kdpkm_lista_erro='erro de rede';},ontimeout:()=>{localStorage.malori_kdpkm_lista_erro='timeout';}});
+setTimeout(baixarLista,20000);setInterval(baixarLista,6*3600000);
+
+// ---------------- jogo /kdpkm: vitórias para o formulário ----------------
+const VFORM='https://docs.google.com/forms/d/e/1FAIpQLSeAiaramtXEqzSBP9x7HSqg-4353RZujmdhVD9ZFZbx-CwWfA/formResponse',E_VIT='entry.1578805240';
+let enviando=false;
+const enviarVitorias=()=>{if(enviando)return;let fila=[];try{fila=JSON.parse(localStorage.malori_kdpkm_fila||'[]')}catch(e){}
+ if(!fila.length)return;const v=fila[0];enviando=true;
+ const txt=[v.autor,v.pts,v.pk].map(s=>String(s).replace(/\|/g,'/').trim()).join('|');
+ GM_xmlhttpRequest({method:'POST',url:VFORM,headers:{'Content-Type':'application/x-www-form-urlencoded'},data:E_VIT+'='+encodeURIComponent(txt),
+  onload:r=>{enviando=false;if(r.status===200){let f=[];try{f=JSON.parse(localStorage.malori_kdpkm_fila||'[]')}catch(e){}
+   localStorage.malori_kdpkm_fila=JSON.stringify(f.filter(x=>x.ts!==v.ts));}},onerror:()=>{enviando=false;},ontimeout:()=>{enviando=false;}});};
+setInterval(enviarVitorias,30000);
+
+// ---------------- leilão: resultados para a planilha (v1.5) ----------------
+// uma linha por envio, na ordem; só tira da fila quando o Google responde 200
+let enviandoL=false;
+const enviarLeilao=()=>{if(enviandoL)return;let cfg=null,fila=[];
+ try{cfg=JSON.parse(localStorage.malori_leilao_form||'null');fila=JSON.parse(localStorage.malori_leilao_fila||'[]')}catch(e){}
+ if(!cfg||!cfg.url||!cfg.entry||!fila.length)return;const v=fila[0];enviandoL=true;
+ GM_xmlhttpRequest({method:'POST',url:cfg.url,headers:{'Content-Type':'application/x-www-form-urlencoded'},data:cfg.entry+'='+encodeURIComponent(v.txt),timeout:60000,
+  onload:r=>{enviandoL=false;if(r.status===200){let f=[];try{f=JSON.parse(localStorage.malori_leilao_fila||'[]')}catch(e){}
+   localStorage.malori_leilao_fila=JSON.stringify(f.filter(x=>x.ts!==v.ts));delete localStorage.malori_leilao_form_erro;}
+   else localStorage.malori_leilao_form_erro='status '+r.status;},
+  onerror:()=>{enviandoL=false;localStorage.malori_leilao_form_erro='erro de rede';},ontimeout:()=>{enviandoL=false;localStorage.malori_leilao_form_erro='timeout';}});};
+setInterval(enviarLeilao,20000);
+})();
+});
+// ======== PARTE: Leilão (v0.13.7) ========
+parte('Leilão',()=>{
+// Configuração do leilão atual: DEFAULT_CFG abaixo, ou localStorage.malori_leilao_cfg (JSON no mesmo formato).
+//   teste: true  → votos do Gabriel ("Você") contam e NADA vai pra planilha.
+//   teste: false → votos do Gabriel são ignorados e os resultados vão pra fila da planilha.
+//   pvDireto: false → mensagens de pagamento vão como rascunho pro PV do Gabriel (padrão por enquanto).
+//   pvDireto: true  → manda direto no PV de cada arrematante (título do chat = nome do voto, ou contatos[nome]).
+//   postar: true → (v0.4) o script posta o leilão sozinho. Sem isso, funciona como a v0.3 (só vigia + fechamento).
+//   spoiler: ISO (padrão: inicio − 2 dias) · false = sem spoiler.
+//   fotoSite: modelo de URL da foto do site, ex. 'https://.../fotos/cartas/c-{cod}.jpg' ({cod} = código com "-" no lugar da "/").
+//   cartas[k]: { nome, liga, custo?, opcoes? [6 valores], max?, cod?, colecao?, idioma? ('PT'), estado? ('NM'), img? (url ou [urls]), ligaImg?, ok? }
+//     - opcoes: se faltar, calcula da liga (≥ R$ 5: −15% a +15%; abaixo: degraus fixos). max = maior opção.
+//     - custo: se o lance inicial ficar abaixo do custo, o script NÃO posta (avisa no PV) — a não ser que a carta tenha ok:true.
+//     - imagem: tenta img → foto do site (fotoSite) → ligaImg. Guarda no IndexedDB "malori_leilao" (baixa no spoiler).
+// Log: localStorage.malori_leilao_log  {n, snaps, eventos, parabens, arremates, cards, preFim, post, fech, ...}
+// Fila da planilha: localStorage.malori_leilao_fila  [{ts, txt}] — quem envia é o script de Status (v1.5+), pro form em localStorage.malori_leilao_form
+// Objeto na página: window.__leilao
+//   .status() .stop() .start() .tick() .resultado() .previa() .fechar()
+//   v0.5: .auto() .configAuto({...}) .simularSorteio() .hist() .candidatas() .varrerLiga() .semLiga()
+//   v0.4.1: .aprovar() .pedirAprovacao()
+//   v0.4: .checar() .previaAbertura() .preparar() (baixa as imagens) .verBanner(k) .verGrade() .abrir() (abertura manual) .spoiler() (spoiler manual) .limparImagens()
+// v0.9 (28/11): no grupo, cada arrematante é marcado com @ (ARREMATADO! e encerramento); se não achar na lista do @, vai o primeiro nome.
+// v0.13.7 (01/12): grupo parceiro fechado (só admins) → tenta de novo em 30 min, até o fim da janela do grupo; não conta como erro.
+// v0.13.6 (01/12): + Mar de Cartas (seg–sáb 10h–18h); campo dias por parceiro.
+// v0.13.5 (01/12): parceiros por palavra-chave no nome (troca de nome não quebra).
+// v0.13.4 (01/12): + Chapéu de Palha na divulgação (17 parceiros).
+// v0.13.3 (01/12): divulgação de leilão só com consignado: "todas com lance a partir de 20% abaixo da Liga".
+// v0.13.2 (01/12): + AmourahTCG na divulgação (16 parceiros).
+// v0.13.1 (01/12): 15 parceiros (+ Trubby, TPP, Rota 16, Giik House, Psymaniack, Arremates TCG só até 18h); janela de horário por grupo.
+// v0.13.0 (01/12): divulgação diária nos grupos parceiros (só leilão valendo no grupo da loja): prévia no seu PV e posta depois do /divulga N.
+// v0.12.0 (01/12): "malori" no /iniciarleilao posta no grupo da loja (MALORI TCG); "+ todas consignado ney" pega todas as cartas que batem;
+//       carta consignada: lances de −20% da Liga até a Liga, sem conta de lucro, e o dono vai pra planilha (aba Leilões, coluna F).
+// v0.11.2 (01/12): mensagem de pagamento com o aviso de mensagem automática no FIM e link curto do site (tinyurl.com/maloritcg).
+// v0.11.1 (01/12): antes de encerrar por tudo arrematado, espera 2 min (cfg.esperaTodasMin) com todos os arrematantes ainda votando
+//       no máximo; se alguém tirar o voto nesse tempo, cancela a contagem (e te avisa no PV).
+// v0.11.0 (01/12): se TODAS as cartas forem arrematadas (lance máximo), o leilão encerra na hora: o fim vira agora
+//       (o horário original fica em cfg.fimOriginal), não manda o aviso de "falta pouco" e fecha como sempre. Regra nova nas regras do grupo.
+// v0.10.3 (29/11): @todos de verdade (digita só "@" e clica em "todos · Mencione todos os membros do grupo", que vira @all);
+//       @ de cada arrematante agora acha a pessoa (a lista do WhatsApp usa <button>); limpar a caixa apaga letra por letra se precisar.
+// v0.10.2 (29/11): corrigido "COMEÇA AQUI" sem citar a carta 1 (o WhatsApp põe linha em branco na legenda e a busca não achava a foto).
+//       Trava de rolagem: ao procurar mensagens, nunca sobe além do início do leilão (aviso "COMEÇANDO AGORA" / regras do leilão #N).
+// v0.10.1 (29/11): na abertura, espera 30–60 s (sorteado) entre a enquete de uma carta e a foto da próxima. Config: cfg.pausaCartasSeg [min, max].
+// v0.10 (29/11): /iniciarleilao aceita cartas fixas depois de "+" (ex.: /iniciarleilao 10 agora 10h + brock henrique; 199/165; linha 87). Elas entram sempre (ignoram faixa/repetição/origem), contam no total e o resto é sorteado.
+// v0.8.2 (28/11): mensagens pro cliente e pro grupo usam só o primeiro nome ("Bruna trubby 0770 Ramos" → "Bruna").
+// v0.8.1 (28/11): /envia e /ok achados mesmo se outra mensagem chegou depois (abre o seu chat e procura); confere o /envia a cada 30 s.
+// v0.8 (28/11): linha da planilha leva código, estado, idioma, lance inicial e o nome do cliente da aba Clientes (pelo número do WhatsApp);
+//       a aba "Leilões" puxa sozinha cada arremate (venda), pra separação/sacolinha/estoque.
+// v0.7 (28/11): @todos na abertura ("começando agora") e antes do fim (1 h; leilão curto: 1/5 da duração, mín. 2 min);
+//       depois de postar todas as cartas, "👆 COMEÇA AQUI!" respondendo a foto da carta 1. Sem a menção no WhatsApp, manda com 📢.
+// v0.6.1 (28/11): prévia do leilão "agora" mostra "abre X min depois do /ok · dura N min" (antes mostrava o horário provisório e "0h").
+// v0.6 (28/11): comandos no seu chat "Gabriel Malanzuk (você)":
+//       /iniciarleilao [qtde] [quando] [duração] [teste|valendo] [semspoiler]  ex.: /iniciarleilao 10 agora 30min · /iniciarleilao 20 sexta 20h
+//       /cancelarleilao N (só antes de abrir). Depois do sorteio vem a prévia e o /ok N de sempre.
+// v0.5.5 (28/11): teste rápido de 10 min SEM spoiler (id teste-28-11), abre 1 min depois do /ok, pra testar o fechamento.
+// v0.5.4 (27/11): antes de mandar o pagamento, te manda no PV quem arrematou o quê e espera "/envia N".
+// v0.5.3 (27/11): mensagem de pagamento vai DIRETO no PV de cada arrematante (combinado 24/11); se não achar o chat, cai como rascunho no seu PV.
+// v0.5.2 (26/11): enquete sai logo depois da foto de cada carta (sem esperar a foto subir); novo teste rápido de 30 min (id teste-26-11-b).
+// v0.5.1 (26/11): varredura semanal das cartas na Liga; as que não acham página pelo nome vão numa lista pro seu PV (pra corrigir na Compras Cartas).
+// v0.5 (26/11): LEILÃO AUTOMÁTICO. Calendário (terça e sexta 20h, 24 h), sorteio das cartas pela aba "Leilão candidatas" (CSV publicado),
+//       faixas, lucro mínimo, histórico (7 dias / sem lance volta depois de 2 / 3 sem lance = fora / arrematada = fora), imagem buscada na
+//       página da carta na Liga, prévia no seu PV, /tira N troca carta, /ok N aprova. Config: AUTO_DEF abaixo ou localStorage.malori_leilao_auto;
+//       liga com __leilao.configAuto({ligado:true, grupo:'...', gchk:'...', teste:false}). Histórico: localStorage.malori_leilao_hist.
+// v0.4.1 (26/11): APROVAÇÃO obrigatória — antes de qualquer coisa no grupo, manda no seu PV a imagem e o texto do spoiler + opções/lucro
+//       e espera "/ok N" no seu chat (ou __leilao.aprovar()). Mudou carta/preço/horário → pede de novo. Spoiler (imagem em fileira + texto) igual ao do leilão #2 (teste).
+// v0.4 (26/11): postagem automática. Spoiler (grade) no horário do spoiler; aviso no PV 15 min antes pra fechar o grupo (manual);
+//       na abertura: regras → grade → (banner + enquete) de cada carta. Cada etapa fica marcada em log.post (não repete se cair no meio).
+//       Abertura só sozinha até 30 min depois do horário; depois disso avisa e espera __leilao.abrir(). 3 tentativas incompletas → espera __leilao.abrir().
+// v0.3: fechamento automático (até 6 h depois do fim; depois disso só com __leilao.fechar()), votos do Gabriel ignorados
+//       fora de teste, votos dados depois do fim não contam, arremate vale mesmo se a pessoa tirou o voto.
+(function () {
+'use strict';
+const W = typeof unsafeWindow !== 'undefined' ? unsafeWindow : window;
+const DEFAULT_CFG = {
+  n: 2, teste: true, pvDireto: false,
+  grupo: 'Trubby x Malori 🧬', gchk: 'Trubby x Malori',
+  inicio: '2026-11-18T19:20:00-03:00',
+  fim: '2026-11-19T20:00:00-03:00',
+  intervaloSeg: 30,
+  missclickMin: 2.5,
+  prazoDias: 7,
+  contatos: {},
+  cartas: {
+    1: { nome: 'Espírito de Luta da Iris 292/217', max: 197 },
+    2: { nome: 'Mew ex 216/091', max: 172 },
+    3: { nome: 'Houndoom 179/163', max: 161 },
+    4: { nome: 'Metagross ex do Steven 289/217', max: 310 },
+    5: { nome: 'Mawile 246/217', max: 36 },
+    6: { nome: 'Slurpuff 236/217', max: 31 },
+  },
+};
+const PIX = '62155261000138';
+const GRUPO_LOJA = { grupo: 'MALORI TCG', gchk: 'MALORI TCG' }; // v0.12: grupo de vendas da loja ("malori" no /iniciarleilao)
+const SITE = 'https://tinyurl.com/maloritcg'; // v0.11.2: link curto
+const JANELA_AUTO_H = 6;    // fecha sozinho só se o fim foi há menos de 6 h (PC desligado mais tempo → avisa e espera)
+const ABRE_ATRASO_MIN = 30; // abre sozinho só até 30 min depois do horário de início
+const AVISO_GRUPO_MIN = 15; // aviso no PV pra fechar o grupo, X min antes do início
+
+if (W.__leilao && W.__leilao.stop) W.__leilao.stop();
+const L = W.__leilao = { VER: '0.18.6' };
+const ms = W.__ms = W.__ms || { busy: false };
+const sleep = x => new Promise(r => setTimeout(r, x));
+const wait = async (fn, t = 8000) => { const s = Date.now(); while (Date.now() - s < t) { const v = fn(); if (v) return v; await sleep(300); } return null; };
+const header = () => document.querySelector('#main header')?.innerText || '';
+const click = el => { const r = el.getBoundingClientRect(); const o = { bubbles: true, cancelable: true, view: W, clientX: r.x + r.width / 2, clientY: r.y + r.height / 2, button: 0 }; ['pointerdown', 'mousedown', 'pointerup', 'mouseup', 'click'].forEach(t => el.dispatchEvent(new (t.startsWith('pointer') ? PointerEvent : MouseEvent)(t, { ...o, pointerId: 1, isPrimary: true }))); };
+const brl = v => 'R$ ' + (Number.isInteger(v) ? String(v) : v.toFixed(2).replace('.', ','));
+const num = v => Number.isInteger(v) ? String(v) : v.toFixed(2).replace('.', ',');
+const now = () => new Date().toLocaleString('pt-BR');
+const dmy = t => new Date(t).toLocaleDateString('pt-BR');
+const dm = t => new Date(t).toLocaleDateString('pt-BR', { day: '2-digit', month: '2-digit' });
+const T = s => new Date(s).getTime();
+const quem = nome => nome === 'Você' ? 'Gabriel' : nome;
+// v0.8.2: só o primeiro nome nas mensagens que o cliente/grupo vê ("Bruna trubby 0770 Ramos" → "Bruna"; número/sem letras → '')
+const primeiroNome = nome => { if (nome === 'Você') return 'Gabriel'; const w = String(nome || '').replace(/^[~\s]+/, '').split(/\s+/).map(x => x.replace(/[^\p{L}'-]/gu, '')).find(x => x.length >= 2);
+  return w ? w[0].toUpperCase() + w.slice(1).toLowerCase() : ''; };
+const lt = s => String(s || '').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/[^\p{L}\p{N}]/gu, '');
+// "sexta (28/11) às 20h" / "terça (01/12) às 20h30"
+// v2.61: no próprio dia diz "hoje", na véspera "amanhã" (antes, no domingo dizia "domingo (06/12)" e parecia o domingo seguinte)
+const fmtDia = t => { const d = new Date(t), w = d.toLocaleDateString('pt-BR', { weekday: 'long' }).replace('-feira', ''), m = d.getMinutes(), h = `${d.getHours()}h${m ? String(m).padStart(2, '0') : ''}`;
+  const z = x => { const y = new Date(x); y.setHours(0, 0, 0, 0); return y.getTime(); }, dd = Math.round((z(t) - z(Date.now())) / 864e5);
+  if (dd === 0) return `HOJE (${dm(t)}) às ${h}`; if (dd === 1) return `amanhã, ${w} (${dm(t)}), às ${h}`; return `${w} (${dm(t)}) às ${h}`; };
+const hm = t => new Date(t).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' });
+const durFmt = ms => { const m = Math.round(ms / 60000); return m >= 60 && m % 60 === 0 ? (m / 60) + 'h' : m >= 60 ? Math.floor(m / 60) + 'h' + String(m % 60).padStart(2, '0') : m + ' min'; };
+
+L.cfg = () => { try { const c = JSON.parse(localStorage.malori_leilao_cfg || 'null'); if (c && c.n >= DEFAULT_CFG.n) return c; } catch (e) {} return DEFAULT_CFG; };
+const KEY = 'malori_leilao_log';
+L.log = () => { try { return JSON.parse(localStorage[KEY] || '{}'); } catch (e) { return {}; } };
+// v2.69: guarda só os registros dos 5 últimos leilões (os antigos iam acumulando no navegador)
+L.podaLogs = () => { try { const n = +(L.cfg().n || 0); if (!n) return 0; let x = 0;
+  for (const k of Object.keys(localStorage)) { const m = k.match(/^malori_leilao_log_(\d+)$/); if (m && +m[1] <= n - 5) { delete localStorage[k]; x++; } } return x; } catch (e) { return 0; } };
+setTimeout(() => L.podaLogs(), 60000);
+L.save = l => { localStorage[KEY] = JSON.stringify(l); };
+L.initLog = () => {
+  const c = L.cfg(), l = L.log();
+  if (l.n !== c.n) {
+    if (Object.keys(l).length) localStorage[KEY + '_' + (l.n || 1)] = JSON.stringify(l);
+    L.podaLogs();
+    L.save({ n: c.n, snaps: [], eventos: [], parabens: [], arremates: {}, cards: {}, falhas: 0, inicio: now() });
+    L.imgs = {}; L.imgFonte = {}; L.bubs = null; L.full = {};
+  }
+};
+L.initLog();
+L.ev = (e) => { const l = L.log(); l.eventos = (l.eventos || []).slice(-300); l.eventos.push({ hora: now(), ...e }); L.save(l); };
+L.ksAll = () => Object.keys(L.cfg().cartas).map(Number).sort((a, b) => a - b);
+// v0.5: carta "pulada" na abertura (vendida/reservada depois do sorteio) não é postada nem entra no resultado
+L.ks = () => { const pul = ((L.log().post || {}).pulada) || {}; return L.ksAll().filter(k => !pul[k]); };
+
+// ---------- opções da enquete (v0.4) ----------
+// Liga ≥ R$ 5: 6 valores de −15% a +15% (passos de 6%); Liga < 30 arredonda em 0,50, senão inteiro. Maior = arremate.
+// Liga < R$ 5: degraus fixos (até 1 / até 3 / até 5).
+// v0.12: carta consignada: 6 lances de −20% da Liga até a Liga (o maior = Liga = arremate)
+L.calcOpcoesConsig = liga => {
+  liga = Number(liga); if (!(liga > 0)) return null;
+  if (liga < 5) return L.calcOpcoes(liga);
+  const meio = liga < 30, r = v => meio ? Math.round(v * 2) / 2 : Math.round(v), passo = meio ? 0.5 : 1;
+  const o = [0.80, 0.84, 0.88, 0.92, 0.96, 1].map(f => r(liga * f));
+  for (let i = 1; i < 6; i++) if (o[i] <= o[i - 1]) o[i] = o[i - 1] + passo;
+  return o;
+};
+L.calcOpcoes = liga => {
+  liga = Number(liga); if (!(liga > 0)) return null;
+  if (liga < 5) { const b = liga <= 1 ? 0.5 : liga <= 3 ? 2 : 4.5; return [0, 1, 2, 3, 4, 5].map(i => b + i * 0.5); }
+  const meio = liga < 30, r = v => meio ? Math.round(v * 2) / 2 : Math.round(v), passo = meio ? 0.5 : 1;
+  const o = [0.85, 0.91, 0.97, 1.03, 1.09, 1.15].map(f => r(liga * f));
+  for (let i = 1; i < 6; i++) if (o[i] <= o[i - 1]) o[i] = o[i - 1] + passo;
+  return o;
+};
+// v0.15.0: lances de de% a ate% da Liga (ex.: -20, +10), 6 opções em degraus iguais. Liga < R$ 5 continua com os degraus fixos.
+L.calcOpcoesFaixa = (liga, de, ate) => {
+  liga = Number(liga); if (!(liga > 0)) return null;
+  if (liga < 5) return L.calcOpcoes(liga);
+  const meio = liga < 30, r = v => meio ? Math.round(v * 2) / 2 : Math.round(v), passo = meio ? 0.5 : 1, a = 1 + de / 100, b = 1 + ate / 100;
+  const o = [0, 1, 2, 3, 4, 5].map(i => Math.max(passo, r(liga * (a + (b - a) * i / 5))));
+  for (let i = 1; i < 6; i++) if (o[i] <= o[i - 1]) o[i] = o[i - 1] + passo;
+  return o;
+};
+L.opcoes = k => { const cd = L.cfg().cartas[k] || {}; if (Array.isArray(cd.opcoes) && cd.opcoes.length) return cd.opcoes.map(Number); return L.calcOpcoes(cd.liga); };
+L.maxDe = k => { const cd = L.cfg().cartas[k] || {}; if (cd.max) return cd.max; const o = L.opcoes(k); return o ? o[o.length - 1] : Infinity; };
+// separa "Mew ex 216/091" em ["Mew ex", "216/091"] (cod da config tem prioridade)
+L.partes = k => { const cd = L.cfg().cartas[k]; const m = String(cd.nome).match(/^(.*?)\s+(\S*\d+\/\S+)$/); return m ? [m[1], cd.cod || m[2]] : [cd.nome, cd.cod || '']; };
+const IDIOMA = { PT: 'Português', EN: 'Inglês', JP: 'Japonês', ES: 'Espanhol', IT: 'Italiano', FR: 'Francês', DE: 'Alemão', CN: 'Chinês', KR: 'Coreano' };
+L.idioma = k => { const i = String(L.cfg().cartas[k].idioma || 'PT').toUpperCase(); return IDIOMA[i] || i; };
+L.pergunta = k => `🔨 LEILÃO #${L.cfg().n} · CARTA ${k} – ${L.cfg().cartas[k].nome} · Qual seu lance?`;
+
+// conferência antes de postar: erros bloqueiam a postagem; avisos só vão pro PV
+L.checar = () => {
+  const c = L.cfg(), erros = [], avisos = [], ks = L.ks();
+  if (!ks.length) erros.push('Nenhuma carta na config.');
+  if (!(T(c.inicio) < T(c.fim))) erros.push('Início/fim inválidos na config.');
+  for (const k of ks) {
+    const cd = c.cartas[k], o = L.opcoes(k), nm = `Carta ${k} (${cd.nome})`;
+    if (!o) { erros.push(`${nm}: sem "liga" nem "opcoes".`); continue; }
+    if (o.length !== 6 || o.some((v, i) => !(v > 0) || (i && v <= o[i - 1]))) { erros.push(`${nm}: opções inválidas (${o.join(' / ')}).`); continue; }
+    if (cd.max && cd.max !== o[5]) avisos.push(`${nm}: max ${brl(cd.max)} diferente da maior opção ${brl(o[5])} (arremate usa ${brl(cd.max)}).`);
+    if (cd.consig) continue; // v0.12: consignado não tem custo nem lucro pra loja
+    if (cd.custo == null) { avisos.push(`${nm}: sem custo na config (não conferi o lucro).`); continue; }
+    if (o[0] < cd.custo && !cd.ok) erros.push(`${nm}: lance inicial ${brl(o[0])} abaixo do custo ${brl(cd.custo)} — PREJUÍZO. Ajuste as opções ou ponha ok:true na carta.`);
+    else { const fx = cd.faixa && L.auto().faixas.find(f => f.id === cd.faixa), lucro = Math.round((o[0] - cd.custo) * 100) / 100, min = fx ? fx.lucro : (cd.liga || o[0]) < 15 ? 2 : 5; if (lucro < min && min > 0) avisos.push(`${nm}: lucro no lance inicial só ${brl(lucro)} (mínimo ${brl(min)}).`); }
+  }
+  return { erros, avisos };
+};
+
+// ---------- WhatsApp helpers ----------
+L.openChat = async (title, check) => {
+  if (header().startsWith(check)) return true;
+  if (ms.openChat) return ms.openChat(title, check);
+  const inp = document.querySelector('#side input'); const set = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value').set;
+  set.call(inp, title); inp.dispatchEvent(new Event('input', { bubbles: true }));
+  const s = await wait(() => [...document.querySelectorAll('#side span[title]')].find(x => x.title === title));
+  if (s) { click(s.closest('[role=gridcell],[role=listitem],[role=row]') || s); await wait(() => header().startsWith(check), 6000); }
+  set.call(inp, ''); inp.dispatchEvent(new Event('input', { bubbles: true }));
+  return header().startsWith(check);
+};
+L.scroller = () => [...document.querySelectorAll('#main *')].find(e => e.scrollHeight > e.clientHeight + 50 && /auto|scroll/.test(getComputedStyle(e).overflowY));
+L.toBottom = () => { const s = L.scroller(); if (s) s.scrollTop = s.scrollHeight; };
+L.panelHdr = () => [...document.querySelectorAll('header')].find(x => /Dados da enquete/.test(x.innerText));
+L.closePanel = async () => {
+  const h = L.panelHdr();
+  if (h) { h.querySelector('[aria-label="Fechar"]')?.click(); await wait(() => !L.panelHdr(), 4000); await sleep(300); }
+};
+// v0.14.4: confere a conversa pelo núcleo (emoji no nome vira imagem no cabeçalho; "Trubby x Malori 🧬" dava 'chat errado')
+const noChatL = check => W.__nucleo && W.__nucleo.noChat ? W.__nucleo.noChat(check) : header().startsWith(check);
+L.sendHere = async (txt, check) => {
+  if (!noChatL(check)) throw 'chat errado';
+  const box = document.querySelector('footer [contenteditable=true]');
+  if (!box || box.innerText.trim()) throw 'caixa com rascunho';
+  box.focus(); const dt = new DataTransfer(); dt.setData('text/plain', txt);
+  box.dispatchEvent(new ClipboardEvent('paste', { clipboardData: dt, bubbles: true, cancelable: true }));
+  await sleep(800);
+  if (box.children.length !== txt.split('\n').length) throw 'colagem errada (' + box.children.length + ' linhas)';
+  if (!noChatL(check)) throw 'chat mudou';
+  const b = document.querySelector('footer [aria-label="Enviar"]'); (b.closest('button,[role=button]') || b).click();
+  await sleep(1500); return true;
+};
+L.sendGroup = async txt => { const c = L.cfg(); await L.closePanel(); if (!await L.openChat(c.grupo, c.gchk)) throw 'nao abriu o grupo'; return L.sendHere(txt, c.gchk); };
+L.pv = async txt => {
+  const c = L.cfg(); await L.closePanel();
+  try {
+    if (!await L.openChat('Gabriel Malanzuk', 'Gabriel Malanzuk') || !header().includes('(você)')) {
+      const nu = W.__nucleo, sc = nu && nu.selfChat && nu.selfChat(), M = sc && typeof U.require === 'function' && U.require('WAWebSendTextMsgChatAction'); // v3.37: não abriu na tela → manda pelos módulos
+      if (!M) return false; const r = await M.sendTextMsgToChat(sc, txt); return !!(r && r.messageSendResult === 'OK'); }
+    await L.sendHere(txt, 'Gabriel Malanzuk'); return true;
+  } catch (e) { L.ev({ tipo: 'ERRO PV', msg: String(e) }); return false; }
+  finally { await L.openChat(c.grupo, c.gchk); }
+};
+// v0.3: PV de um arrematante (só com pvDireto). Título do chat = contatos[nome] ou o nome que aparece no voto.
+L.pvPara = async (nome, txt) => {
+  const c = L.cfg(), title = (c.contatos || {})[nome] || nome;
+  // v2.65: primeiro pelos módulos (funciona com contato não salvo, "~ Nome"); se falhar, jeito antigo pela tela
+  const comPix = /a chave vai na mensagem de baixo/.test(txt); // v2.97: chave Pix sempre sozinha, logo depois
+  if (U.__hidetag && U.__hidetag.pvMembro && U.__hidetag.ok()) { try { await U.__hidetag.pvMembro(c.grupo, nome, txt); if (comPix) { await sleep(1200); await U.__hidetag.pvMembro(c.grupo, nome, PIX); } return true; } catch (e) { L.ev({ tipo: 'PV pelos módulos falhou', nome, msg: String(e) }); } }
+  await L.closePanel();
+  try {
+    if (!await L.openChat(title, title)) return false;
+    await L.sendHere(txt, title); if (comPix) { await sleep(1200); await L.sendHere(PIX, title); } return true;
+  } catch (e) { L.ev({ tipo: 'ERRO PV arrematante', nome, msg: String(e) }); return false; }
+  finally { await L.openChat(c.grupo, c.gchk); }
+};
+
+// ---------- anexos: foto e enquete (v0.4) ----------
+// seletor de arquivo interceptado (mesmo esquema da Caça): o input de "Fotos e vídeos" fica marcado com data-claude
+if (!W.__oc) { W.__oc = W.HTMLInputElement.prototype.click; W.HTMLInputElement.prototype.click = function () { if (this.type === 'file' && this.id !== 'malori-store') { this.setAttribute('data-claude', 'fi'); if (!this.isConnected) { this.style.display = 'none'; document.body.appendChild(this); } return; } return W.__oc.call(this); }; }
+L.menuItem = async re => {
+  const plus = document.querySelector('footer [aria-label="Anexar"], footer button[title="Anexar"], footer [data-icon="plus-rounded"], footer [data-icon="plus"]');
+  if (!plus) throw 'sem botão +';
+  (plus.closest('button,[role=button]') || plus).click();
+  const it = await wait(() => { const a = [...document.querySelectorAll('*')].filter(e => e.children.length < 4 && re.test((e.innerText || '').trim())); return a[a.length - 1]; }, 5000);
+  if (!it) { document.body.click(); throw 'menu sem ' + re; }
+  (it.closest('li,[role=button],[role=menuitem],button,div[tabindex]') || it).click();
+};
+L.fecharEditor = async () => {
+  const x = [...document.querySelectorAll('[role=dialog] button')].find(b => b.innerText.trim() === 'Descartar');
+  if (!x) { [...document.querySelectorAll('[aria-label="Fechar"]')].filter(e => e.offsetParent).pop()?.click(); await sleep(800); [...document.querySelectorAll('[role=dialog] button')].find(b => b.innerText.trim() === 'Descartar')?.click(); }
+  else x.click();
+  await sleep(800);
+};
+// pv = true → manda no chat "Gabriel Malanzuk (você)" (prévia pra aprovar), senão no grupo
+L.sendFoto = async (file, cap, pv = false) => {
+  const c = L.cfg(), dest = pv && pv.t ? pv : pv ? { t: 'Gabriel Malanzuk', chk: 'Gabriel Malanzuk' } : { t: c.grupo, chk: c.gchk }; if (pv && pv.t) pv = false; await L.closePanel();
+  const noDest = () => W.__nucleo ? W.__nucleo.noChat(dest.chk) : header().startsWith(dest.chk); // v0.13: nome com emoji
+  if (!await L.openChat(dest.t, dest.chk) || !noDest() || (pv && !header().includes('(você)'))) throw pv ? 'nao abriu o seu PV' : 'nao abriu ' + dest.t;
+  const b0 = document.querySelector('footer [contenteditable=true]'); if (b0 && b0.innerText.trim()) throw 'caixa com rascunho';
+  if (!b0 && /somente (os )?admin|apenas (os )?admin|only admins/i.test((document.querySelector('#main footer') || document.querySelector('#main')).innerText || '')) throw 'FECHADO'; // v0.13.7: grupo fechado (só admins)
+  document.querySelectorAll('input[data-claude]').forEach(e => e.removeAttribute('data-claude'));
+  await L.menuItem(/^Fotos e vídeos$/);
+  try {
+    const fi = await wait(() => document.querySelector('input[data-claude]'), 5000); if (!fi) throw 'sem input de foto';
+    const dt = new DataTransfer(); dt.items.add(file); fi.files = dt.files; fi.dispatchEvent(new Event('change', { bubbles: true }));
+    const box = await wait(() => [...document.querySelectorAll('[contenteditable=true]')].filter(e => !e.closest('footer') && !e.closest('#side') && e.offsetParent).pop(), 15000);
+    if (!box) throw 'editor da foto não abriu';
+    await sleep(800); box.focus();
+    const d2 = new DataTransfer(); d2.setData('text/plain', cap); box.dispatchEvent(new ClipboardEvent('paste', { clipboardData: d2, bubbles: true, cancelable: true }));
+    await sleep(800);
+    if (!noDest()) throw 'chat mudou';
+    const b = [...document.querySelectorAll('[aria-label^="Enviar"]')].filter(e => e.offsetParent && !e.closest('footer')).pop(); if (!b) throw 'sem botão enviar (foto)';
+    (b.closest('button,[role=button]') || b).click(); await sleep(3000);
+  } catch (e) { await L.fecharEditor(); throw e; }
+};
+// linha de foto já no grupo (com a legenda que tem o texto re) — evita repetir se caiu no meio
+L.linhaFoto = re => [...document.querySelectorAll('#main [role=row]')].filter(r => !L.isPollRow(r) && re.test(r.innerText) && [...r.querySelectorAll('img')].some(i => i.width > 80)).pop();
+L.pendente = r => [...r.querySelectorAll('[aria-label]')].some(e => /pendente/i.test(e.getAttribute('aria-label')));
+L.esperaFoto = async (re, t = 150000) => { L.toBottom(); const ok = await wait(() => { L.toBottom(); const r = L.linhaFoto(re); return r && !L.pendente(r); }, t); if (!ok) L.ev({ tipo: 'foto demorou pra subir (segui mesmo assim)', re: String(re) }); return !!ok; };
+L.digitar = async (el, txt) => {
+  el.focus(); const s = getSelection(), r = document.createRange(); r.selectNodeContents(el); s.removeAllRanges(); s.addRange(r);
+  const dt = new DataTransfer(); dt.setData('text/plain', txt);
+  el.dispatchEvent(new ClipboardEvent('paste', { clipboardData: dt, bubbles: true, cancelable: true }));
+  await sleep(400);
+  if (lt(el.innerText) !== lt(txt)) { el.focus(); document.execCommand('selectAll'); document.execCommand('insertText', false, txt); await sleep(400); }
+  return lt(el.innerText) === lt(txt);
+};
+L.fecharDialogo = async d => {
+  if (!d || !d.isConnected) return;
+  const b = d.querySelector('[aria-label="Fechar"],[aria-label="Cancelar"]') || [...d.querySelectorAll('button')].find(x => /^(Cancelar|Descartar)$/.test(x.innerText.trim()));
+  if (b) (b.closest('button,[role=button]') || b).click();
+  await sleep(800);
+  [...document.querySelectorAll('[role=dialog] button')].find(x => x.innerText.trim() === 'Descartar')?.click();
+  await sleep(500);
+};
+L.criarEnquete = async k => {
+  const c = L.cfg(), perg = L.pergunta(k), ops = L.opcoes(k).map(brl);
+  await L.closePanel(); if (!await L.openChat(c.grupo, c.gchk)) throw 'nao abriu o grupo';
+  const b0 = document.querySelector('footer [contenteditable=true]'); if (b0 && b0.innerText.trim()) throw 'caixa com rascunho';
+  await L.menuItem(/^Enquete$/);
+  const dlg = await wait(() => [...document.querySelectorAll('[role=dialog]')].find(d => d.querySelectorAll('[contenteditable=true]').length >= 2), 8000);
+  if (!dlg) throw 'janela da enquete não abriu';
+  try {
+    const eds = () => [...dlg.querySelectorAll('[contenteditable=true]')];
+    if (!await L.digitar(eds()[0], perg)) throw 'pergunta não entrou';
+    for (const op of ops) {
+      const e = await wait(() => eds().slice(1).find(x => !lt(x.innerText)), 4000);
+      if (!e) throw 'sem campo vazio pra opção ' + op;
+      if (!await L.digitar(e, op)) throw 'opção não entrou: ' + op;
+      await sleep(300);
+    }
+    // "Permitir várias respostas" desligado
+    const multi = () => { const cb = dlg.querySelector('input[type=checkbox]'); return (cb && cb.checked) ? cb : dlg.querySelector('[role=switch][aria-checked=true],[role=checkbox][aria-checked=true]'); };
+    for (let i = 0; i < 2 && multi(); i++) { const m = multi(); m.tagName === 'INPUT' ? m.click() : click(m); await sleep(400); }
+    if (multi()) throw 'não consegui desligar "várias respostas"';
+    const got = eds().slice(1).map(x => lt(x.innerText)).filter(Boolean);
+    if (JSON.stringify(got) !== JSON.stringify(ops.map(lt))) throw 'opções conferidas erradas: ' + got.join(' / ');
+    if (!lt(eds()[0].innerText).includes(lt(`CARTA ${k}`))) throw 'pergunta conferida errada';
+    if (!header().startsWith(c.gchk)) throw 'chat mudou';
+    const b = dlg.querySelector('[aria-label="Enviar"]'); if (!b) throw 'sem botão enviar (enquete)';
+    (b.closest('button,[role=button]') || b).click();
+    if (!await wait(() => !dlg.isConnected, 8000)) throw 'janela da enquete não fechou depois de enviar';
+  } catch (e) { await L.fecharDialogo(dlg); throw e; }
+  await sleep(1500); L.toBottom();
+  if (!await wait(() => { L.toBottom(); return L.rowOf(k); }, 20000)) throw 'enquete não apareceu no grupo';
+};
+
+// ---------- v0.7: @todos e "Começa aqui!" ----------
+// limpa a caixa de mensagem (só usada depois de a gente mesmo ter digitado)
+L.limparCaixa = async () => { for (let i = 0; i < 6; i++) { const b = document.querySelector('footer [contenteditable=true]'); if (!b || !b.innerText.trim()) return true;
+  b.focus(); const sel = getSelection(), r = document.createRange(); r.selectNodeContents(b); sel.removeAllRanges(); sel.addRange(r);
+  b.dispatchEvent(new InputEvent('beforeinput', { inputType: 'deleteContentBackward', bubbles: true, cancelable: true })); document.execCommand('delete'); await sleep(500); }
+  // v0.10.3: se selecionar tudo e apagar não funcionou (menção/@ na caixa), apaga letra por letra do fim
+  for (let i = 0; i < 400; i++) { const b = document.querySelector('footer [contenteditable=true]'); if (!b || !b.innerText.trim()) return true;
+    b.focus(); const sel = getSelection(), r = document.createRange(); r.selectNodeContents(b); r.collapse(false); sel.removeAllRanges(); sel.addRange(r);
+    b.dispatchEvent(new KeyboardEvent('keydown', { key: 'Backspace', bubbles: true })); document.execCommand('delete', false); await sleep(60); }
+  return !document.querySelector('footer [contenteditable=true]')?.innerText.trim(); };
+// digita "@todos" e escolhe a opção de mencionar todo mundo na lista do WhatsApp; se não aparecer, desiste (false)
+// v0.10.3: no WhatsApp Web, digitando só "@" aparece o botão "todos / Mencione todos os membros do grupo"; clicando, a caixa fica "@all "
+L.mencionarTodos = async box => {
+  box.focus(); document.execCommand('insertText', false, '@');
+  const achar = () => [...document.querySelectorAll('button,[role=button],[role=option],[role=listitem]')].find(e => e.offsetParent && !e.closest('#main [role=row]') && !e.closest('#pane-side') && /Mencione todos os membros|Mencionar todos|Mention everyone/i.test(e.innerText || ''));
+  const opt = await wait(achar, 4000);
+  if (!opt) return false;
+  click(opt); await sleep(900);
+  const b = document.querySelector('footer [contenteditable=true]') || box;
+  return /^@(all|todos|everyone)\b/i.test(b.innerText.trim()) && !achar();
+};
+// manda no grupo uma mensagem começando com @todos (menção de verdade); se o WhatsApp não oferecer a menção, manda sem ela
+L.sendTodos = async txt => {
+  const c = L.cfg();
+  // v2.54: marcação oculta (todo mundo marcado, sem @ no texto); se falhar, volta pro @todos pela tela
+  if (U.__hidetag && U.__hidetag.ok()) { try { await U.__hidetag.enviar(c.grupo, '📢 ' + txt); return 'com marcação oculta'; } catch (e) { L.ev({ tipo: 'marcação oculta falhou', msg: String(e) }); } }
+  await L.closePanel(); if (!await L.openChat(c.grupo, c.gchk)) throw 'nao abriu o grupo';
+  const box = document.querySelector('footer [contenteditable=true]'); if (!box) throw 'sem caixa'; if (box.innerText.trim()) throw 'caixa com rascunho';
+  let mencao = false;
+  try { mencao = await L.mencionarTodos(box); } catch (e) {}
+  if (!mencao) { await L.limparCaixa(); await L.sendHere('📢 ' + txt, c.gchk); L.ev({ tipo: '@todos sem menção (o WhatsApp não ofereceu)' }); return 'sem menção'; }
+  const b2 = document.querySelector('footer [contenteditable=true]'); b2.focus();
+  const sel = getSelection(), r = document.createRange(); r.selectNodeContents(b2); r.collapse(false); sel.removeAllRanges(); sel.addRange(r);
+  const dt = new DataTransfer(); dt.setData('text/plain', ' ' + txt); b2.dispatchEvent(new ClipboardEvent('paste', { clipboardData: dt, bubbles: true, cancelable: true }));
+  await sleep(900);
+  if (!header().startsWith(c.gchk)) throw 'chat mudou';
+  if (!lt(b2.innerText).includes(lt(txt.split('\n')[0]).slice(0, 15))) { await L.limparCaixa(); await L.sendHere('📢 ' + txt, c.gchk); return 'sem menção (colagem falhou)'; }
+  const s = document.querySelector('footer [aria-label="Enviar"]'); (s.closest('button,[role=button]') || s).click(); await sleep(1500);
+  return 'com menção';
+};
+// responde (cita) a foto da carta k com um texto — usado no "Começa aqui!"
+L.responderCarta = async (k, txt) => {
+  const c = L.cfg();
+  // v2.60: primeiro pelos módulos do WhatsApp (cita a foto da carta sem abrir menu); se não der, volta pro jeito pela tela
+  if (U.__hidetag && U.__hidetag.ok()) {
+    const re = new RegExp('Leil[aã]o #' + c.n + ' · Carta ' + k + '\\b', 'i');
+    try { await U.__hidetag.responder(c.grupo, m => m.type === 'image' && re.test(m.caption || ''), txt); return 'citando (módulos)'; }
+    catch (e) { L.ev({ tipo: 'resposta pelos módulos falhou', msg: String(e) }); }
+  }
+  await L.closePanel(); if (!await L.openChat(c.grupo, c.gchk)) throw 'nao abriu o grupo';
+  const sc = L.scroller(); L.toBottom(); await sleep(700);
+  let row = null; for (let i = 0; i < 60 && !(row = L.linhaFoto(reCarta(k))); i++) { if (L.passouInicio()) { await sleep(500); row = L.linhaFoto(reCarta(k)); break; } if (sc) sc.scrollTop -= 600; await sleep(350); }
+  if (!row) L.toBottom();
+  if (!row) throw 'não achei a foto da carta ' + k;
+  row.scrollIntoView({ block: 'center' }); await sleep(500);
+  const bolha = row.querySelector('[data-id]') || row;
+  // v0.14.12: aceita o item pelo texto OU pelo aria-label (o WhatsApp mudou o menu e o texto ficou dentro de outro elemento)
+  const ehResp = e => e.offsetParent && (/^(responder|reply)$/i.test((e.innerText || '').trim()) || /^(responder|reply)$/i.test((e.getAttribute('aria-label') || '').trim()));
+  const acharResp = () => [...document.querySelectorAll('[role=application] li,[role=menuitem],[role=button],li,button,div[aria-label],span[aria-label]')].find(ehResp);
+  const itensMenu = () => [...new Set([...document.querySelectorAll('[role=application] li,[role=menuitem],li[tabindex]')].filter(e => e.offsetParent).map(e => (e.innerText || e.getAttribute('aria-label') || '').trim()).filter(Boolean))].slice(0, 12).join(' / ');
+  { const rb = bolha.getBoundingClientRect(), o = { bubbles: true, clientX: rb.x + rb.width / 2, clientY: rb.y + 20 };
+    ['pointerover', 'pointerenter', 'mouseover', 'mouseenter', 'pointermove', 'mousemove'].forEach(t => bolha.dispatchEvent(new (t.startsWith('pointer') ? PointerEvent : MouseEvent)(t, o))); } await sleep(500);
+  const seta = row.querySelector('[aria-label="Menu de contexto"],[aria-label="Mais opções"],[aria-label="Context menu"],[data-icon="down-context"],[data-icon="ic-chevron-down-menu"],[data-icon="down"],[data-icon="chevron-down"]') || [...row.querySelectorAll('[data-icon]')].find(e => /down|chevron/i.test(e.getAttribute('data-icon')));
+  // v0.14.12: atalho do próprio WhatsApp — o botão "Responder" que aparece ao passar o mouse
+  { const direto = [...row.querySelectorAll('[aria-label]')].find(e => /^(responder|reply)$/i.test(e.getAttribute('aria-label').trim()));
+    if (direto) { click(direto.closest('button,[role=button]') || direto); await sleep(800); if (/Carta\s*\d/i.test(document.querySelector('footer')?.innerText || '')) { L.toBottom(); return L.sendHere(txt, c.gchk); } } }
+  let it = null;
+  if (seta) { click(seta.closest('button,[role=button]') || seta); it = await wait(acharResp, 2500); }
+  if (!it) { const rc = bolha.getBoundingClientRect(); bolha.dispatchEvent(new MouseEvent('contextmenu', { bubbles: true, cancelable: true, view: W, button: 2, clientX: rc.x + rc.width / 2, clientY: rc.y + rc.height / 2 })); it = await wait(acharResp, 2500); }
+  if (!it) { const im = itensMenu(); document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true })); document.body.click(); throw 'menu sem Responder' + (im ? ' (itens: ' + im + ')' : ' (menu não abriu)'); }
+  click(it.closest('li,[role=menuitem],[role=button]') || it); await sleep(800);
+  const box = document.querySelector('footer [contenteditable=true]');
+  if (!box || box.innerText.trim()) throw 'caixa com rascunho';
+  if (!/Carta\s*\d/i.test(document.querySelector('footer')?.innerText || '')) { L.ev({ tipo: 'resposta: não vi a citação no rodapé' }); }
+  L.toBottom();
+  return L.sendHere(txt, c.gchk);
+};
+L.avisoAntesMin = () => { const c = L.cfg(), dur = (T(c.fim) - T(c.inicio)) / 60000; return dur > 120 ? 60 : Math.max(2, Math.round(dur / 5)); };
+L.msgInicio = () => { const c = L.cfg(); return `🔨 *LEILÃO #${c.n} COMEÇANDO AGORA!*${c.teste ? ' ⚠️ TESTE' : ''}\n🃏 ${L.ks().length} cartas · encerra ${fmtDia(T(c.fim))}\nAs cartas vêm logo abaixo 👇`; };
+L.msgComecaAqui = () => { const c = L.cfg(); return `👆 *COMEÇA AQUI!* Carta 1 de ${L.ks().length}.\nRole pra baixo e vote na enquete de cada carta 🔨\n⏳ Encerra ${fmtDia(T(c.fim))}.`; };
+// v2.63: lembrete da metade (marca todo mundo) e aviso por carta sem lance (responde a foto da carta, sem marcar)
+L.msgMetade = () => { const c = L.cfg(); return `🔨 *Leilão #${c.n} na metade!*\n🃏 ${L.ks().length} cartas · encerra ${fmtDia(T(c.fim))}\nAinda dá tempo de dar seu lance: é só votar na enquete de cada carta 👆`; };
+L.msgSemLance = k => { const cd = L.cfg().cartas[k] || {}, op = L.opcoes(k) || cd.opcoes || [], ini = op.length ? Math.min(...op) : null;
+  return `😱 *Sem lance!* ${cd.nome || 'Carta ' + k}\n` + [cd.liga > 0 ? `Na Liga *${brl(cd.liga)}*` : null, ini != null ? `aqui a partir de *${brl(ini)}*` : null].filter(Boolean).join(' e ') + ' 🔨'; };
+L.msgFaltaPouco = () => { const c = L.cfg(), m = L.avisoAntesMin(); return `⏰ *Falta ${m >= 60 ? (m / 60) + ' hora' + (m > 60 ? 's' : '') : m + ' min'} pro fim do Leilão #${c.n}!*\nEncerra às ${hm(T(c.fim))}. Última chance de dar seu lance 🔨`; };
+
+// ---------- v0.9: @ de cada arrematante no grupo ----------
+// No texto, {{@nome do voto}} vira menção de verdade (escolhida na lista do @ do WhatsApp). Se não achar a pessoa na lista, vai só o primeiro nome.
+const MARCA = /\{\{@([^}]+)\}\}/g;
+L.semMarcas = t => String(t).replace(MARCA, (m, n) => primeiroNome(n) || 'arrematante');
+const caretFim = el => { el.focus(); const s = getSelection(), r = document.createRange(); r.selectNodeContents(el); r.collapse(false); s.removeAllRanges(); s.addRange(r); };
+const colar = async (el, t) => { if (!t) return; caretFim(el); const dt = new DataTransfer(); dt.setData('text/plain', t); el.dispatchEvent(new ClipboardEvent('paste', { clipboardData: dt, bubbles: true, cancelable: true })); await sleep(500); };
+L.inserirMencao = async (box, nome) => {
+  if (nome === 'Você') { await colar(box, 'Gabriel'); return false; }
+  const q = String(nome).replace(/^[~\s]+/, '').split(/\s+/)[0];
+  caretFim(box); document.execCommand('insertText', false, '@' + q); await sleep(1500);
+  const opts = [...document.querySelectorAll('button,[role=option],[role=listitem],[role=button],div[tabindex]')]
+    .filter(e => e.offsetParent && !e.closest('#main [role=row]') && !e.closest('#pane-side') && !e.closest('footer [contenteditable]') && (e.innerText || '').trim() && (e.innerText || '').length < 120);
+  const nomeDe = e => ((e.querySelector('span[title]')?.getAttribute('title')) || (e.innerText || '').split('\n')[0]).trim();
+  const alvo = opts.find(e => nomeDe(e) === nome) || opts.find(e => lt(nomeDe(e)) === lt(nome));
+  if (alvo) { click(alvo.closest('[role=option],[role=listitem],[role=button]') || alvo); await sleep(700); return true; }
+  // não achou: apaga o "@xxx" digitado e põe o primeiro nome
+  caretFim(box); for (let i = 0; i < q.length + 1; i++) document.execCommand('delete'); await sleep(300);
+  await colar(box, primeiroNome(nome) || 'arrematante'); return false;
+};
+L.sendGroupM = async txt => {
+  if (!MARCA.test(txt)) return L.sendGroup(txt);
+  MARCA.lastIndex = 0;
+  const c = L.cfg(); await L.closePanel(); if (!await L.openChat(c.grupo, c.gchk)) throw 'nao abriu o grupo';
+  const box = document.querySelector('footer [contenteditable=true]'); if (!box || box.innerText.trim()) throw 'caixa com rascunho';
+  let ok = 0, falha = 0;
+  try {
+    const partes = String(txt).split(/(\{\{@[^}]+\}\})/);
+    for (const p of partes) {
+      const m = p.match(/^\{\{@([^}]+)\}\}$/);
+      if (m) { (await L.inserirMencao(document.querySelector('footer [contenteditable=true]'), m[1])) ? ok++ : falha++; }
+      else await colar(document.querySelector('footer [contenteditable=true]'), p);
+    }
+    await sleep(600);
+    if (!header().startsWith(c.gchk)) throw 'chat mudou';
+    const b = document.querySelector('footer [aria-label="Enviar"]'); (b.closest('button,[role=button]') || b).click(); await sleep(1500);
+  } catch (e) { await L.limparCaixa(); L.ev({ tipo: 'menções falharam, mandei com primeiro nome', msg: String(e) }); return L.sendGroup(L.semMarcas(txt)); }
+  if (falha) L.ev({ tipo: 'menção não achada', ok, falha });
+  return true;
+};
+
+// ---------- imagens (v0.4) ----------
+const gmBlob = url => new Promise((res, rej) => {
+  if (typeof GM_xmlhttpRequest === 'undefined') return rej('sem GM_xmlhttpRequest');
+  GM_xmlhttpRequest({ method: 'GET', url, responseType: 'blob', timeout: 25000,
+    onload: r => (r.status === 200 && r.response && r.response.size > 1000) ? res(r.response) : rej('http ' + r.status),
+    onerror: () => rej('rede'), ontimeout: () => rej('timeout') });
+});
+const IDB = W.indexedDB || indexedDB;
+const idb = () => new Promise((res, rej) => { const q = IDB.open('malori_leilao', 1); q.onupgradeneeded = () => q.result.createObjectStore('img'); q.onsuccess = () => res(q.result); q.onerror = () => rej(q.error); });
+const idbGet = async k => { const db = await idb(); return new Promise(r => { const q = db.transaction('img').objectStore('img').get(k); q.onsuccess = () => r(q.result || null); q.onerror = () => r(null); }); };
+const idbPut = async (k, v) => { const db = await idb(); return new Promise(r => { const t = db.transaction('img', 'readwrite'); t.objectStore('img').put(v, k); t.oncomplete = () => r(true); t.onerror = () => r(false); }); };
+const idbClear = async () => { const db = await idb(); return new Promise(r => { const t = db.transaction('img', 'readwrite'); t.objectStore('img').clear(); t.oncomplete = () => r(true); t.onerror = () => r(false); }); };
+L.imgs = {}; L.imgFonte = {};
+// v0.17.0 (09/12): fotos do SITE primeiro. Cópia das fotos do site no GitHub (fotos/cartas/) + indice.json (código → [idioma, arquivo, nome]).
+// Só usa a foto do site se o código bate, o idioma bate (quando conhecido) e o nome do Pokémon aparece no nome do produto.
+const SITE_FOTOS = 'https://raw.githubusercontent.com/gabmaloristore-ops/malori-whatsapp/main/fotos/cartas/';
+L.siteIdx = null;
+L.carregarSiteIdx = async (forcar) => {
+  try { const c = JSON.parse(localStorage.malori_site_idx || 'null'); if (!forcar && c && Date.now() - c.ts < 3 * 3600e3) return (L.siteIdx = c.idx); } catch (e) {}
+  try { const t = await gmText(SITE_FOTOS + 'indice.json?t=' + Date.now()); L.siteIdx = JSON.parse(t); localStorage.malori_site_idx = JSON.stringify({ ts: Date.now(), idx: L.siteIdx }); } catch (e) { console.warn('[leilão] índice de fotos do site:', e); }
+  return L.siteIdx;
+};
+const idiomaChave = v => { const s = String(v || 'PT').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toUpperCase(); return /^(CN|CH|ZH)/.test(s) ? 'CN' : /^(JP|JA)/.test(s) ? 'JP' : /^(EN|IN)/.test(s) ? 'EN' : /^(KR|KO|CO)/.test(s) ? 'KR' : 'PT'; };
+L.fotoSiteDe = k => {
+  const idx = L.siteIdx; if (!idx) return null;
+  const [nome, cod] = L.partes(k), cd = L.cfg().cartas[k], lista = idx[String(cod || '').trim()]; if (!lista) return null;
+  const poke = String(nome).replace(/\(.*?\)/g, ' ').trim().split(/\s+/)[0].toLowerCase(), id = idiomaChave(cd.idioma);
+  const ok = lista.filter(([l, , n]) => idiomaChave(l) === id && (!poke || String(n).toLowerCase().includes(poke)));
+  return ok.length ? SITE_FOTOS + ok[0][1] : null;
+};
+L.fontes = k => {
+  const c = L.cfg(), cd = c.cartas[k], out = [].concat(cd.img || []);
+  const site = L.fotoSiteDe(k); if (site) out.push(site);
+  if (cd.ligaImg) out.push(cd.ligaImg);
+  return out;
+};
+const gmText = url => new Promise((res, rej) => {
+  if (typeof GM_xmlhttpRequest === 'undefined') return rej('sem GM_xmlhttpRequest');
+  GM_xmlhttpRequest({ method: 'GET', url, timeout: 30000, onload: r => r.status === 200 ? res(r.responseText) : rej('http ' + r.status), onerror: () => rej('rede'), ontimeout: () => rej('timeout') });
+});
+// v0.5: link da imagem oficial na página da carta na Liga (o HTML traz o container-zoom com a imagem do repositorio.sbrauble.com)
+L.ligaPage = (carta, cod) => 'https://www.ligapokemon.com.br/?view=cards/card&tipo=1&card=' + encodeURIComponent(`${carta} (${cod})`);
+// v0.14.17 (03/12): acharParceiro: 2 títulos por linha, campo tem/busca, desempate por nome igual, erro com nomes curtos.
+// v0.14.16 (02/12): comando repetido vale (marca com horário); automático espera 15 min após /cancelarleilao.
+// v0.14.15 (02/12): LIGA_EDICAO — foto da edição certa (Pikachu 001/024 = Legendary Celebration, não V Starter Set).
+// v0.14.14 (02/12): /parceiros.
+// v0.14.13 (02/12): /divulga <grupo> ok · /divulga <grupo> cancelar (por grupo, vale só pro dia).
+// v0.14.12 (02/12): Responder achado pelo aria-label/botão direto; erro mostra os itens do menu; 1 carta = sem COMEÇA AQUI.
+// v0.14.11 (02/12): + [ARX] Pokémon TCG - Leilões na divulgação.
+// v0.14.10 (02/12): prévia da divulgação não saía num dia novo (pv e pedido vazios eram tratados como 'já enviada').
+// v0.14.9: a Liga começa a recusar depois de ~14 páginas seguidas (leilão #16: as 10 últimas cartas do Ney ficaram de fora).
+// Agora espera 1,2 s entre páginas e tenta de novo até 3x (3 s, 8 s) antes de desistir.
+// v0.14.15: cartas cujo código existe em mais de uma edição na Liga → qual edição usar pra foto
+const LIGA_EDICAO = [
+  { cod: '001/024', nome: /chin|csdc/i, edicao: /Legendary Celebration/i }, // Pikachu chinês do Ney (não o V Starter Set japonês)
+];
+L.ligaImgDe = async (carta, cod) => {
+  // v0.16.1: nome sem parênteses e conferência do nome na página da Liga
+  const cartaOrig = carta; carta = String(carta || '').replace(/\s*\([^)]*\)/g, '').replace(/\s+/g, ' ').trim() || String(cartaOrig || '');
+  const alvo = chaveN(carta).split(' ')[0] || chaveN(carta), bate = txt => (' ' + chaveN(txt) + ' ').includes(' ' + alvo + ' '); // 1ª palavra (nome do Pokémon): "Uxie LV.55" ↔ "Uxie", "Arceus VSTAR" ↔ "Arceus-VSTAR"
+  for (let i = 0; i < 3; i++) {
+    const esp = (L.ultLiga || 0) + 1200 - Date.now(); if (esp > 0) await sleep(esp); L.ultLiga = Date.now();
+    try { const h = await gmText(L.ligaPage(carta, cod));
+      // v0.14.15: quando a Liga devolve uma LISTA (mesmo código em edições diferentes), escolhe pela edição certa
+      const ed = LIGA_EDICAO.find(x => x.cod === String(cod).replace(/[()]/g, '').trim() && (!x.nome || x.nome.test(carta)));
+      if (ed) { const re = /(\/\/repositorio\.sbrauble\.com\/arquivos\/in\/[^'")\s]+\.(?:jpg|png|webp))/gi, ms = [...h.matchAll(re)];
+        for (let j = 0; j < ms.length; j++) { const trecho = h.slice(ms[j].index, j + 1 < ms.length ? ms[j + 1].index : ms[j].index + 3000).replace(/<[^>]+>/g, ' ');
+          if (ed.edicao.test(trecho)) return 'https:' + ms[j][1]; }
+        L.ev({ tipo: 'Liga: não achei a edição certa na lista', carta, cod }); }
+      const tit = ((h.match(/<title>([^<]*)/i) || [])[1] || '').replace(/&amp;/g, '&');
+      if (/^\s*Busca/i.test(tit) || !h.includes('container-zoom')) {
+        // página de LISTA (a Liga não tem a carta exata com esse código): só aceita imagem cujo trecho tenha o nome da carta
+        const corpo = h.slice(Math.max(0, h.search(/Itens encontrados/i))), re = /(\/\/repositorio\.sbrauble\.com\/arquivos\/in\/pokemon_bkp\/cd\/[^'")\s]+\.(?:jpg|png|webp))/gi, ms = [...corpo.matchAll(re)].filter((m, j, a) => !j || m[1] !== a[j - 1][1]);
+        for (let j = 0; j < ms.length; j++) { const ate = j + 1 < ms.length ? ms[j + 1].index : ms[j].index + 6000, lc = corpo.toLowerCase().indexOf('lista de compras', ms[j].index), tr = corpo.slice(ms[j].index, lc > 0 && lc < ate ? lc : ate).replace(/<[^>]+>/g, ' ');
+          if (bate(tr) && tr.includes(String(cod).split('/')[0])) return 'https:' + ms[j][1]; }
+        L.ev({ tipo: 'Liga: carta não encontrada (lista sem essa carta)', carta: cartaOrig, cod }); return null; }
+      if (!bate(tit)) { L.ev({ tipo: 'Liga: página é de outra carta', carta: cartaOrig, cod, pagina: tit.slice(0, 80) }); return null; }
+      const m = h.match(/id="container-zoom"[^>]*background-image:\s*url\(\s*['"]?([^'")]+)/) || h.match(/(\/\/repositorio\.sbrauble\.com\/arquivos\/in\/[^'")\s]+\.(?:jpg|png|webp))/i);
+      if (m) return m[1].startsWith('//') ? 'https:' + m[1] : m[1];
+    } catch (e) { L.ev({ tipo: 'Liga falhou', carta, cod, tentativa: i + 1, msg: String(e) }); }
+    await sleep(i === 0 ? 3000 : 8000);
+  }
+  return null;
+};
+L.img = async k => {
+  if (L.imgs[k]) return L.imgs[k];
+  const key = L.cfg().n + ';' + k + ';' + L.cfg().cartas[k].nome; let blob = null, fonte = 'cache';
+  try { blob = await idbGet(key); } catch (e) {}
+  if (!blob && !L.siteIdx) await L.carregarSiteIdx();
+  if (!blob) for (const u of L.fontes(k)) {
+    try { blob = await gmBlob(u); fonte = u; try { await idbPut(key, blob); } catch (e) {} break; }
+    catch (e) { L.ev({ tipo: 'imagem falhou', carta: k, url: u, msg: String(e) }); }
+  }
+  let bmp = null; if (blob) try { bmp = await createImageBitmap(blob); } catch (e) { L.ev({ tipo: 'imagem inválida', carta: k }); }
+  L.imgFonte[k] = bmp ? fonte : 'sem imagem'; if (bmp) L.imgs[k] = bmp;
+  return bmp;
+};
+L.preparar = async () => { await L.carregarSiteIdx(); const out = {}; for (const k of L.ks()) { await L.img(k); out[k] = L.imgFonte[k]; } return out; };
+L.limparImagens = async () => { L.imgs = {}; L.imgFonte = {}; await idbClear(); return 'imagens apagadas do cache'; };
+
+// ---------- desenho (canvas) ----------
+const F = (w, s) => `${w} ${s}px Arial, Helvetica, sans-serif`;
+const rr = (x, X, Y, w, h, r) => { x.beginPath(); x.moveTo(X + r, Y); x.arcTo(X + w, Y, X + w, Y + h, r); x.arcTo(X + w, Y + h, X, Y + h, r); x.arcTo(X, Y + h, X, Y, r); x.arcTo(X, Y, X + w, Y, r); x.closePath(); };
+const quebra = (x, txt, maxW, maxL) => {
+  const ws = String(txt).split(/\s+/), ls = []; let cur = '';
+  for (const w of ws) { const t = cur ? cur + ' ' + w : w; if (x.measureText(t).width <= maxW) cur = t; else { if (cur) ls.push(cur); cur = w; if (x.measureText(w).width > maxW) return null; } }
+  if (cur) ls.push(cur); return ls.length <= maxL ? ls : null;
+};
+// maior fonte em que o texto cabe em maxL linhas; se não couber nem na menor, corta com "…"
+const caber = (x, txt, maxW, maxL, sizes, peso) => {
+  for (const s of sizes) { x.font = F(peso, s); const ls = quebra(x, txt, maxW, maxL); if (ls) return { s, ls }; }
+  const s = sizes[sizes.length - 1]; x.font = F(peso, s); let t = String(txt);
+  while (t.length > 3 && !quebra(x, t + '…', maxW, maxL)) t = t.slice(0, -1);
+  return { s, ls: quebra(x, t + '…', maxW, maxL) || [t] };
+};
+const desenhaCarta = (x, img, bx, by, bw, bh, raio) => {
+  let w = bw, h = bh;
+  if (img) { const s = Math.min(bw / img.width, bh / img.height); w = img.width * s; h = img.height * s; }
+  else { const s = Math.min(bw / 5, bh / 7); w = 5 * s; h = 7 * s; }
+  const dx = bx + (bw - w) / 2, dy = by + (bh - h) / 2;
+  x.save(); x.shadowColor = 'rgba(0,0,0,.6)'; x.shadowBlur = 30; x.shadowOffsetY = 10; rr(x, dx, dy, w, h, raio); x.fillStyle = '#1f2937'; x.fill(); x.restore();
+  x.save(); rr(x, dx, dy, w, h, raio); x.clip();
+  if (img) x.drawImage(img, dx, dy, w, h);
+  else { const g = x.createLinearGradient(dx, dy, dx + w, dy + h); g.addColorStop(0, '#334155'); g.addColorStop(1, '#0f172a'); x.fillStyle = g; x.fillRect(dx, dy, w, h); x.font = F(400, Math.round(w / 3)); x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillStyle = '#fff'; x.fillText('🃏', dx + w / 2, dy + h / 2); x.textBaseline = 'alphabetic'; }
+  x.restore();
+};
+const arquivo = (cv, nome) => new Promise(res => cv.toBlob(b => res(new File([b], nome, { type: 'image/jpeg' })), 'image/jpeg', 0.92));
+// banner de uma carta: 1200×760, carta à esquerda, dados à direita
+L.banner = async k => {
+  const c = L.cfg(), cd = c.cartas[k], o = L.opcoes(k), [nome, cod] = L.partes(k), img = await L.img(k);
+  const Wd = 1200, H = 760, cv = document.createElement('canvas'); cv.width = Wd; cv.height = H; const x = cv.getContext('2d');
+  const g = x.createRadialGradient(300, 380, 60, 300, 380, 950); g.addColorStop(0, '#1e3a8a'); g.addColorStop(1, '#0b1020'); x.fillStyle = g; x.fillRect(0, 0, Wd, H);
+  desenhaCarta(x, img, 50, 40, 480, 680, 18);
+  const X0 = 590, MW = 570; let y = 70; x.textAlign = 'left';
+  const tag = `🔨 LEILÃO #${c.n} · CARTA ${k}`; x.font = F(900, 26); const tw = x.measureText(tag).width + 44;
+  rr(x, X0, y, tw, 52, 26); x.fillStyle = '#facc15'; x.fill(); x.fillStyle = '#111'; x.fillText(tag, X0 + 22, y + 36); y += 52 + 24;
+  const t = caber(x, nome, MW, 3, [64, 58, 52, 46, 40, 36], 800); x.font = F(800, t.s); x.fillStyle = '#fff';
+  for (const ln of t.ls) { y += t.s * 1.08; x.fillText(ln, X0, y); }
+  y += 14;
+  const sub = [cod, cd.colecao].filter(Boolean).join(' · ');
+  if (sub) { y += 34; x.font = F(400, 26); x.fillStyle = 'rgba(255,255,255,.8)'; x.fillText(sub, X0, y); }
+  y += 48; x.font = F(400, 28); x.fillStyle = '#fff'; x.fillText(`${L.idioma(k)} · ✨ ${cd.estado || 'NM'}`, X0, y);
+  if (cd.liga) { y += 62; x.font = F(400, 34); x.fillStyle = '#fff'; x.fillText('Liga: ', X0, y); const lw = x.measureText('Liga: ').width; x.font = F(800, 34); x.fillStyle = '#4ade80'; x.fillText(brl(Number(cd.liga)), X0 + lw, y); }
+  y += 52; x.font = F(400, 30); x.fillStyle = 'rgba(255,255,255,.92)'; x.fillText(`Lance inicial: ${brl(o[0])}`, X0, y);
+  y += 46; x.font = F(700, 30); x.fillStyle = '#facc15'; x.fillText(`⚡ Arremate: ${brl(o[5])}`, X0, y);
+  x.font = F(400, 22); x.fillStyle = 'rgba(255,255,255,.6)'; x.fillText('malori TCG · vote na enquete abaixo 👇', X0, H - 48);
+  return arquivo(cv, `leilao${c.n}-carta${k}.jpg`);
+};
+// idioma/estado iguais em todas as cartas? (aí vai uma vez só no topo / no fim do texto)
+L.comum = () => { const ks = L.ks(), id = ks.map(L.idioma), es = ks.map(k => L.cfg().cartas[k].estado || 'NM'); return { idioma: id.every(v => v === id[0]) ? id[0] : null, estado: es.every(v => v === es[0]) ? es[0] : null }; };
+// "Quarta 18/11 · 20h"
+const diaCurto = (t, sep = ' · ') => { const d = new Date(t), w = d.toLocaleDateString('pt-BR', { weekday: 'long' }).replace('-feira', ''), m = d.getMinutes(); return `${w[0].toUpperCase() + w.slice(1)} ${dm(t)}${sep}${d.getHours()}h${m ? String(m).padStart(2, '0') : ''}`; };
+// grade com todas as cartas — formato EXATO do spoiler do leilão #2 (teste, 18/11), aprovado pelo Gabriel:
+// até 6 cartas numa fileira; com mais, grade (7–8 → 4 col., 9–10 → 5, 11–12 → 4, 13–20 → 5, 21+ → 6); no topo selo amarelo + data grande do lado,
+// selo TESTE vermelho à direita, linha "Aqui no grupo · 24h de leilão · Português · NM"; embaixo de cada carta nome, código e lance inicial em verde
+L.grade = async modo => {
+  const c = L.cfg(), ks = L.ks(), n = ks.length, ini = T(c.inicio), fim = T(c.fim), cm = L.comum();
+  for (const k of ks) await L.img(k);
+  // até 6 cartas: uma fileira (igual ao teste); mais que isso: grade com cartas grandes o bastante pra ver no celular
+  const porLinha = n <= 6 ? n : n <= 8 ? 4 : n <= 10 ? 5 : n <= 12 ? 4 : n <= 15 ? 5 : n <= 20 ? 5 : 6, rows = Math.ceil(n / porLinha);
+  const Wd = 1600, pad = 30, gap = 10, cw = (Wd - 2 * pad - (porLinha - 1) * gap) / porLinha, ch = Math.round(cw * 1.4);
+  const fs = Math.max(13, Math.min(22, Math.round(cw * 0.075))), txtH = Math.round(fs * 4.6), top = 150;
+  const H = top + rows * (ch + txtH) + (rows - 1) * 14 + 26;
+  const cv = document.createElement('canvas'); cv.width = Wd; cv.height = H; const x = cv.getContext('2d');
+  const g = x.createRadialGradient(Wd / 2, H * 0.25, 0, Wd / 2, H * 0.25, Wd * 0.7); g.addColorStop(0, '#1e3a8a'); g.addColorStop(1, '#0b1020'); x.fillStyle = g; x.fillRect(0, 0, Wd, H);
+  // topo: selo amarelo + data na mesma linha, TESTE à direita
+  x.textBaseline = 'middle'; x.textAlign = 'left';
+  const tag = modo === 'spoiler' ? `👀 SPOILER · LEILÃO #${c.n}` : `🔨 LEILÃO #${c.n}`;
+  x.font = F(900, 28); const tw = x.measureText(tag).width + 44;
+  rr(x, pad, 26, tw, 54, 27); x.fillStyle = '#facc15'; x.fill(); x.fillStyle = '#111'; x.fillText(tag, pad + 22, 54);
+  x.font = F(700, 40); x.fillStyle = '#fff'; x.fillText(modo === 'spoiler' ? (c.rapido && !L.aprovado() ? `Abre ${c.rapido.abreEmMin} min depois do /ok` : diaCurto(ini)) : `Até ${diaCurto(fim).replace(/^./, s2 => s2.toLowerCase())}`, pad + tw + 22, 54);
+  if (c.teste) { x.font = F(900, 26); try { x.letterSpacing = '3px'; } catch (e) {} const w2 = x.measureText('TESTE').width + 40; rr(x, Wd - pad - w2, 30, w2, 48, 10); x.fillStyle = '#ef4444'; x.fill(); x.fillStyle = '#fff'; x.fillText('TESTE', Wd - pad - w2 + 20, 55); try { x.letterSpacing = '0px'; } catch (e) {} }
+  const h = durFmt(fim - ini), extra = [cm.idioma, cm.estado].filter(Boolean).join(' · ');
+  x.font = F(400, 22); x.fillStyle = 'rgba(255,255,255,.85)';
+  x.fillText(modo === 'spoiler' ? `Aqui no grupo · ${h} de leilão${extra ? ' · ' + extra : ''}` : `Vote na enquete de cada carta · maior lance leva${extra ? ' · ' + extra : ''}`, pad, 108);
+  x.textBaseline = 'alphabetic';
+  // cartas lado a lado
+  ks.forEach((k, i) => {
+    const r = Math.floor(i / porLinha), ci = i % porLinha, naLinha = Math.min(porLinha, n - r * porLinha);
+    const x0 = (Wd - (naLinha * cw + (naLinha - 1) * gap)) / 2 + ci * (cw + gap), y0 = top + r * (ch + txtH + 14), cx = x0 + cw / 2;
+    desenhaCarta(x, L.imgs[k] || null, x0, y0, cw, ch, 8);
+    const rb = Math.max(12, Math.round(cw * 0.065));
+    x.beginPath(); x.arc(x0 + rb * 0.6, y0 + rb * 0.6, rb, 0, Math.PI * 2); x.fillStyle = '#facc15'; x.fill();
+    x.fillStyle = '#111'; x.font = F(900, Math.round(rb * (k >= 10 ? 0.9 : 1.15))); x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillText(String(k), x0 + rb * 0.6, y0 + rb * 0.65); x.textBaseline = 'alphabetic';
+    const [nome, cod] = L.partes(k), cd = c.cartas[k], dif = [!cm.idioma && L.idioma(k), !cm.estado && (cd.estado || 'NM')].filter(Boolean).join(' · ');
+    let y = y0 + ch + fs * 1.4;
+    const t = caber(x, nome, cw - 4, 1, [fs, fs - 1, fs - 2, fs - 3, fs - 4], 700); x.font = F(700, t.s); x.fillStyle = '#fff'; x.fillText(t.ls[0], cx, y);
+    y += fs * 1.05; x.font = F(400, Math.round(fs * 0.8)); x.fillStyle = 'rgba(255,255,255,.75)'; x.fillText([cod, dif].filter(Boolean).join(' · '), cx, y);
+    y += fs * 1.35; x.font = F(700, Math.round(fs * 0.95)); x.fillStyle = '#4ade80'; x.fillText(`Lance inicial ${brl(L.opcoes(k)[0])}`, cx, y);
+  });
+  return arquivo(cv, `leilao${c.n}-${modo}.jpg`);
+};
+L.verBanner = async (k = 1) => { const f = await L.banner(k); W.open(URL.createObjectURL(f)); return L.imgFonte[k]; };
+L.verGrade = async (modo = 'spoiler') => { const f = await L.grade(modo); W.open(URL.createObjectURL(f)); return { ...L.imgFonte }; };
+
+// ---------- textos da postagem (v0.4) ----------
+L.msgRegras = () => {
+  const c = L.cfg();
+  return [`🔨 *LEILÃO #${c.n} · malori TCG*`, '',
+    '📌 *Como funciona*',
+    '• Cada carta tem uma foto e uma enquete logo abaixo.',
+    '• Vote no valor que você quer pagar. O maior lance leva.',
+    '• 💥 Votou no *maior valor da enquete*? Arrematou na hora!',
+    '• Empate: leva quem votou primeiro.',
+    `• Encerramento: ${fmtDia(T(c.fim))}.`,
+    `• ⚡ Se todas as cartas forem arrematadas, o leilão encerra ${c.esperaTodasMin != null ? c.esperaTodasMin : 2} min depois do último arremate.`, '',
+    '⚖️ *Regras*',
+    '• Voto é compromisso: honre seus lances.',
+    '• Marcou sem querer? Você tem *até 1 minuto* pra tirar o voto e avisar o adm.',
+    '• Depois disso, não retire nem baixe seu voto. Trocas são registradas e quem não respeitar pode ser removido do grupo e denunciado à comunidade.', '',
+    '💳 *Pagamento e envio*',
+    `• Pix em até *${c.prazoDias || 7} dias* após o fim do leilão.`,
+    '• Cartão parcelado, com a taxa da maquininha por conta do comprador.',
+    '• Frete por conta do comprador, calculado pelo CEP.',
+    '• 🛍️ Pode deixar na *sacolinha* (pago) pelo tempo que quiser e enviar tudo junto depois.',
+    '• Cartas a partir de R$ 50 vão com toploader.', '',
+    'Boa sorte! 🍀'].join('\n');
+};
+// texto do spoiler — EXATO do leilão #2 (teste, 18/11), aprovado pelo Gabriel
+L.capSpoiler = () => {
+  const c = L.cfg(), ini = T(c.inicio), fim = T(c.fim), d = new Date(ini), m = d.getMinutes();
+  const w = d.toLocaleDateString('pt-BR', { weekday: 'long' }).replace('-feira', ''), hora = `${d.getHours()}h${m ? String(m).padStart(2, '0') : ''}`;
+  return [`👀 *SPOILER · LEILÃO #${c.n} · malori TCG*${c.teste ? ' ⚠️ TESTE' : ''}`, '',
+    `🗓️ ${diaCurto(ini, ' às ')}, aqui no grupo`,
+    `⏳ ${durFmt(fim - ini)} de leilão (até ${diaCurto(fim, ' às ').replace(/^./, s => s.toLowerCase())})`, '',
+    'Marca aquele amigo que tá precisando de uma dessas 👀',
+    `${w[0].toUpperCase() + w.slice(1)}, ${hora}. Não vai dormir no ponto ⏰`].join('\n');
+};
+L.capGrade = () => `🃏 *Cartas do Leilão #${L.cfg().n}*\nCada uma vem logo abaixo, com foto e enquete 👇`;
+L.capCarta = k => { const c = L.cfg(); return `🃏 *Leilão #${c.n} · Carta ${k}* — ${c.cartas[k].nome}\n👇 Vote na enquete abaixo`; };
+const reCarta = k => new RegExp(`Leil[ãa]o #${L.cfg().n} · Carta ${k} —[^\\n]*\\n[\\s\\S]{0,40}Vote na enquete`, 'i');
+// v0.10.2: marco do início do leilão atual (aviso de começo ou regras) — a rolagem pra cima para aqui
+const reInicioLeilao = () => new RegExp(`LEIL[ÃA]O #${L.cfg().n} (COMEÇANDO|· malori TCG)`, 'i');
+L.passouInicio = () => [...document.querySelectorAll('#main [role=row]')].some(r => reInicioLeilao().test(r.innerText));
+const reGrade = () => new RegExp(`Cartas do Leil[ãa]o #${L.cfg().n}`, 'i');
+const reSpoiler = () => new RegExp(`SPOILER · LEIL[ÃA]O #${L.cfg().n}`, 'i');
+L.listaCartas = () => L.ks().map(k => {
+  const cd = L.cfg().cartas[k], o = L.opcoes(k) || [];
+  const lucro = cd.custo != null && o.length ? ` · custo ${brl(cd.custo)} (lucro ${brl(Math.round((o[0] - cd.custo) * 100) / 100)}–${brl(Math.round((o[5] - cd.custo) * 100) / 100)})` : '';
+  return `${k}. ${cd.nome}${cd.consig ? ' · 🤝 consignado ' + (cd.dono || '') : ''}${cd.liga ? ' · Liga ' + brl(Number(cd.liga)) : ''} · ${o.map(num).join('/')}${lucro} · 📷 ${L.imgFonte[k] ? (L.imgFonte[k] === 'sem imagem' ? '❌ sem foto' : 'ok') : '?'}`;
+});
+L.previaAbertura = () => { const c = L.cfg(); return { checar: L.checar(), spoiler: c.spoiler === false ? '(sem spoiler)' : { quando: new Date(c.spoiler ? T(c.spoiler) : T(c.inicio) - 2 * 864e5).toLocaleString('pt-BR'), legenda: L.capSpoiler() }, regras: L.msgRegras(), grade: L.capGrade(), cartas: L.ks().map(k => ({ k, legenda: L.capCarta(k), pergunta: L.pergunta(k), opcoes: L.opcoes(k), arremate: L.maxDe(k) })), log: L.log().post || null }; };
+
+// ---------- postagem (v0.4) ----------
+const setPost = o => { const l = L.log(); l.post = { ...(l.post || {}), ...o }; L.save(l); };
+const setPostCarta = (k, o) => { const l = L.log(); l.post = l.post || {}; l.post.cartas = l.post.cartas || {}; l.post.cartas[k] = { ...(l.post.cartas[k] || {}), ...o }; L.save(l); };
+L.lock = async fn => { ms.busy = true; L.running = true; try { return await fn(); } finally { await L.closePanel(); ms.busy = false; L.running = false; } };
+L.spoilerCore = async () => {
+  const c = L.cfg();
+  await L.preparar();
+  try {
+    await L.closePanel(); if (!await L.openChat(c.grupo, c.gchk)) throw 'nao abriu o grupo';
+    L.toBottom(); await sleep(800);
+    if (!L.linhaFoto(reSpoiler())) await L.sendFoto(await L.grade('spoiler'), L.capSpoiler());
+    setPost({ spoiler: now() }); L.ev({ tipo: 'SPOILER postado' });
+  } catch (e) {
+    const p = L.log().post || {}; setPost({ spoilerTent: (p.spoilerTent || 0) + 1 }); L.ev({ tipo: 'ERRO spoiler', msg: String(e) });
+    if ((p.spoilerTent || 0) + 1 >= 3) { setPost({ spoiler: 'falhou' }); await L.pv(`🤖 Leilão #${c.n}: não consegui postar o spoiler (${e}). Desisti depois de 3 tentativas; rode __leilao.spoiler() se quiser.`); }
+    return 'spoiler falhou';
+  }
+  const ch = L.checar();
+  await L.pv([`🤖 Leilão #${c.n}${c.teste ? ' (TESTE)' : ''}: spoiler postado no grupo.`,
+    `Abre ${fmtDia(T(c.inicio))} · fecha ${fmtDia(T(c.fim))}.`, '', ...L.listaCartas(),
+    ...(ch.avisos.length ? ['', ...ch.avisos.map(a => '⚠️ ' + a)] : []),
+    '', `Na abertura posto sozinho: regras → grade → foto + enquete de cada carta. ${AVISO_GRUPO_MIN} min antes te lembro de fechar o grupo.`].join('\n'));
+  return 'spoiler postado';
+};
+L.abrirCore = async () => {
+  const c = L.cfg(); let p = L.log().post || {};
+  setPost({ comecou: p.comecou || now(), tentativas: (p.tentativas || 0) + 1 });
+  const passo = { atual: '' };
+  try {
+    if (c.auto && !(L.log().post || {}).conferido) { passo.atual = 'conferir estoque'; await L.conferirEstoque(); }
+    passo.atual = 'imagens'; await L.preparar();
+    passo.atual = 'abrir o grupo'; await L.closePanel(); if (!await L.openChat(c.grupo, c.gchk)) throw 'nao abriu o grupo';
+    p = L.log().post || {};
+    if (!p.avisoInicio) { passo.atual = '@todos de início'; let r0 = 'falhou';
+      try { r0 = await L.sendTodos(L.msgInicio()); } catch (e) { L.ev({ tipo: 'ERRO @todos início', msg: String(e) }); }
+      setPost({ avisoInicio: r0 }); p = L.log().post || {}; }
+    if (!p.regras) { passo.atual = 'regras'; await L.sendGroup(L.msgRegras()); setPost({ regras: now() }); L.ev({ tipo: 'REGRAS postadas' }); }
+    if (!p.grade) {
+      passo.atual = 'grade'; L.toBottom(); await sleep(800);
+      if (!L.linhaFoto(reGrade())) { await L.sendFoto(await L.grade('abertura'), L.capGrade()); await L.esperaFoto(reGrade()); }
+      setPost({ grade: now() }); L.ev({ tipo: 'GRADE postada' });
+    }
+    const ksA = L.ks(), pausa = c.pausaCartasSeg || [30, 60];
+    L.postouAgora = false;
+    for (const k of ksA) {
+      const pk = ((L.log().post || {}).cartas || {})[k] || {};
+      // v0.10.1: pausa entre a enquete da carta anterior e a foto desta (só quando a anterior foi postada agora)
+      if (!pk.foto && L.postouAgora) { const seg = pausa[0] + Math.random() * Math.max(0, pausa[1] - pausa[0]); passo.atual = `pausa antes da carta ${k}`; await sleep(seg * 1000); }
+      L.postouAgora = false;
+      if (!pk.foto) {
+        passo.atual = `foto da carta ${k}`; L.toBottom(); await sleep(600);
+        if (!L.linhaFoto(reCarta(k))) await L.sendFoto(await L.banner(k), L.capCarta(k)); // v0.5.2: enquete logo em seguida (sem esperar a foto subir)
+        setPostCarta(k, { foto: now() });
+      }
+      if (!pk.enquete) {
+        passo.atual = `enquete da carta ${k}`; L.toBottom(); await sleep(600);
+        if (!L.rowOf(k)) await L.criarEnquete(k);
+        setPostCarta(k, { enquete: now() }); L.ev({ tipo: 'CARTA postada', carta: k }); L.postouAgora = true;
+      }
+    }
+    if (!(L.log().post || {}).comecaAqui && L.ks().length === 1) setPost({ comecaAqui: 'pulado (1 carta só)' }); // v0.14.12
+    if (!(L.log().post || {}).comecaAqui) { passo.atual = 'começa aqui'; let r1 = 'respondendo a carta 1';
+      try { await L.responderCarta(L.ks()[0], L.msgComecaAqui()); } catch (e) { r1 = 'sem citação (' + e + ')'; L.ev({ tipo: 'Começa aqui sem citação', msg: String(e) }); await L.closePanel(); await L.sendGroup(L.msgComecaAqui().replace('👆', '⬆️')); }
+      setPost({ comecaAqui: r1 }); }
+    setPost({ ok: now() }); L.ev({ tipo: 'ABERTURA completa' });
+    const atraso = Math.round((Date.now() - T(c.inicio)) / 60000);
+    await L.pv([`🤖 Leilão #${c.n}${c.teste ? ' (TESTE)' : ''} aberto: ${L.ks().length} cartas postadas (regras, grade, fotos e enquetes).`,
+      `Vigia rodando até ${fmtDia(T(c.fim))}.`, ...(atraso > 20 ? [`⚠️ Terminei de postar ${atraso} min depois do horário; o fim continua ${hm(T(c.fim))} (mude o "fim" na config se quiser).`] : []),
+      ...L.ks().filter(k => L.imgFonte[k] === 'sem imagem').map(k => `⚠️ Carta ${k}: foi sem foto da carta (não consegui baixar).`)].join('\n'));
+    return 'aberto';
+  } catch (e) {
+    L.ev({ tipo: 'ERRO abertura', passo: passo.atual, msg: String(e) });
+    const t = (L.log().post || {}).tentativas || 0;
+    await L.pv(`🤖 Leilão #${c.n}: abertura parou em "${passo.atual}" (${e}). ${t >= 3 ? 'Parei depois de 3 tentativas: confira o grupo e rode __leilao.abrir().' : 'Tento de novo em 1 min (continua de onde parou).'}`);
+    return 'abertura incompleta';
+  }
+};
+// ---------- aprovação do Gabriel (v0.4.1) ----------
+// Nada vai pro grupo (spoiler nem abertura) sem aprovação. O script manda no seu PV a imagem do spoiler exatamente como vai sair,
+// o texto, as opções e o lucro, e espera você responder "/ok N" (N = número do leilão) no seu chat.
+// Mudou carta, preço, opções ou horário na config depois de aprovar → pede aprovação de novo.
+L.assinatura = () => { const c = L.cfg(); return JSON.stringify({ n: c.n, teste: !!c.teste, i: c.rapido ? 0 : c.inicio, f: c.rapido ? 0 : c.fim, s: c.rapido ? 0 : c.spoiler, cs: L.ksAll().map(k => { const cd = c.cartas[k]; return [k, cd.nome, L.opcoes(k), cd.idioma || 'PT', cd.estado || 'NM', cd.max || null]; }) }); };
+L.aprovado = () => { const a = (L.log().post || {}).aprov || {}; return !!a.ok && a.sig === L.assinatura(); };
+const reOk = () => new RegExp(`^\\s*/ok\\s*#?${L.cfg().n}\\s*$`, 'i');
+const ehSelfRow = r => { const t = r.querySelector('span[title]')?.getAttribute('title') || ''; return (t === 'Gabriel Malanzuk' || t.startsWith('Gabriel Malanzuk ')) && /\(voc[eê]\)/i.test(t + ' ' + r.innerText); };
+const rowTime = r => { const p = r.querySelector('[data-pre-plain-text]')?.getAttribute('data-pre-plain-text') || ''; const m = p.match(/\[(\d{1,2}):(\d{2}), (\d{2})\/(\d{2})\/(\d{4})\]/); return m ? new Date(+m[5], +m[4] - 1, +m[3], +m[1], +m[2]).getTime() : null; };
+// textos que aparecem na prévia do seu chat na lista de conversas (título dos spans + linhas, sem "Você:")
+L.previaSelf = () => { const row = [...document.querySelectorAll('#pane-side [role=row]')].find(ehSelfRow); if (!row) return W.__nucleo && W.__nucleo.previaMod ? W.__nucleo.previaMod() : []; // v3.37
+  return [...[...row.querySelectorAll('span[title]')].map(sp => sp.getAttribute('title') || ''), ...row.innerText.split('\n')].map(t => t.replace(/^\s*Você:\s*/i, '').trim()).filter(Boolean); };
+// procura o "/ok N" na prévia do seu chat (lista de conversas) e, se o seu chat estiver aberto, nas mensagens (só as mandadas depois do pedido)
+L.achouOk = () => {
+  const a = (L.log().post || {}).aprov || {}; if (!a.pedido || a.sig !== L.assinatura()) return false;
+  const re = reOk();
+  if (L.previaSelf().some(t => re.test(t))) return true;
+  if (header().startsWith('Gabriel Malanzuk') && header().includes('(você)'))
+    return [...document.querySelectorAll('#main [role=row]')].some(r => { const t = [...r.querySelectorAll('span.selectable-text')].map(s => s.innerText).join(' '); const tm = rowTime(r); return re.test(t) && tm && tm >= a.pedido - 60000; });
+  return false;
+};
+L.pedirAprovacao = async () => {
+  const c = L.cfg(), sig = L.assinatura(), ch = L.checar();
+  await L.preparar();
+  const pedido = Date.now();
+  try {
+    await L.sendFoto(await L.grade('spoiler'), `🤖 *PRÉVIA do Leilão #${c.n}* — nada foi postado no grupo ainda.\n\n` + (c.rapido ? `${c.rapido.semSpoiler ? 'Sem spoiler no grupo. ' : ''}Abre ${c.rapido.abreEmMin} min depois do seu /ok ${c.n} e dura ${durFmt(c.rapido.min * 60000)}.` : L.capSpoiler()), true);
+  } catch (e) { L.ev({ tipo: 'ERRO prévia (foto)', msg: String(e) }); await L.openChat(c.grupo, c.gchk); return 'prévia falhou'; }
+  const spo = c.spoiler === false ? null : (c.spoiler ? T(c.spoiler) : T(c.inicio) - 2 * 864e5);
+  const ok = await L.pv([`🤖 Leilão #${c.n}${c.teste ? ' (TESTE)' : ''} — conferência pra aprovar`,
+    c.rapido ? `${c.rapido.semSpoiler ? 'Sem spoiler · ' : ''}abre ${c.rapido.abreEmMin} min depois do /ok · dura ${durFmt(c.rapido.min * 60000)}` : spo ? `Spoiler: ${fmtDia(spo)} · abre ${fmtDia(T(c.inicio))} · fecha ${fmtDia(T(c.fim))}` : `Sem spoiler · abre ${fmtDia(T(c.inicio))} · fecha ${fmtDia(T(c.fim))}`, '',
+    ...L.listaCartas(), ...(ch.avisos.length ? ['', ...ch.avisos.map(a => '⚠️ ' + a)] : []), '',
+    ...(c.auto ? [...(c.faltas || []).map(f => '⚠️ ' + f), `🔁 Quer trocar alguma? Responde /tira N (ex.: /tira 7 ou /tira 3 7).`] : []),
+    `✅ Pra aprovar, responde aqui só: /ok ${c.n}`,
+    'Sem o /ok não posto nada no grupo. Se mudar alguma carta, preço ou horário, te mando a prévia de novo.'].join('\n'));
+  if (!ok) return 'prévia falhou';
+  setPost({ aprov: { sig, pedido, ok: null } }); L.ev({ tipo: 'PRÉVIA enviada pra aprovação' });
+  return 'prévia enviada, esperando /ok ' + c.n;
+};
+L.aprovar = () => { const c = L.cfg(), spo = c.spoiler ? T(c.spoiler) : T(c.inicio) - 2 * 864e5, l = L.log(); l.post = l.post || {}; l.post.aprov = { ...(l.post.aprov || {}), sig: L.assinatura(), ok: now(), via: 'console' }; if (Date.now() >= spo && !l.post.spoilerEspera) l.post.spoilerEspera = now(); L.save(l); L.ev({ tipo: 'APROVADO (console)' }); return 'aprovado'; };
+
+// agenda: spoiler, aviso de fechar o grupo, abertura. Devolve texto (= este tick acabou aqui) ou null (= segue pro vigia)
+L.agenda = async () => {
+  const c = L.cfg(), l = L.log(), p = l.post || {}, agora = Date.now(), ini = T(c.inicio), spo = c.spoiler ? T(c.spoiler) : ini - 2 * 864e5;
+  if (p.ok) return null;
+  const ch = L.checar();
+  if (ch.erros.length) {
+    const sig = ch.erros.join('|');
+    if (p.bloqAviso !== sig) { setPost({ bloqAviso: sig }); await L.lock(() => L.pv(`🤖 Leilão #${c.n}: NÃO vou postar enquanto isso não for resolvido na config:\n` + ch.erros.map(x => '❌ ' + x).join('\n'))); }
+    return 'bloqueado: ' + ch.erros[0];
+  }
+  // v0.5: /tira N (troca carta) — vale até o spoiler sair (depois de aprovar também: a troca pede aprovação de novo)
+  if (c.auto) {
+    const t = L.achouTira();
+    if (!t && p.tiraUlt) setPost({ tiraUlt: null });
+    if (t && t.txt !== p.tiraUlt) {
+      setPost({ tiraUlt: t.txt });
+      if (p.spoiler && p.spoiler !== 'pulado (atrasado)') { await L.lock(() => L.pv(`🤖 O spoiler do leilão #${c.n} já saiu, não dá mais pra trocar carta.`)); return 'tira recusado'; }
+      return L.lock(() => L.tirar(t.nums));
+    }
+  }
+  // v0.4.1: aprovação obrigatória antes de qualquer coisa no grupo
+  if (!L.aprovado()) {
+    const a = p.aprov || {};
+    let okCmd = a.pedido && a.sig === L.assinatura() && L.achouOk();
+    if (!okCmd && a.pedido && a.sig === L.assinatura() && Date.now() - (L.ultScanOk || 0) > 120000) { L.ultScanOk = Date.now(); okCmd = await L.lock(() => L.cmdNoChat(reOk(), a.pedido)); }
+    if (okCmd) {
+      setPost({ aprov: { ...a, ok: now(), via: 'chat' }, ...(agora >= spo ? { spoilerEspera: p.spoilerEspera || now() } : {}) }); L.ev({ tipo: 'APROVADO pelo Gabriel' });
+      if (c.rapido) { const ini2 = agora + c.rapido.abreEmMin * 60000; c.inicio = isoLocal(ini2); c.fim = isoLocal(ini2 + c.rapido.min * 60000); if (!c.rapido.semSpoiler) c.spoiler = isoLocal(agora); localStorage.malori_leilao_cfg = JSON.stringify(c);
+        await L.lock(() => L.pv(`🤖 Leilão #${c.n} (TESTE RÁPIDO) aprovado ✅ ${c.rapido.semSpoiler ? 'Sem spoiler;' : 'Spoiler sai agora,'} abre às ${hm(ini2)} e fecha às ${hm(ini2 + c.rapido.min * 60000)}.`)); return 'aprovado'; }
+      await L.lock(() => L.pv(`🤖 Leilão #${c.n} aprovado ✅ ` + (c.spoiler !== false && !p.spoiler ? `Spoiler ${agora >= spo ? 'sai agora' : 'sai ' + fmtDia(spo)}.` : `Abre ${fmtDia(ini)}.`)));
+      return 'aprovado';
+    }
+    if (agora >= ini) {
+      if (!p.semAprovAviso) { setPost({ semAprovAviso: now() }); await L.lock(() => L.pv(`🤖 Leilão #${c.n} devia abrir ${fmtDia(ini)}, mas não foi aprovado (falta o /ok ${c.n}). Não postei nada. Ajuste início/fim na config, aprove e rode __leilao.abrir().`)); }
+      return 'sem aprovação (abertura não feita)';
+    }
+    if (!a.pedido || a.sig !== L.assinatura()) return L.lock(() => L.pedirAprovacao());
+    if (c.spoiler !== false && !p.spoiler && agora >= spo && !p.spoilerEspera) { setPost({ spoilerEspera: now() }); await L.lock(() => L.pv(`🤖 Leilão #${c.n}: deu o horário do spoiler, mas ainda não tenho o seu /ok ${c.n}. Fico esperando; quando aprovar, o spoiler sai na hora.`)); }
+    return 'esperando aprovação (/ok ' + c.n + ')';
+  }
+  if (c.spoiler !== false && !p.spoiler && agora >= spo && agora < ini) {
+    // spoiler atrasado por falta de aprovação sai mesmo assim (spoilerEspera); atrasado por PC desligado > 6 h é pulado
+    if (agora - spo > JANELA_AUTO_H * 3600000 && !p.spoilerEspera) { setPost({ spoiler: 'pulado (atrasado)' }); await L.lock(() => L.pv(`🤖 Leilão #${c.n}: o spoiler era ${fmtDia(spo)} e o PC estava desligado. Pulei. Rode __leilao.spoiler() se quiser postar agora.`)); return 'spoiler pulado'; }
+    return L.lock(() => L.spoilerCore());
+  }
+  if (!p.aviso && agora >= ini - AVISO_GRUPO_MIN * 60000 && agora < ini) {
+    setPost({ aviso: now() });
+    await L.lock(() => L.pv(`🤖 Leilão #${c.n} abre às ${hm(ini)}. Fecha o grupo pra mensagens agora (só admins). Reabrir é no fim, manual.`));
+    return 'aviso de fechar o grupo';
+  }
+  if (agora < ini) return 'aguardando abertura (' + new Date(ini).toLocaleString('pt-BR') + ')';
+  if (!p.comecou && agora - ini > ABRE_ATRASO_MIN * 60000) {
+    if (!p.atrasoAviso) { setPost({ atrasoAviso: now() }); await L.lock(() => L.pv(`🤖 Leilão #${c.n} devia abrir ${fmtDia(ini)} e o PC estava desligado. Não abri sozinho. Ajuste início/fim na config e rode __leilao.abrir().`)); }
+    return 'abertura atrasada: __leilao.abrir()';
+  }
+  if ((p.tentativas || 0) >= 3) return 'abertura incompleta depois de 3 tentativas: __leilao.abrir()';
+  return L.lock(() => L.abrirCore());
+};
+// manuais (ignoram janela de horário e limite de tentativas)
+// v3.32 (19/12/2026): LEILÃO TRAVADO até revisar o estoque 100% (leilão #3 vendeu cartas que o Gabriel não tinha). Pra destravar, só o Claude muda esta linha pra false numa versão nova.
+const LEILAO_TRAVADO = true, MSG_TRAVADO = '🤖 Leilão TRAVADO: o leilão #3 vendeu cartas que não estavam em estoque. Nenhum leilão roda (nem automático, nem /iniciarleilao) até revisar o estoque com o Claude.';
+L.abrir = async () => {
+  if (LEILAO_TRAVADO) return { bloqueado: [MSG_TRAVADO] };
+  if (L.running) return 'ocupado agora, tente em alguns segundos';
+  const ch = L.checar(); if (ch.erros.length) return { bloqueado: ch.erros };
+  if (!L.aprovado()) return 'falta aprovação: responda /ok ' + L.cfg().n + ' no seu chat (ou __leilao.aprovar())';
+  if (!await wait(() => !L.busyOthers(), 60000)) return 'outro script ocupado';
+  setPost({ tentativas: 0 }); return L.lock(() => L.abrirCore());
+};
+L.spoiler = async () => { if (LEILAO_TRAVADO) return { bloqueado: [MSG_TRAVADO] };
+  if (L.running) return 'ocupado agora, tente em alguns segundos';
+  const ch = L.checar(); if (ch.erros.length) return { bloqueado: ch.erros };
+  if (!L.aprovado()) return 'falta aprovação: responda /ok ' + L.cfg().n + ' no seu chat (ou __leilao.aprovar())';
+  if (!await wait(() => !L.busyOthers(), 60000)) return 'outro script ocupado';
+  setPost({ spoiler: null, spoilerTent: 0 }); return L.lock(() => L.spoilerCore());
+};
+
+// ---------- v0.5: leilão automático (calendário + sorteio + /tira) ----------
+const AUTO_DEF = {
+  ligado: true,                 // desliga com __leilao.configAuto({ligado:false})
+  // teste rápido (roda UMA vez por id): sorteia já, manda a prévia; no /ok posta o spoiler e abre em 3 min, com a duração de "min"
+  rapido: null, // v3.09: desligado (era o teste de 28/11)
+  rapidoAntigo: { id: 'teste-28-11', min: 10, abreEmMin: 1, semSpoiler: true, qtd: { 'destaque': 1, 'média': 2, 'barata': 1, 'baratinha': 1, 'solta': 1 } },
+  csv: 'https://docs.google.com/spreadsheets/d/e/2PACX-1vT4gw0G6BFki1o1M77xIMkXc3N6-ozP2y1bYqkEdIqLe6c8aOUQSTtcZtdMYBrOJb09hJpekU9CgLpH/pub?gid=1067859891&single=true&output=csv',
+  dias: [2, 5], hora: 20, minuto: 0, duracaoH: 24,   // terça e sexta às 20h, 24 h
+  diasAFrente: 3,                                     // v0.17.1 (10/12, Gabriel): o leilão automático começa SEMPRE 3 dias depois do sorteio, às 20h (não usa mais dia fixo da semana)
+  spoilerDias: 2, previaHora: 10,                     // spoiler 2 dias antes (mesma hora); sorteio + prévia às 10h do dia do spoiler
+  antecedenciaMinH: 24,                               // não monta leilão com menos de 24 h até o início (pula pro próximo dia)
+  grupo: GRUPO_LOJA.grupo, gchk: GRUPO_LOJA.gchk, teste: false, pvDireto: true, // v0.17.2 (10/12, Gabriel): automático vai pro grupo da loja (MALORI TCG); antes ia pro Trubby x Malori (5 pessoas)
+ /* antigo: grupo Trubby x Malori */ // v0.15.0 (09/12): Gabriel mandou valer (antes teste: true); pvDireto: pagamento direto no PV de cada arrematante (combinado 24/11)
+  faixas: [ // CONFIRMADO 18/11: 20 cartas; lucro mínimo no lance inicial
+    { id: 'destaque', min: 100, max: 1e9, qtd: 4, lucro: 5 },
+    { id: 'média', min: 30, max: 100, qtd: 6, lucro: 5 },
+    { id: 'barata', min: 15, max: 30, qtd: 5, lucro: 5 },
+    { id: 'baratinha', min: 5, max: 15, qtd: 3, lucro: 2 },
+    { id: 'solta', min: 0, max: 5, qtd: 2, lucro: 0 },
+  ],
+  semRepetirDias: 7, voltaDepois: 2, maxSemLance: 3, foraOrigem: 'walsh|consignad',
+};
+// v0.15.0: config salva no navegador com teste:true deixava o automático em teste → vale a partir de 09/12 (1x só)
+// v0.17.2: 1x — leilão atual (valendo, ainda sem spoiler/abertura) no Trubby x Malori passa pro grupo da loja; config salva do automático também
+try { if (!localStorage.malori_auto_loja_1012) { const c = JSON.parse(localStorage.malori_leilao_cfg || '{}'), l = JSON.parse(localStorage.malori_leilao_log || '{}'), p = (l && l.post) || {};
+  if (c && /^Trubby x Malori/.test(c.grupo || '') && !c.teste && !p.spoiler && !p.comecou) { c.grupo = GRUPO_LOJA.grupo; c.gchk = GRUPO_LOJA.gchk; localStorage.malori_leilao_cfg = JSON.stringify(c); }
+  const a = JSON.parse(localStorage.malori_leilao_auto || '{}'); if ('grupo' in a || 'gchk' in a) { delete a.grupo; delete a.gchk; localStorage.malori_leilao_auto = JSON.stringify(a); }
+  localStorage.malori_auto_loja_1012 = '1'; } } catch (e) {}
+try { if (!localStorage.malori_leilao_valendo_0912) { const a = JSON.parse(localStorage.malori_leilao_auto || '{}'); if ('teste' in a) { a.teste = false; localStorage.malori_leilao_auto = JSON.stringify(a); } localStorage.malori_leilao_valendo_0912 = '1'; } } catch (e) {}
+L.auto = () => { try { const o = JSON.parse(localStorage.malori_leilao_auto || '{}'), r = { ...AUTO_DEF, ...o }; if (r.rapido && r.rapido.id === 'teste-28-11') r.rapido = null; return r; } catch (e) { return AUTO_DEF; } };
+L.configAuto = o => { let cur = {}; try { cur = JSON.parse(localStorage.malori_leilao_auto || '{}'); } catch (e) {} localStorage.malori_leilao_auto = JSON.stringify({ ...cur, ...o }); return L.auto(); };
+const csvParse = t => { const rows = []; let row = [], f = '', q = false;
+  for (let i = 0; i < t.length; i++) { const ch = t[i];
+    if (q) { if (ch === '"') { if (t[i + 1] === '"') { f += '"'; i++; } else q = false; } else f += ch; }
+    else if (ch === '"') q = true; else if (ch === ',') { row.push(f); f = ''; }
+    else if (ch === '\n' || ch === '\r') { if (ch === '\r' && t[i + 1] === '\n') i++; row.push(f); rows.push(row); row = []; f = ''; }
+    else f += ch; }
+  if (f || row.length) { row.push(f); rows.push(row); } return rows; };
+const dinheiro = s => { s = String(s || '').replace(/[R$\s]/g, ''); if (!s) return null; if (s.includes(',')) s = s.replace(/\./g, '').replace(',', '.'); const v = parseFloat(s); return isNaN(v) ? null : v; };
+const dataBR = s => { const m = String(s || '').match(/(\d{1,2})\/(\d{1,2})\/(\d{2,4})/); if (!m) return 0; const y = +m[3] < 100 ? 2000 + +m[3] : +m[3]; return new Date(y, +m[2] - 1, +m[1]).getTime(); };
+const isoLocal = t => { const d = new Date(t), z = -d.getTimezoneOffset(), p = x => String(Math.abs(x)).padStart(2, '0');
+  return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}T${p(d.getHours())}:${p(d.getMinutes())}:00${z >= 0 ? '+' : '-'}${p(Math.floor(Math.abs(z) / 60))}:${p(Math.abs(z) % 60)}`; };
+L.chave = (cod, estado, idioma) => `${String(cod || '').trim().toUpperCase()}|${(estado || 'NM').toUpperCase()}|${(idioma || 'PT').toUpperCase()}`;
+L.chaveDe = cd => cd.chave || L.chave(cd.cod || (String(cd.nome).match(/(\S*\d+\/\S+)$/) || [])[1], cd.estado, cd.idioma);
+// lê a aba "Leilão candidatas" (cartas em estoque) publicada em CSV
+L.candidatas = async () => {
+  const A = L.auto(); if (!A.csv) throw 'sem link do CSV (aba Leilão candidatas)';
+  const rows = csvParse(await gmText(A.csv + '&t=' + Date.now())), h = (rows[0] || []).map(x => x.trim().toLowerCase());
+  const ix = n => h.indexOf(n); if (ix('codigo') < 0 || ix('liga') < 0) throw 'CSV com cabeçalho inesperado: ' + rows[0];
+  return rows.slice(1).filter(r => r[ix('codigo')]).map(r => ({ linha: +r[ix('linha')], data: r[ix('data')], origem: r[ix('origem')] || '', carta: (r[ix('carta')] || '').trim(), codigo: (r[ix('codigo')] || '').trim(),
+    estado: (r[ix('estado')] || 'NM').trim().toUpperCase(), idioma: (r[ix('idioma')] || 'PT').trim().toUpperCase(), custo: dinheiro(r[ix('custo')]), liga: dinheiro(r[ix('liga')]), reservado: (r[ix('reservado')] || '').trim().toLowerCase() }));
+};
+// histórico das cartas que já foram a leilão: {chave: [{n, ts, res: 'arrematada'|'sem lance'}]}
+L.hist = () => { try { return JSON.parse(localStorage.malori_leilao_hist || '{}'); } catch (e) { return {}; } };
+L.registrarHist = r => {
+  const H = L.hist(), c = L.cfg(), add = (k, res) => { const cd = c.cartas[k]; if (!cd) return; const ch = L.chaveDe(cd); H[ch] = (H[ch] || []).filter(x => x.n !== r.n); H[ch].push({ n: r.n, ts: r.fim, res, teste: !!r.teste }); };
+  for (const x of r.cartas) add(x.k, 'arrematada');
+  for (const s of r.semLance) add(s.k, 'sem lance');
+  localStorage.malori_leilao_hist = JSON.stringify(H);
+};
+// cartas que podem entrar, já com faixa, lucro e prioridade (nunca leiloada > mais tempo parada > mais lucro)
+L.elegiveis = (cands, n, op = {}) => {
+  const A = L.auto(), H = L.hist(), agora = Date.now(), fora = new RegExp(A.foraOrigem, 'i'), vistos = new Set(), out = [];
+  for (const r of cands) {
+    if (!(r.liga > 0) || r.reservado === 'sim' || fora.test(r.origem)) continue;
+    if (op.idioma && r.idioma !== op.idioma) continue; // v0.15.0
+    const chave = L.chave(r.codigo, r.estado, r.idioma); if (vistos.has(chave)) continue; // 1 cópia por carta
+    const h = (H[chave] || []).filter(x => !x.teste), sl = h.filter(x => x.res === 'sem lance');
+    if (h.some(x => x.res === 'arrematada')) continue;
+    if (h.some(x => agora - x.ts < A.semRepetirDias * 864e5)) continue;
+    if (sl.length >= A.maxSemLance) continue;
+    if (sl.length && n - Math.max(...sl.map(x => x.n)) <= A.voltaDepois) continue;
+    const f = A.faixas.find(f => r.liga >= f.min && r.liga < f.max); if (!f) continue;
+    const o = op.lance ? L.calcOpcoesFaixa(r.liga, op.lance.de, op.lance.ate) : L.calcOpcoes(r.liga); if (!o) continue;
+    const custo = r.custo || 0, lucro = Math.round((o[0] - custo) * 100) / 100;
+    if (o[0] < custo || lucro < f.lucro) continue;
+    vistos.add(chave);
+    out.push({ ...r, chave, faixa: f.id, lucro, nunca: !h.length, dt: dataBR(r.data) });
+  }
+  return out.sort((a, b) => (b.nunca - a.nunca) || (a.dt - b.dt) || (a.linha - b.linha) || (b.lucro - a.lucro));
+};
+L.cartaCfg = (e, img) => ({ nome: `${e.carta} ${e.codigo}`, cod: e.codigo, liga: e.liga, custo: e.custo == null ? null : e.custo, estado: e.estado, idioma: e.idioma, chave: e.chave, linha: e.linha, faixa: e.faixa, ligaImg: img || undefined, ...(/consignad/i.test(e.origem || '') ? { consig: true, dono: String(e.origem).trim().split(/[\s(]/)[0].toLowerCase(), opcoes: L.calcOpcoesConsig(e.liga), custo: null } : {}) }); // v0.12: consignado
+// pega a próxima elegível da faixa que tenha imagem na Liga (tenta até 6)
+L.pegar = async (pool, faixa, usados) => {
+  let tent = 0;
+  for (const e of pool) { if (e.faixa !== faixa || usados.has(e.chave)) continue; usados.add(e.chave);
+    const img = await L.ligaImgDe(e.carta, e.codigo); if (img) return L.cartaCfg(e, img);
+    if (++tent >= 6) return null; }
+  return null;
+};
+L.proximoSlot = (desde = Date.now()) => {
+  const A = L.auto();
+  if (A.diasAFrente) { const x = new Date(desde); x.setDate(x.getDate() + A.diasAFrente); x.setHours(A.hora, A.minuto, 0, 0); return x.getTime(); }
+  for (let d = 0; d < 21; d++) { const x = new Date(desde); x.setDate(x.getDate() + d); x.setHours(A.hora, A.minuto, 0, 0);
+    if (A.dias.includes(x.getDay()) && x.getTime() - desde >= A.antecedenciaMinH * 3600000) return x.getTime(); }
+  return null;
+};
+L.horaPrevia = S => { const A = L.auto(), x = new Date(S - (A.diasAFrente || A.spoilerDias) * 864e5); x.setHours(A.previaHora, 0, 0, 0); return x.getTime(); };
+// leilão atual terminou (fechado/cancelado), nunca abriu, ou ficou abandonado há mais de 3 dias
+L.livre = () => { const c = L.cfg(), l = L.log(); if (l.n !== c.n) return true; const f = l.fech || {}; if (f.pagPedido && !f.pagAprovado && Date.now() - (f.pagPedidoTs || 0) < 3 * 864e5) return false; if (f.ok || l.cancelado) return true; return Date.now() - T(c.fim) > 3 * 864e5; };
+// divide um total de cartas entre as faixas na mesma proporção do leilão de 20 (4/6/5/3/2), pelo maior resto
+L.distribuir = total => { const fx = L.auto().faixas, soma = fx.reduce((a, f) => a + f.qtd, 0), base = fx.map(f => f.qtd * total / soma), q = base.map(Math.floor);
+  let falta = total - q.reduce((a, b) => a + b, 0); const ord = base.map((v, i) => [v - Math.floor(v), i]).sort((a, b) => b[0] - a[0]);
+  for (let j = 0; falta > 0; j = (j + 1) % ord.length, falta--) q[ord[j][1]]++;
+  const out = {}; fx.forEach((f, i) => { out[f.id] = q[i]; }); return out; };
+// v0.10: cartas fixas pedidas no /iniciarleilao (depois do "+"). Busca em todas as cartas em estoque não reservadas,
+// por todas as palavras em carta+código+origem, ou "linha N". Ignora faixa/repetição/origem; precisa de Liga e imagem.
+L.acharFixas = async (termos, n, op = {}) => {
+  const nz = s => String(s || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+  let cands; try { cands = (await L.candidatas()).filter(r => r.reservado !== 'sim' && (!op.idioma || r.idioma === op.idioma)); } catch (e) { return { cartas: [], notas: ['⚠️ não consegui ler a planilha pras cartas fixas (' + e + ')'] }; }
+  const cartas = [], notas = [], usadas = new Set();
+  for (const t of termos) {
+    const todas = /^(todas|tudo|todos)\b/.test(nz(t).trim()), t2 = todas ? nz(t).trim().replace(/^(todas|tudo|todos)\s*(as|os)?\s*/, '') : t; // v0.12: "todas consignado ney"
+    const lm = nz(t2).match(/^(?:linha|l)\s*(\d+)$/), ws = nz(t2).split(/\s+/).filter(Boolean);
+    const ach = lm ? cands.filter(r => r.linha === +lm[1]) : cands.filter(r => { const h = nz(`${r.carta} ${r.codigo} ${r.origem}`); return ws.every(w => h.includes(w)); });
+    const porCh = new Map(); for (const r of ach) { const ch = L.chave(r.codigo, r.estado, r.idioma); if (!usadas.has(ch) && !porCh.has(ch)) porCh.set(ch, r); }
+    const ops = [...porCh.values()];
+    if (!ops.length) { notas.push(`❌ "${t}": não achei em estoque${ach.length ? ' (já está no leilão)' : ''}.`); continue; }
+    for (const r0 of (todas ? ops : [ops[0]])) {
+    const r = { ...r0, carta: r0.carta.replace(/\s*\([^)]*\)/g, '').replace(/\s+[—–-]\s+.*$/, '').trim() || r0.carta }, ch = L.chave(r.codigo, r.estado, r.idioma), nome = `${r.carta} ${r.codigo} (linha ${r.linha}${r.origem ? ', ' + r.origem : ''})`;
+    if (!(r.liga > 0)) { notas.push(`❌ "${t}" → ${nome}: sem preço da Liga na planilha, não entrou.`); continue; }
+    const consig = /consignad/i.test(r.origem || ''), o = op.lance ? L.calcOpcoesFaixa(r.liga, op.lance.de, op.lance.ate) : consig ? L.calcOpcoesConsig(r.liga) : L.calcOpcoes(r.liga); if (!o) { notas.push(`❌ "${t}" → ${nome}: não consegui montar os lances.`); continue; }
+    const img = await L.ligaImgDe(r.carta, r.codigo); if (!img) { notas.push(`❌ "${t}" → ${nome}: não achei a carta na Liga (corrige nome/código na Compras Cartas).`); continue; }
+    const A = L.auto(), f = A.faixas.find(f => r.liga >= f.min && r.liga < f.max), custo = consig ? 0 : (r.custo || 0), lucro = Math.round((o[0] - custo) * 100) / 100;
+    usadas.add(ch); cartas.push(L.cartaCfg({ ...r, chave: ch, faixa: f ? f.id : null }, img));
+    let nota = `✅ "${t}" → ${nome} · Liga ${brl(r.liga)} · lance inicial ${brl(o[0])}` + (consig ? ` · consignado (100% pro dono), arremate ${brl(o[5])}` : r.custo != null ? ` · lucro no lance inicial ${brl(lucro)}` : '');
+    if (!consig && r.custo != null && lucro < 0) nota += ' ⚠️ PREJUÍZO no lance inicial';
+    if (!todas && ops.length > 1) nota += `\n   (também achei: ${ops.slice(1, 4).map(x => `linha ${x.linha} ${x.carta} ${x.codigo}`).join('; ')} — se era outra, /cancelarleilao ${n} e manda de novo com "linha N")`;
+    notas.push(nota);
+    }
+  }
+  return { cartas, notas };
+};
+// op (v0.6, comando /iniciarleilao): {total, teste, durMin, semSpoiler, manual, fixas}
+L.montarLeilao = async (S, rapido, op = {}) => {
+  const A = L.auto(), c0 = L.cfg(), n = Math.max(c0.n || 0, L.log().n || 0) + 1;
+  let pool; try { pool = L.elegiveis(await L.candidatas(), n, op); }
+  catch (e) { L.ev({ tipo: 'ERRO sorteio', msg: String(e) }); if (!L.avisoCsv) { L.avisoCsv = 1; await L.pv(`🤖 Leilão automático: não consegui ler a aba "Leilão candidatas" (${e}). Confere se ela está publicada na web em CSV.`); } return 'sorteio falhou'; }
+  const usados = new Set(), escolhidas = [], faltas = [];
+  const fx = op.fixas && op.fixas.length ? await L.acharFixas(op.fixas, n, op) : { cartas: [], notas: [] };
+  for (const cd of fx.cartas) { usados.add(cd.chave); escolhidas.push(cd); }
+  const dist = op.total ? L.distribuir(Math.max(0, op.total - fx.cartas.length)) : null;
+  for (const f of A.faixas) { const qtd = dist ? dist[f.id] : rapido ? (rapido.qtd[f.id] || 0) : f.qtd; let k = 0; for (let i = 0; i < qtd; i++) { const cd = await L.pegar(pool, f.id, usados); if (!cd) break; escolhidas.push(cd); k++; }
+    if (k < qtd && !fx.cartas.length) faltas.push(`Faixa ${f.id}: só achei ${k} de ${qtd} cartas (com lucro e imagem).`); }
+  if (!escolhidas.length) { await L.pv('🤖 Leilão automático: nenhuma carta elegível. Não montei leilão.'); return 'sem cartas'; }
+  if (op.lance) for (const cd of escolhidas) { cd.opcoes = L.calcOpcoesFaixa(cd.liga, op.lance.de, op.lance.ate); delete cd.max; } // v0.15.0: faixa de lance do comando vale pra todas (consignado também)
+  escolhidas.sort((a, b) => b.liga - a.liga);
+  const cartas = {}; escolhidas.forEach((cd, i) => { cartas[i + 1] = cd; });
+  const spo = rapido ? Date.now() : Math.max(S - A.spoilerDias * 864e5, Date.now()), durMs = op.durMin ? op.durMin * 60000 : A.duracaoH * 3600000;
+  if (rapido) S = Date.now() + 60 * 60000; // provisório: no /ok vira "agora + 3 min"
+  const cfg = { n, auto: true, teste: op.teste !== undefined ? !!op.teste : rapido ? true : !!A.teste, manual: op.manual || undefined, rapido: rapido ? { min: rapido.min, abreEmMin: rapido.abreEmMin, semSpoiler: !!rapido.semSpoiler } : undefined, pvDireto: !!A.pvDireto, postar: true, grupo: op.loja ? GRUPO_LOJA.grupo : (A.grupo || c0.grupo), gchk: op.loja ? GRUPO_LOJA.gchk : (A.gchk || c0.gchk),
+    inicio: isoLocal(S), fim: isoLocal(S + (rapido ? rapido.min * 60000 : durMs)), spoiler: (rapido && rapido.semSpoiler) || op.semSpoiler ? false : isoLocal(spo), intervaloSeg: c0.intervaloSeg || 30, missclickMin: c0.missclickMin || 2.5,
+    prazoDias: c0.prazoDias || 7, contatos: c0.contatos || {}, faltas, vetos: [], cartas, idiomaSo: op.idioma || undefined, lance: op.lance || undefined };
+  localStorage.malori_leilao_cfg = JSON.stringify(cfg); L.initLog();
+  L.ev({ tipo: 'SORTEIO', cartas: escolhidas.length, inicio: cfg.inicio });
+  const durTxt = m => m >= 60 && m % 60 === 0 ? (m / 60) + ' h' : m + ' min';
+  if (fx.notas.length) await L.pv(`🤖 Cartas fixas do leilão #${n}:\n` + fx.notas.join('\n'));
+  const pct = v => (v > 0 ? '+' : '') + v + '%', extraTxt = [op.idioma ? 'só cartas em ' + (IDIOMA[op.idioma] || op.idioma) : '', op.lance ? `lances de ${pct(op.lance.de)} a ${pct(op.lance.ate)} da Liga` : ''].filter(Boolean).join(' · ');
+  if (op.manual && extraTxt) await L.pv(`🤖 Leilão #${n}: ${extraTxt}.`);
+  if (op.manual) await L.pv(`🤖 ${fx.cartas.length ? `${fx.cartas.length} fixa(s) + sorteei ${escolhidas.length - fx.cartas.length}, total ${escolhidas.length}` : `Sorteei ${escolhidas.length}`} cartas pro leilão #${n}${cfg.teste ? ' (TESTE)' : ''} — ${rapido ? `abre ${rapido.abreEmMin} min depois do seu /ok ${n}` : `abre ${fmtDia(S)}`}, dura ${durTxt(rapido ? rapido.min : durMs / 60000)}${cfg.spoiler === false ? ', sem spoiler' : `, spoiler ${fmtDia(T(cfg.spoiler))} (ou logo depois do /ok, se aprovar depois disso)`}. A prévia vem em seguida.`);
+  else await L.pv(rapido ? `🤖 TESTE RÁPIDO: sorteei ${escolhidas.length} cartas pro leilão #${n} (TESTE, ${rapido.min} min). A prévia vem em seguida; quando você mandar /ok ${n}, ${rapido.semSpoiler ? 'o leilão abre' : 'o spoiler sai na hora e o leilão abre'} ${rapido.abreEmMin} min depois e dura ${rapido.min} min.`
+    : `🤖 Sorteei as ${escolhidas.length} cartas do leilão #${n}${cfg.teste ? ' (TESTE)' : ''} (${fmtDia(S)}). A prévia vem em seguida.`);
+  return 'sorteado';
+};
+L.autoTick = async () => {
+  if (LEILAO_TRAVADO) return null;
+  const c = L.cfg(), l = L.log(), agora = Date.now();
+  // varredura da Liga em segundo plano: na 1ª vez e depois toda semana
+  { const v = L.semLiga(); if (!L.varrendo && (!v || agora - v.ts > 7 * 864e5) && agora - (L.varrerErro || 0) > 3600000) L.varrerLiga(); }
+  // leilão automático que passou do horário sem abrir (sem aprovação) → cancela e segue pro próximo
+  if (c.auto && l.n === c.n && !(l.post || {}).comecou && !(l.post || {}).ok && !l.encerrado && !(l.fech || {}).ok && !l.cancelado && agora > T(c.inicio) + ABRE_ATRASO_MIN * 60000) {
+    l.cancelado = now(); L.save(l); L.ev({ tipo: 'CANCELADO (não abriu)' });
+    await L.lock(() => L.pv(`🤖 Leilão #${c.n} não abriu (faltou o /ok ou o PC estava desligado). Cancelei; vou montar o próximo.`));
+    return 'cancelado';
+  }
+  if (+(localStorage.malori_auto_espera || 0) > agora) return null; // v0.14.16
+  if (W.__nucleo && W.__nucleo.parado && W.__nucleo.parado('sorteio')) return null; // v0.17.3 · v3.08: null (antes devolvia texto e travava a abertura do leilão já sorteado)
+  const A = L.auto();
+  // teste rápido novo: se o leilão atual é um teste rápido que ainda não abriu, cancela ele e monta o novo
+  if (A.rapido && localStorage.malori_leilao_rapido_feito !== A.rapido.id && c.rapido && l.n === c.n && !(l.post || {}).comecou && !l.cancelado) {
+    l.cancelado = now(); L.save(l); L.ev({ tipo: 'CANCELADO (trocado por teste rápido novo)' });
+  }
+  const rapNovo = A.rapido && localStorage.malori_leilao_rapido_feito !== A.rapido.id;
+  if (!L.livre() && !(rapNovo && c.teste && l.n === c.n && (l.fech || {}).ok)) return null;
+  if (A.rapido && localStorage.malori_leilao_rapido_feito !== A.rapido.id) { localStorage.malori_leilao_rapido_feito = A.rapido.id; return L.lock(() => L.montarLeilao(null, A.rapido)); }
+  const S = L.proximoSlot(); if (!S) return 'sem data no calendário';
+  const P = L.horaPrevia(S);
+  if (agora < P) return 'aguardando sorteio (' + new Date(P).toLocaleString('pt-BR') + ')';
+  return L.lock(() => L.montarLeilao(S));
+};
+// v0.5: varredura semanal das cartas em estoque na Liga (sem crédito, roda no PC): junta as que não acham página/imagem
+// pelo nome+código e manda a lista no seu PV pra corrigir o nome na Compras Cartas. Resultado em localStorage.malori_leilao_semliga.
+L.varrerLiga = async () => {
+  if (L.varrendo) return 'já está varrendo'; L.varrendo = true;
+  try {
+    const cands = await L.candidatas(), vistos = new Set(), falta = [];
+    for (const r of cands) {
+      const ch = (r.carta + '|' + r.codigo).toLowerCase(); if (vistos.has(ch)) continue; vistos.add(ch);
+      if (!(await L.ligaImgDe(r.carta, r.codigo))) falta.push({ linha: r.linha, carta: r.carta, codigo: r.codigo, liga: r.liga });
+      await sleep(4000);
+    }
+    localStorage.malori_leilao_semliga = JSON.stringify({ ts: Date.now(), total: vistos.size, falta });
+    L.ev({ tipo: 'VARREDURA Liga', total: vistos.size, falta: falta.length });
+    const txt = falta.length
+      ? `🤖 Varredura da Liga: de ${vistos.size} cartas em estoque, ${falta.length} não acharam página na Liga pelo nome + código (ficam fora do leilão automático).\nCorrige o nome (coluna C) ou o código (coluna D) na Compras Cartas, do jeito que está na Liga:\n\n` + falta.map(f => `• linha ${f.linha}: ${f.carta} (${f.codigo})${f.liga ? ' · Liga ' + brl(f.liga) : ''}`).join('\n')
+      : `🤖 Varredura da Liga: todas as ${vistos.size} cartas em estoque acharam página na Liga ✅`;
+    await wait(() => !L.busyOthers(), 30 * 60000);
+    await L.lock(() => L.pv(txt));
+    return falta;
+  } catch (e) { L.varrerErro = Date.now(); L.ev({ tipo: 'ERRO varredura Liga', msg: String(e) }); return 'erro ' + e; }
+  finally { L.varrendo = false; }
+};
+L.semLiga = () => { try { return JSON.parse(localStorage.malori_leilao_semliga || 'null'); } catch (e) { return null; } };
+// /tira N no seu chat (prévia da lista de conversas)
+L.achouTira = () => {
+  for (const t of L.previaSelf()) { const m = t.match(/^\/tira\s+([\d\s,e]+)$/i); if (m) return { txt: t, nums: [...new Set(m[1].match(/\d+/g).map(Number))] }; }
+  return null;
+};
+L.tirar = async nums => {
+  const c = L.cfg(), notas = [];
+  let pool; try { pool = L.elegiveis(await L.candidatas(), c.n); } catch (e) { await L.pv(`🤖 Não consegui ler a planilha pra trocar (${e}). Tenta /tira de novo daqui a pouco.`); return 'tira falhou'; }
+  const usados = new Set([...Object.values(c.cartas).map(L.chaveDe), ...(c.vetos || [])]);
+  for (const k of nums) {
+    const cd = c.cartas[k]; if (!cd) { notas.push(`Carta ${k}: não existe nesse leilão.`); continue; }
+    const novo = await L.pegar(pool, cd.faixa, usados);
+    if (!novo) { notas.push(`Carta ${k} (${cd.nome}): não achei outra na faixa ${cd.faixa || '?'} com lucro e imagem. Ficou a mesma.`); continue; }
+    c.vetos = [...(c.vetos || []), L.chaveDe(cd)]; c.cartas[k] = novo; delete L.imgs[k];
+    notas.push(`Carta ${k}: ${cd.nome} → ${novo.nome} (Liga ${brl(novo.liga)})`);
+  }
+  localStorage.malori_leilao_cfg = JSON.stringify(c); L.ev({ tipo: '/tira', nums });
+  await L.pv('🤖 Troca de cartas do leilão #' + c.n + '\n' + notas.join('\n') + '\n\nA prévia nova vem em seguida (precisa do /ok de novo).');
+  return 'trocado';
+};
+// ---------- v0.6: comandos no seu chat — /iniciarleilao [qtde] [quando] [duração] [teste|valendo] [semspoiler] · /cancelarleilao N ----------
+const DIA_N = { domingo: 0, segunda: 1, terca: 2, quarta: 3, quinta: 4, sexta: 5, sabado: 6, dom: 0, seg: 1, ter: 2, qua: 3, qui: 4, sex: 5, sab: 6 };
+const AJUDA_CMD = ['Exemplos:', '/iniciarleilao 10 agora 30min', '/iniciarleilao 20 21h', '/iniciarleilao 15 amanha 20h', '/iniciarleilao 20 sexta 20h 24h valendo', '/iniciarleilao 8 05/12 19h30 2h teste semspoiler', '/iniciarleilao 10 agora 10h + brock henrique; 199/165; linha 87', '/iniciarleilao 24 quinta 20h 24h valendo malori + todas consignado ney', '/iniciarleilao 15 sexta 20h valendo chines -20% +10%',
+  '', 'qtde = nº de cartas (padrão 20) · quando = agora, 21h, hoje 21h, amanha 20h, sexta 20h ou 05/12 20h · duração = 30min, 2h, 24h (padrão 24h) · teste/valendo (padrão: ' + (AUTO_DEF.teste ? 'teste' : 'valendo') + ') · idioma: chines, ingles, japones, portugues (só cartas desse idioma) · lances: -20% +10% (início e fim em % da Liga; padrão -15% a +15%, consignado -20% a 0%) · malori = no grupo da loja · semspoiler · depois de "+": cartas fixas (nome, código, origem ou "linha N" da Compras Cartas), separadas por ; ("todas ..." pega todas as que batem)'].join('\n');
+L.parseIniciar = txt => {
+  const ip = String(txt).search(/\+(?!\s*\d+\s*%)/), fixas = ip < 0 ? [] : String(txt).slice(ip + 1).split(/[;,]|\s+e\s+|\s\+\s*/).map(x => x.trim()).filter(Boolean);
+  if (ip >= 0) txt = String(txt).slice(0, ip);
+  const A = L.auto(), toks = String(txt).toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/^\s*\/iniciarleilao/, '').trim().split(/\s+/).filter(Boolean);
+  const o = { total: 20, teste: undefined, durMin: null, agora: false, semSpoiler: false, fixas }, pcts = [];
+  const IDI = { chines: 'CN', chinesa: 'CN', chinesas: 'CN', cn: 'CN', ingles: 'EN', inglesa: 'EN', en: 'EN', japones: 'JP', japonesa: 'JP', jp: 'JP', portugues: 'PT', pt: 'PT', ptbr: 'PT', coreano: 'KR', coreana: 'KR', kr: 'KR' };
+  let totalOk = false, dataT = null, diaOff = null, wd = null, hh = null, mm = 0;
+  for (let t of toks) {
+    t = t.replace(/-feira$/, '').replace(/[.,;]$/, '');
+    let m;
+    if (/^\d+$/.test(t) && !totalOk) { o.total = +t; totalOk = true; continue; }
+    if (t === 'malori' || t === 'loja' || t === 'grupo') { o.loja = true; continue; } // v0.12: posta no grupo da loja
+    if (t === 'teste') { o.teste = true; continue; }
+    if (t in IDI) { o.idioma = IDI[t]; continue; } // v0.15.0
+    if ((m = t.match(/^([+-]?\d{1,2})%$/))) { pcts.push(+m[1]); continue; } // v0.15.0: -20% +10%
+    if (t === 'lance' || t === 'lances' || t === 'a' || t === 'ate') continue;
+    if (t === 'valendo' || t === 'real') { o.teste = false; continue; }
+    if (/^sem-?spoiler$/.test(t)) { o.semSpoiler = true; continue; }
+    if (t === 'agora' || t === 'ja') { o.agora = true; continue; }
+    if (t === 'hoje') { diaOff = 0; continue; }
+    if (t === 'amanha') { diaOff = 1; continue; }
+    if (t in DIA_N) { wd = DIA_N[t]; continue; }
+    if ((m = t.match(/^(\d{1,2})\/(\d{1,2})(?:\/(\d{2,4}))?$/))) { const y = m[3] ? (+m[3] < 100 ? 2000 + +m[3] : +m[3]) : new Date().getFullYear(); dataT = new Date(y, +m[2] - 1, +m[1]); continue; }
+    if ((m = t.match(/^(\d+)(?:min|m)$/))) { o.durMin = +m[1]; continue; }
+    if ((m = t.match(/^(\d{1,2})(?:h|:)(\d{2})?$/)) && hh === null && !o.agora) { hh = +m[1]; mm = +(m[2] || 0); continue; }
+    if ((m = t.match(/^(\d+)h$/))) { o.durMin = +m[1] * 60; continue; }
+    return { erro: `não entendi "${t}".` };
+  }
+  if (pcts.length > 2) return { erro: 'faixa de lance: manda no máximo 2 porcentagens (início e fim), ex.: -20% +10%.' };
+  if (pcts.length) { const de = pcts[0], ate = pcts.length > 1 ? pcts[1] : 15; if (!(de < ate)) return { erro: `faixa de lance: o início (${de}%) tem que ser menor que o fim (${ate}%).` }; if (de < -60 || ate > 60) return { erro: 'faixa de lance: use de -60% a +60%.' }; o.lance = { de, ate }; }
+  if (fixas.length > o.total) o.total = fixas.length;
+  if (!(o.total >= 1 && o.total <= 40)) return { erro: 'a quantidade de cartas tem que ser de 1 a 40.' };
+  if (o.durMin !== null && !(o.durMin >= 5 && o.durMin <= 7 * 1440)) return { erro: 'a duração tem que ser de 5 min a 7 dias.' };
+  if (!o.durMin) o.durMin = A.duracaoH * 60;
+  if (o.agora) { o.semSpoiler = true; return o; }
+  if (hh === null && dataT === null && diaOff === null && wd === null) return { erro: 'faltou dizer quando (agora, 21h, amanha 20h, sexta 20h ou 05/12 20h).' };
+  if (hh === null) { hh = A.hora; mm = A.minuto; }
+  if (hh > 23 || mm > 59) return { erro: 'horário inválido.' };
+  const agoraT = Date.now();
+  let d;
+  if (dataT) d = dataT;
+  else if (wd !== null) { d = new Date(); d.setHours(hh, mm, 0, 0); let add = (wd - d.getDay() + 7) % 7; if (add === 0 && d.getTime() <= agoraT) add = 7; d.setDate(d.getDate() + add); }
+  else if (diaOff !== null) { d = new Date(); d.setDate(d.getDate() + diaOff); }
+  else { d = new Date(); d.setHours(hh, mm, 0, 0); if (d.getTime() <= agoraT) d.setDate(d.getDate() + 1); }
+  d.setHours(hh, mm, 0, 0);
+  o.inicio = d.getTime();
+  if (o.inicio < agoraT + 5 * 60000) return { erro: 'esse horário já passou ou é daqui a menos de 5 min (use "agora").' };
+  if (o.inicio - agoraT < 3 * 3600000) o.semSpoiler = true; // começa em menos de 3 h: sem spoiler
+  return o;
+};
+// v0.18.5: /leilao (ou /verleilao) no seu chat = mostra o leilão preparado (grade + resumo). Nada vai pro grupo.
+L.estadoLeilao = () => {
+  const c = L.cfg(), l = L.log(), p = l.post || {}, f = l.fech || {};
+  if (!c.cartas || !Object.keys(c.cartas).length || l.n !== c.n) return { tem: false };
+  if (l.cancelado) return { tem: false, ult: `o #${c.n} foi cancelado` };
+  if (f.ok || l.encerrado) return { tem: false, ult: `o #${c.n} já fechou` + (f.pagPedido && !f.pagAprovado ? ` · falta seu /envia ${c.n}` : '') };
+  if (p.comecou) return { tem: true, rodando: true, txt: '🟢 *Rodando agora no grupo*', prox: `👉 Fechar antes da hora: /encerrar ${c.n}` };
+  if (L.aprovado()) return { tem: true, txt: '✅ *Aprovado*' + (c.spoiler !== false && p.spoiler ? ' · spoiler já saiu' : ''), prox: `🕒 Mudar horário: /horario ${c.n} sexta 21h\n🗑️ Desistir antes de abrir: /cancelarleilao ${c.n}` };
+  if ((p.aprov || {}).pedido) return { tem: true, txt: `🟡 *Esperando seu /ok ${c.n}*`, prox: `👉 Aprovar: /ok ${c.n}\n🔁 Trocar carta: /tira N (ex.: /tira 3 7)\n🕒 Mudar horário: /horario ${c.n} sexta 21h\n🗑️ Desistir: /cancelarleilao ${c.n}` };
+  return { tem: true, txt: '⏳ *Sorteado* · a prévia pra aprovar ainda vai chegar', prox: `🕒 Mudar horário: /horario ${c.n} sexta 21h\n🗑️ Desistir: /cancelarleilao ${c.n}` };
+};
+L.textoVerLeilao = () => {
+  const c = L.cfg(), e = L.estadoLeilao();
+  if (!e.tem) return `🤖 Nenhum leilão preparado agora${e.ult ? ' (' + e.ult + ')' : ''}.\n\nPra preparar um:\n/iniciarleilao 20 sexta 20h\n/iniciarleilao 10 agora 30min teste`;
+  const r2 = v => Math.round(v * 100) / 100, LN = '━━━━━━━━━━━━━━', p = L.log().post || {}, ks = L.ks(), ch = L.checar();
+  const ini = T(c.inicio), fim = T(c.fim), spo = c.spoiler === false ? null : (c.spoiler ? T(c.spoiler) : ini - 2 * 864e5);
+  const rapSemOk = c.rapido && !L.aprovado();
+  let vIni = 0, vMax = 0, lIni = 0, lMax = 0, nConsig = 0, nSemCusto = 0;
+  const cartas = ks.map(k => {
+    const cd = c.cartas[k], o = L.opcoes(k) || [], mx = o.length ? L.maxDe(k) : 0;
+    const extra = [cd.idioma && cd.idioma !== 'PT' ? (IDIOMA[cd.idioma] || cd.idioma) : '', cd.estado && cd.estado !== 'NM' ? cd.estado : ''].filter(Boolean).join(' · ');
+    const preju = !cd.consig && cd.custo != null && o.length && o[0] < cd.custo && !cd.ok;
+    let info = cd.liga ? 'Liga ' + brl(Number(cd.liga)) : '';
+    if (o.length) { vIni += o[0]; vMax += mx; }
+    if (cd.consig) { nConsig++; info += (info ? ' · ' : '') + '🤝 consignado' + (cd.dono ? ' ' + cd.dono : ''); }
+    else if (cd.custo != null && o.length) { lIni += o[0] - cd.custo; lMax += mx - cd.custo; info += (info ? ' · ' : '') + `custo ${brl(cd.custo)} · lucro ${brl(r2(o[0] - cd.custo))} a ${brl(r2(mx - cd.custo))}`; }
+    else nSemCusto++;
+    return [`*${k}.* ${cd.nome}${cd.cod ? ' (' + cd.cod + ')' : ''}${extra ? ' · ' + extra : ''}${preju ? ' ❌' : ''}`,
+      o.length ? `      ${brl(o[0])} → *${brl(mx)}*` : '      ⚠️ sem preço',
+      info ? '      ' + info : ''].filter(Boolean).join('\n');
+  });
+  const obs = [nConsig ? `${nConsig} consignada(s) fora do lucro` : '', nSemCusto ? `${nSemCusto} sem custo` : ''].filter(Boolean).join(' · ');
+  return [
+    `🔨 *LEILÃO #${c.n}* · malori TCG ${c.teste ? '🧪 TESTE' : '💰 VALENDO'}`,
+    e.txt,
+    LN,
+    rapSemOk ? `⚡ Abre ${c.rapido.abreEmMin} min depois do seu /ok e dura ${durFmt(c.rapido.min * 60000)}${c.rapido.semSpoiler ? ' · sem spoiler' : ''}`
+      : [spo ? `👀 Spoiler: ${fmtDia(spo)}${p.spoiler && p.spoiler !== 'pulado (atrasado)' ? ' ✔️' : ''}` : '👀 Sem spoiler',
+         `🟢 Abre: ${fmtDia(ini)}${p.comecou ? ' ✔️' : ''}`,
+         `🏁 Fecha: ${fmtDia(fim)} · ${durFmt(fim - ini)}`].join('\n'),
+    `📍 ${c.grupo || 'grupo'}`,
+    LN,
+    `🃏 *${ks.length} cartas* · lance inicial → arremate`,
+    '',
+    cartas.join('\n\n'),
+    LN,
+    '💵 *Se todas venderem*',
+    `No lance inicial: ${brl(r2(vIni))} · lucro ${brl(r2(lIni))}`,
+    `No arremate: ${brl(r2(vMax))} · lucro ${brl(r2(lMax))}`,
+    ...(obs ? ['_(' + obs + ')_'] : []),
+    ...(ch.erros.length || ch.avisos.length ? [LN, ...ch.erros.map(x => '❌ ' + x), ...ch.avisos.map(x => '⚠️ ' + x)] : []),
+    LN,
+    e.prox
+  ].join('\n');
+};
+L.verLeilao = async () => {
+  const c = L.cfg(), e = L.estadoLeilao(), txt = L.textoVerLeilao();
+  if (e.tem) {
+    try { await L.preparar(); await L.sendFoto(await L.grade(e.rodando ? 'abertura' : 'spoiler'), `🤖 Leilão #${c.n} — só pra você ver, nada vai pro grupo.`, true); }
+    catch (err) { L.ev({ tipo: 'ERRO /leilao (foto)', msg: String(err) }); }
+  }
+  await L.pv(txt); L.ev({ tipo: '/leilao respondido' });
+  return 'mostrei o leilão';
+};
+// v0.18.6: /horario N <quando> [duração] — muda o horário do leilão preparado (ainda não aberto). Pede o /ok de novo.
+L.trocarHorario = cmd => {
+  const c = L.cfg(), l = L.log(), p = l.post || {}, e = L.estadoLeilao();
+  const ex = `Ex.: /horario ${c.n} sexta 21h · /horario ${c.n} amanha 20h 2h · /horario ${c.n} 20/12 19h30 · /horario ${c.n} agora 30min`;
+  const m = String(cmd).trim().match(/^\/horario\s+#?(\d+)\s+(.+)$/i);
+  if (!m) return `🤖 Manda o número do leilão e o novo horário.\n${ex}`;
+  const n = +m[1], resto = m[2];
+  if (!e.tem || n !== c.n) return `🤖 O leilão #${n} não está preparado agora.` + (e.tem ? ` O preparado é o #${c.n}.` : '');
+  if (p.comecou) return `🤖 O leilão #${n} já abriu no grupo; não dá pra mudar o horário. Pra fechar antes: /encerrar ${n}`;
+  const o = L.parseIniciar('/iniciarleilao 1 ' + resto.replace(/^\s*(?:pra|para)\s+/i, ''));
+  if (o.erro) return `🤖 /horario: ${o.erro}\n${ex}`;
+  if (o.loja || o.teste !== undefined || o.idioma || o.lance || (o.fixas && o.fixas.length)) return `🤖 /horario só muda quando começa e quanto dura.\n${ex}`;
+  const toks = resto.toLowerCase().split(/\s+/), hOuMin = toks.filter(t => /^\d+(?:h\d{0,2}|min|m|:\d{2})$/.test(t));
+  const durDada = toks.some(t => /^\d+(?:min|m)$/.test(t)) || hOuMin.length >= 2 || (o.agora && hOuMin.length >= 1);
+  const durAntiga = c.rapido ? c.rapido.min * 60000 : T(c.fim) - T(c.inicio), dur = durDada ? o.durMin * 60000 : durAntiga;
+  const ini = o.agora ? Date.now() + 2 * 60000 : o.inicio, antes = { i: c.inicio, f: c.fim };
+  const spoSaiu = p.spoiler && p.spoiler !== 'pulado (atrasado)';
+  c.inicio = isoLocal(ini); c.fim = isoLocal(ini + dur); delete c.rapido;
+  if (!spoSaiu) c.spoiler = c.spoiler === false || o.semSpoiler ? false : isoLocal(Math.max(ini - L.auto().spoilerDias * 864e5, Date.now()));
+  localStorage.malori_leilao_cfg = JSON.stringify(c);
+  for (const k of ['aviso', 'semAprovAviso', 'atrasoAviso', 'spoilerEspera']) delete p[k];
+  if (p.spoiler === 'pulado (atrasado)') delete p.spoiler;
+  l.post = p; L.save(l); L.ev({ tipo: 'HORÁRIO trocado pelo comando', antes, inicio: c.inicio, fim: c.fim, spoiler: c.spoiler });
+  return [`🤖 Leilão #${n}: horário trocado ✅`,
+    `🟢 Abre: ${fmtDia(ini)}`, `🏁 Fecha: ${fmtDia(ini + dur)} · ${durFmt(dur)}`,
+    spoSaiu ? '⚠️ O spoiler já saiu com a data antiga. Se quiser, avisa no grupo a data nova.' : c.spoiler === false ? '👀 Sem spoiler' : `👀 Spoiler: ${fmtDia(T(c.spoiler))}`,
+    '', `Já te mando a prévia de novo. Pra valer, responde /ok ${n}.`].join('\n');
+};
+L.cmdTick = async () => {
+  const linhas = L.previaSelf(), cmd = linhas.find(t => /^\/(iniciarleilao|cancelarleilao|encerrar(?:leilao)?|(?:ver)?leilao|horario)\b/i.test(t)), ult = localStorage.malori_leilao_cmdult || '';
+  if (!cmd) { if (ult) delete localStorage.malori_leilao_cmdult; return null; }
+  const sig = cmd + ' @' + (linhas.find(t => /^\d{1,2}:\d{2}$/.test(t)) || ''); // v0.14.16: o mesmo comando mandado de novo (outro horário) vale de novo
+  if (sig === ult || cmd === ult) return null;
+  localStorage.malori_leilao_cmdult = sig; L.ev({ tipo: 'COMANDO', cmd });
+  if (/^\/(?:ver)?leilao\b/i.test(cmd)) return L.lock(() => L.verLeilao()); // v0.18.5
+  if (/^\/horario\b/i.test(cmd)) { const r = L.trocarHorario(cmd); return L.lock(() => L.pv(r)); } // v0.18.6
+  if (LEILAO_TRAVADO && /^\/iniciarleilao/i.test(cmd)) return L.lock(() => L.pv(MSG_TRAVADO));
+  const c = L.cfg(), l = L.log(), p = l.post || {};
+  if (/^\/encerrar/i.test(cmd)) { // v3.10
+    const n = +((cmd.match(/\d+/) || [])[0] || 0);
+    if (!n) return L.lock(() => L.pv('🤖 Manda com o número do leilão: /encerrar ' + c.n));
+    if (n !== c.n || l.n !== c.n || l.cancelado || l.encerrado || (l.fech || {}).ok) return L.lock(() => L.pv(`🤖 O leilão #${n} não está rodando agora.`));
+    if (!p.comecou) return L.lock(() => L.pv(`🤖 O leilão #${n} ainda não abriu. Pra desistir dele: /cancelarleilao ${n}`));
+    c.fimOriginal = c.fimOriginal || c.fim; c.fim = isoLocal(Date.now()); localStorage.malori_leilao_cfg = JSON.stringify(c);
+    l.fimManual = now(); L.save(l); L.ev({ tipo: 'ENCERRADO antes pelo comando', fimOriginal: c.fimOriginal });
+    return L.lock(() => L.pv(`🤖 Leilão #${n}: encerrando agora (era até ${fmtDia(T(c.fimOriginal))}). Leio os votos uma última vez e fecho normal.`));
+  }
+  if (/^\/cancelarleilao/i.test(cmd)) {
+    const n = +((cmd.match(/\d+/) || [])[0] || 0);
+    if (!n) return L.lock(() => L.pv('🤖 Manda com o número do leilão: /cancelarleilao ' + c.n));
+    if (n !== c.n || l.n !== c.n || l.cancelado || (l.fech || {}).ok) return L.lock(() => L.pv(`🤖 O leilão #${n} não está preparado nem rodando agora.`));
+    if (p.comecou) return L.lock(() => L.pv(`🤖 O leilão #${n} já abriu no grupo; não dá pra cancelar pelo comando.`));
+    l.cancelado = now(); L.save(l); L.ev({ tipo: 'CANCELADO pelo comando' });
+    localStorage.malori_auto_espera = String(Date.now() + 15 * 60000); // v0.14.16: depois do cancelar, o automático espera 15 min (dá tempo de mandar o /iniciarleilao)
+    return L.lock(() => L.pv(`🤖 Leilão #${n} cancelado (não postei nada no grupo).`));
+  }
+  if (!L.livre()) {
+    const msg = p.comecou ? `🤖 O leilão #${c.n} está rodando agora. Espera ele fechar pra iniciar outro.`
+      : `🤖 Já tem o leilão #${c.n} preparado (ainda não abriu). Se quiser trocar, manda /cancelarleilao ${c.n} e depois o /iniciarleilao de novo.`;
+    return L.lock(() => L.pv(msg));
+  }
+  const o = L.parseIniciar(cmd);
+  if (o.erro) return L.lock(() => L.pv('🤖 /iniciarleilao: ' + o.erro + '\n\n' + AJUDA_CMD));
+  const rapido = o.agora ? { min: o.durMin, abreEmMin: 1, semSpoiler: true } : null;
+  return L.lock(() => L.montarLeilao(o.agora ? null : o.inicio, rapido, { total: o.total, teste: o.teste, durMin: o.durMin, semSpoiler: o.semSpoiler, manual: true, fixas: o.fixas, loja: o.loja, idioma: o.idioma, lance: o.lance }));
+};
+
+// na abertura: carta vendida/reservada depois do sorteio não é postada
+L.conferirEstoque = async () => {
+  const c = L.cfg(); let cands;
+  try { cands = await L.candidatas(); } catch (e) { L.ev({ tipo: 'não conferi estoque na abertura', msg: String(e) }); return; }
+  const disp = new Set(cands.filter(r => r.reservado !== 'sim').map(r => L.chave(r.codigo, r.estado, r.idioma))), pul = {};
+  for (const k of L.ksAll()) if (!disp.has(L.chaveDe(c.cartas[k]))) pul[k] = true;
+  setPost({ conferido: now(), pulada: pul });
+  const ks = Object.keys(pul);
+  if (ks.length) await L.pv(`🤖 Leilão #${c.n}: ${ks.map(k => `carta ${k} (${c.cartas[k].nome})`).join(', ')} saiu do estoque ou foi reservada depois do sorteio. Não vou postar.`);
+};
+// simula o sorteio sem mandar nada (pra conferir no console)
+L.simularSorteio = async () => { const S = L.proximoSlot(), n = Math.max(L.cfg().n || 0, L.log().n || 0) + 1, pool = L.elegiveis(await L.candidatas(), n), A = L.auto(), out = {};
+  for (const f of A.faixas) out[f.id] = pool.filter(e => e.faixa === f.id).slice(0, f.qtd + 3).map(e => `${e.carta} ${e.codigo} · Liga ${e.liga} · custo ${e.custo} · lucro ${e.lucro}`);
+  return { leilao: n, inicio: S && new Date(S).toLocaleString('pt-BR'), sorteioEPrevia: S && new Date(L.horaPrevia(S)).toLocaleString('pt-BR'), elegiveis: pool.length, porFaixa: out }; };
+
+// ---------- v0.13: divulgação do leilão nos grupos parceiros (aba Parcerias) ----------
+// Só no leilão VALENDO do grupo da loja. Todo dia, do spoiler até o fim do leilão, manda no seu PV a prévia (imagem + texto + grupos e horários)
+// e espera "/divulga N". Com o ok, posta em cada grupo no horário sorteado daquele dia (10h–21h30, variando). 1 post por grupo por dia.
+// título do grupo no WhatsApp (emoji pode faltar: a busca ignora) · de/ate = janela de horário do grupo (padrão 10h–21h30)
+// v0.13.5: cada parceiro tem uma PALAVRA-CHAVE (k). O script busca o grupo cujo nome CONTÉM a chave (sem ligar pra maiúscula, acento ou emoji).
+// Assim, se o dono mudar o nome (ex.: "leilão 19h Rota 16 TCG", "Leilão QUARTA AmourahTCG"), continua achando. t = nome que aparece pra você.
+// pode: g = nosso grupo · l = leilão · v = live · c = lacrados (aba Parcerias; vazio/"?" = não). semana: temas só 1x por semana.
+// de/ate = horário do grupo (padrão 10h–21h30) · dias: 0=dom … 6=sáb (sem dias = todo dia). Sempre 1 post por dia por grupo.
+const PARCEIROS = [
+  { t: 'VIT STORE TCG', k: 'vit store', pode: 'glvc', max: 2 }, { t: 'PJ TCG | Chat da Resenha', k: 'chat da resenha', pode: 'glvc', max: 2 },
+  { t: 'LYF CARDS', k: 'lyf cards', titulo: 'LYF CARDS 🌳🐸🦎', busca: 'lyf', pode: 'glc' }, { t: 'Pikeno TCG', k: 'pikeno', pode: 'gl' }, { t: 'King TCG', k: 'king tcg', pode: 'glvc' },
+  { t: 'Trio de Kanto TCG', k: 'trio de kanto', pode: 'glv' }, { t: "Nacc's Hub TCG", k: 'nacc', tem: 'hub', busca: 'nacc', pode: 'gl' }, { t: 'Biludo TCG', k: 'biludo', pode: 'glvc', max: 5 },
+  { t: 'LIMA CARDS', k: 'lima cards', pode: 'glvc', semana: 'vc' }, { t: 'Trubby Cards', k: 'trubby', pode: 'gl' }, { t: 'TPP POKÉMONS', k: 'tpp', pode: 'gl' },
+  { t: 'Rota 16 TCG', k: 'rota 16', pode: 'gl', ate: 18 }, { t: 'Leilão Giik House', k: 'giik house', pode: 'gl' }, { t: 'Psymaniack', k: 'psymaniack', tem: 'leilao', pode: 'gl' },
+  { t: 'ARREMATES TCG', k: 'arremates', busca: 'arremates', pode: 'gl', de: 10, ate: 18, dias: [1, 2, 3, 4, 5] }, { t: 'AmourahTCG', k: 'amourahtcg 24h grupo 2', tem: 'leilao', busca: 'amourah', pode: 'gl', de: 10, ate: 18, dias: [1, 2, 3, 4, 5, 6] },
+  { t: 'Taberna Chapéu de palha', k: 'taberna chapeu', pode: 'glvc' },
+  { t: 'Mar de Cartas', k: 'mar de cartas', busca: 'mar de cartas', pode: 'glv', de: 10, ate: 18, dias: [1, 2, 3, 4, 5] }, { t: 'Buba Card Store', k: 'buba', pode: 'glv', de: 10, ate: 18, dias: [1, 2, 3, 4, 5] },
+  { t: '[ARX] Pokémon TCG - Leilões', k: 'arx pokemon', busca: 'arx', pode: 'gl' },
+  { t: 'MERCADO DO REINO', k: 'mercado do reino', busca: 'reino', pode: 'gl' }]; // v2.89: Kingdom TCG Store (comunidade), 1x/dia, leilão e nosso grupo
+const chaveN = s => String(s || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^\p{L}\p{N} ]/gu, ' ').replace(/\s+/g, ' ').trim();
+// acha o nome atual do grupo pela chave: busca na lista de conversas; se achar mais de um grupo diferente, não arrisca
+L.acharParceiro = async p => {
+  // v0.14.17: (1) olha os 2 primeiros títulos da linha (grupo de comunidade mostra o nome da comunidade em cima);
+  // (2) "tem": palavra que também tem que estar no nome (ex.: leilao); (3) com mais de um, fica o de nome igual ao cadastrado;
+  // (4) a busca usa uma palavra só, sem acento (a busca do WhatsApp não acha "chapeu" em "Chapéu" nem "arx pokemon" em "[ARX] Pokémon").
+  const k = chaveN(p.k || p.t), tem = chaveN(p.tem || '').split(' ').filter(Boolean), alvo = chaveN(p.t);
+  const ok = t => { const n = chaveN(t); return n.includes(k) && tem.every(w => n.includes(w)); };
+  const GEN = ['cards', 'card', 'tcg', 'store', 'house', 'de', 'da', 'do', 'pokemon', 'pokemons', 'leilao', 'leiloes', 'cartas', 'grupo', 'hub'], busca = p.busca || k.split(' ').filter(w => !GEN.includes(w)).sort((a, b) => b.length - a.length)[0] || k;
+  const setS = v => { const inp = document.querySelector('#side input'); if (!inp) return; Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value').set.call(inp, v); inp.dispatchEvent(new Event('input', { bubbles: true })); };
+  // v0.14.19: ignora o seu chat e textos de mensagem (a prévia da última mensagem também tem title; a lista do /divulga tudo tinha os nomes dos grupos)
+  const ehNome = t => t && t.length <= 90 && !/[\n\u202a\u202c]|🤖/.test(t);
+  const lista = () => [...new Set([...document.querySelectorAll('#side [role=row], #side [role=listitem]')].filter(r => !(W.__nucleo && W.__nucleo.ehSelfRow && W.__nucleo.ehSelfRow(r)) && !/\(voc[eê]\)|mensagens para mim/i.test(r.innerText.split('\n')[0] || ''))
+    .map(r => [...r.querySelectorAll('span[title]')].slice(0, 2).map(e => e.getAttribute('title')).find(t => ehNome(t) && ok(t))).filter(Boolean))];
+  const escolhe = ts => { if (ts.length > 1) { const ig = ts.filter(t => chaveN(t) === alvo); if (ig.length === 1) return ig; } return ts; };
+  // v2.61: primeiro pelos módulos do WhatsApp — só GRUPOS de verdade (contato "Assistente Giik House" ou "Victor naccs" não atrapalha mais)
+  try { const C = typeof U.require === 'function' && U.require('WAWebCollections');
+    if (C && C.Chat) { const gs = [...new Set(C.Chat.getModelsArray().filter(c => /@g\.us$/.test((c.id && c.id._serialized) || '')).map(c => c.formattedTitle || c.name || '').filter(t => ehNome(t) && ok(t)))];
+      // v2.63: "titulo" = nome exato do grupo (dois grupos LYF CARDS, só os emojis mudam de ordem)
+      if (p.titulo) { const ex = gs.filter(t => t.trim() === p.titulo.trim()); if (ex.length === 1) return ex[0]; }
+      const e = escolhe(gs); if (e.length === 1) return e[0]; } } catch (e) {}
+  let ts = escolhe(lista());
+  if (ts.length !== 1) { setS(busca); await wait(() => lista().length, 8000); await sleep(800); ts = escolhe(lista()); setS(''); await sleep(600); }
+  const curto = t => t.length > 26 ? t.slice(0, 25) + '…' : t;
+  if (!ts.length) throw `não achei grupo com "${k}"${tem.length ? ' + "' + tem.join(' ') + '"' : ''} no nome`;
+  if (ts.length > 1) throw `${ts.length} grupos batem: ${ts.map(curto).join(' | ')}`;
+  return ts[0];
+};
+const CONVITE = 'https://chat.whatsapp.com/G8LPWU0n7kE1zrQeWkbdkf';
+const hojeKey = (t = Date.now()) => { const d = new Date(t); return `${d.getFullYear()}-${d.getMonth() + 1}-${d.getDate()}`; };
+// v0.14.5: "leilão preparado" = aprovado com /ok (não espera mais o spoiler). Pros parceiros só o leilão VALENDO no grupo da loja;
+// pro grupo de teste (qualquer = true) vale qualquer leilão aprovado.
+L.divPorqueNao = qualquer => { const c = L.cfg(), l = L.log();
+  if (l.n !== c.n || l.cancelado || (l.fech || {}).ok) return 'não tem leilão preparado agora';
+  if (l.encerrado || Date.now() >= T(c.fim) - 60 * 60000) return `o leilão #${c.n} já acabou ou acaba em menos de 1 h`;
+  if (!L.aprovado()) return `o leilão #${c.n} ainda não foi aprovado (falta o /ok ${c.n})`;
+  if (!qualquer && c.grupo !== GRUPO_LOJA.grupo) return `o leilão #${c.n} é no grupo ${c.grupo}, não no grupo da loja (pros parceiros só vai leilão do grupo da loja; use "malori" no /iniciarleilao)`;
+  if (!qualquer && c.teste) return `o leilão #${c.n} é TESTE`;
+  return null; };
+L.divAtiva = qualquer => !L.divPorqueNao(qualquer);
+L.divTexto = () => {
+  const c = L.cfg(), ini = T(c.inicio), fim = T(c.fim), abriu = Date.now() >= ini, ks = L.ks(), min = Math.min(...ks.map(k => L.opcoes(k)[0]));
+  const top = ks.slice().sort((a, b) => (c.cartas[b].liga || 0) - (c.cartas[a].liga || 0)).slice(0, 3).map(k => L.partes(k)[0]);
+  return [abriu ? `🔨 *LEILÃO #${c.n} ROLANDO AGORA na malori TCG!*` : `🔨 *LEILÃO #${c.n} da malori TCG*`, '',
+    abriu ? `⏳ Termina ${fmtDia(fim)}` : `🗓️ ${diaCurto(ini, ' às ')} · ${durFmt(fim - ini)} de leilão`,
+    ks.every(k => c.cartas[k].consig) ? `🃏 ${ks.length} cartas, todas com lance a partir de 20% abaixo da Liga` : `🃏 ${ks.length} cartas, lances a partir de ${brl(min)}`, `⭐ Destaques: ${top.join(', ')}`, '',
+    '👉 Pra dar lance, entra no grupo:', CONVITE, '', '🤖 _Mensagem automática da malori TCG_'].join('\n');
+};
+// ---------- v0.14: divulgação GERAL nos parceiros (leilão > live > nosso grupo > lacrados) ----------
+// Regras (Gabriel, 01/12/2026): 1 post por grupo por dia, só o que cada grupo libera (aba Parcerias), dentro do dia/horário dele.
+//   Tema do dia, por prioridade: leilão (se tem leilão valendo no grupo da loja) > live (marcada com /live, sai 1 a 2 h antes)
+//   > nosso grupo > lacrados (só onde não deu nenhum dos outros). Na dúvida, não manda.
+// Aprovação: manda a prévia no seu PV (um exemplo de cada tema + grupos e horários) e só posta depois do "/divulga ok".
+//   Mudou o tema de algum grupo (ex.: saiu o spoiler do leilão, você marcou live) → prévia nova só desses, precisa de outro /divulga ok.
+// Estado: localStorage.malori_div {dia, plano: {grupo: {tema, t, ok, pv, feito, erros, desistiu}}, pedido, lacrados, lacDia}
+//   live: localStorage.malori_live {ts} · semanal (LIMA): localStorage.malori_div_semana {grupo: {live: ts, lacrado: ts}}
+const DIV_AUTO = 30 * 60000; // v3.22: prévia libera sozinha depois disso
+const DIV_KEY = 'malori_div', TEMAS = ['leilao', 'live', 'grupo', 'lacrado'], LETRA = { leilao: 'l', live: 'v', grupo: 'g', lacrado: 'c' };
+const TEMA_NOME = { leilao: 'Leilão', live: 'Live', grupo: 'Nosso grupo', lacrado: 'Lacrados' }, TEMA_ICO = { leilao: '🔨', live: '🔴', grupo: '👥', lacrado: '📦' };
+const jL = (k, d) => { try { const v = JSON.parse(localStorage[k] || 'null'); return v == null ? d : v; } catch (e) { return d; } };
+L.divGet = () => jL(DIV_KEY, {}); L.divSet = o => { localStorage[DIV_KEY] = JSON.stringify(o); };
+const horaHoje = h => { const d = new Date(); d.setHours(Math.floor(h), Math.round((h % 1) * 60), 0, 0); return d.getTime(); };
+L.live = () => { const v = jL('malori_live', null); return v && v.ts > Date.now() - 3 * 3600000 ? v : null; };
+// janela [de, até] em que o tema pode sair hoje (null = não tem esse tema hoje)
+L.divJanela = tema => { const agora = Date.now();
+  if (tema === 'leilao') return L.divAtiva() ? [agora, T(L.cfg().fim) - 60 * 60000] : null;
+  if (tema === 'live') { const lv = L.live(); return lv && hojeKey(lv.ts) === hojeKey() ? [lv.ts - 2 * 3600000, lv.ts - 60 * 60000] : null; }
+  return [agora, horaHoje(23.98)]; };
+// melhor tema possível hoje pra este grupo: {tema, a, b} ou null
+// v0.15.1 (09/12, Gabriel): no dia da live, live > leilão > grupo > lacrados. "sem" = tema que já tem post hoje (2º post de quem libera mais de 1).
+const PRIO = ['live', 'leilao', 'grupo', 'lacrado'];
+L.divOpcao = (p, dv, semTema) => {
+  if (p.dias && !p.dias.includes(new Date().getDay())) return null;
+  const agora = Date.now(), sem = jL('malori_div_semana', {})[p.t] || {};
+  for (const tema of PRIO) {
+    if (tema === semTema) continue;
+    if (!(p.pode || '').includes(LETRA[tema])) continue;
+    if ((p.semana || '').includes(LETRA[tema]) && agora - (sem[tema] || 0) < 7 * 864e5) continue;
+    if (tema === 'lacrado' && !(dv.lacrados || []).length) continue;
+    const j = L.divJanela(tema); if (!j) continue;
+    const a = Math.max(j[0], agora + 15 * 60000, horaHoje(p.de || 10)), b = Math.min(j[1], horaHoje(p.ate || 21.5));
+    if (b > a) return { tema, a, b };
+  }
+  return null; };
+// textos
+// v0.14.6: o texto só fala do que o grupo libera (sem lacrados onde não pode lacrado, sem live/leilão onde não pode)
+const podeP = (p, l) => !p || (p.pode || '').includes(l);
+L.divTextoLive = p => { const lv = L.live(); return [`🔴 *LIVE HOJE às ${hm(lv.ts)} no TikTok da malori TCG!*`, '',
+  podeP(p, 'c') ? '📦 Abertura de lacrados e cartas avulsas abaixo da Liga' : '🃏 Cartas avulsas abaixo da Liga', '', '👉 Segue e ativa o lembrete: tiktok.com/@malori_tcg', '', '🤖 _Mensagem automática da malori TCG_'].join('\n'); };
+L.divTextoGrupo = p => ['🧬 *Conhece o grupo da malori TCG?*', '', ...(podeP(p, 'l') ? ['🔨 Leilões de cartas avulsas'] : []),
+  podeP(p, 'c') ? '💸 Cartas e lacrados abaixo da Liga' : '💸 Cartas avulsas abaixo da Liga',
+  ...(podeP(p, 'v') ? ['🔴 Aviso das lives no TikTok'] : []), '💳 Pix ou cartão · envio pra todo o Brasil', '', '👉 Entra aqui: ' + CONVITE, '', '🤖 _Mensagem automática da malori TCG_'].join('\n');
+L.divTextoLacrado = dv => { const ls = dv.lacrados || [], abaixo = ls.length && ls.every(x => x.liga > x.p);
+  return ['📦 *Lacrados na malori TCG*' + (abaixo ? ' · abaixo da Liga' : ''), '', ...ls.map(x => `• ${x.nome} · *${brl(x.p)}*` + (x.liga > x.p ? ` _(Liga ${brl(x.liga)})_` : '')), '',
+    '🛒 Todos no site: tinyurl.com/maloritcg', '💬 Ou chama no grupo: ' + CONVITE, '', '🤖 _Mensagem automática da malori TCG_'].join('\n'); };
+L.divTextoDe = (tema, dv, p) => tema === 'leilao' ? L.divTexto() : tema === 'live' ? L.divTextoLive(p) : tema === 'grupo' ? L.divTextoGrupo(p) : L.divTextoLacrado(dv);
+const parceiroDe = g => [...PARCEIROS, DIV_TESTE].find(x => x.t === g);
+// sugestão de lacrados (aba "Ofertas zap"): com estoque, R$ 25+, sem acessório; primeiro os abaixo da Liga, depois os parados há mais tempo
+const CSV_LACRADOS = 'https://docs.google.com/spreadsheets/d/e/2PACX-1vT4gw0G6BFki1o1M77xIMkXc3N6-ozP2y1bYqkEdIqLe6c8aOUQSTtcZtdMYBrOJb09hJpekU9CgLpH/pub?gid=1712012026&single=true&output=csv';
+L.divLacrados = async () => {
+  const rows = csvParse(await gmText(CSV_LACRADOS + '&t=' + Date.now())), h = (rows[0] || []).map(chaveN), ix = n => h.indexOf(n);
+  if (ix('produto') < 0) throw 'aba Ofertas zap com cabeçalho inesperado';
+  return rows.slice(1).map(r => ({ nome: (r[ix('produto')] || '').trim(), q: parseInt(r[ix('qtde')]) || 0, p: dinheiro(r[ix('preco')]), d: parseInt(r[ix('dias')]) || 0, liga: ix('liga') < 0 ? null : dinheiro(r[ix('liga')]) }))
+    .filter(x => x.nome && x.q > 0 && x.p >= 25 && !/sleeve|toploader|chaveirinho/i.test(x.nome))
+    .sort((a, b) => ((b.liga > b.p) - (a.liga > a.p)) || b.d - a.d).slice(0, 3);
+};
+// manda só texto num grupo parceiro (grupo fechado pra admins → 'FECHADO')
+L.sendTextoPara = async (nome, txt) => { await L.closePanel();
+  { const ab = await L.openChat(nome, nome); await sleep(800); if (await L.avisoIndisp()) throw 'INDISPONIVEL'; if (!ab) throw 'nao abriu ' + nome; }
+  if (!await L.openChat(nome, nome) || !(W.__nucleo ? W.__nucleo.noChat(nome) : header().startsWith(nome))) throw 'nao abriu ' + nome;
+  const b0 = document.querySelector('footer [contenteditable=true]');
+  if (!b0) { if (/somente (os )?admin|apenas (os )?admin|only admins/i.test((document.querySelector('#main footer') || document.querySelector('#main')).innerText || '')) throw 'FECHADO'; throw 'sem caixa de texto'; }
+  if (b0.innerText.trim()) throw 'caixa com rascunho';
+  return L.sendHere(txt, nome); };
+// v2.69: grupo fechado (só admins mandam) visto pelos módulos, SEM abrir o grupo na tela. true = fechado · false = aberto · null = não sei
+L.fechadoMod = nome => { try { const C = typeof U.require === 'function' && U.require('WAWebCollections'); if (!C || !C.Chat) return null;
+  const cs = C.Chat.getModelsArray().filter(c => /@g\.us$/.test((c.id && c.id._serialized) || '') && (c.formattedTitle || c.name || '').trim() === String(nome).trim()); if (cs.length !== 1) return null;
+  const g = cs[0].groupMetadata; if (!g || typeof g.announce !== 'boolean') return null; if (!g.announce) return false;
+  const P = g.participants; return !(P && typeof P.iAmAdmin === 'function' && P.iAmAdmin()); } catch (e) { return null; } };
+// v0.14.18: grupo parceiro fechado (só admins mandam) → registra na planilha (aba "Divulgação – fechados", via form)
+L.registraFechado = (g, tema) => { try { const f = JSON.parse(localStorage.malori_leilao_fila || '[]'), d = new Date();
+  f.push({ ts: Date.now() + Math.random(), txt: `Fechado;${g}|${TEMA_NOME[tema] || tema}|${d.toLocaleDateString('pt-BR')} ${hm(d.getTime())}` });
+  localStorage.malori_leilao_fila = JSON.stringify(f); } catch (e) {} };
+// v0.14.19: "Esta comunidade/grupo não está mais disponível" → fecha o aviso (Ignorar) e avisa que o grupo não existe mais
+L.avisoIndisp = async () => { const d = [...document.querySelectorAll('[role=dialog]')].find(x => /n[aã]o est[aá] mais dispon[ií]vel|no longer available/i.test(x.innerText || ''));
+  if (!d) return false; const b = [...d.querySelectorAll('button,[role=button]')].find(x => /^(ignorar|ok|fechar|dismiss)$/i.test((x.innerText || '').trim())); if (b) b.click(); await sleep(800); return true; };
+L.checaFechado = async nome => { await L.closePanel();
+  const aberto = await L.openChat(nome, nome); await sleep(800); if (await L.avisoIndisp()) throw 'INDISPONIVEL';
+  if (!aberto || !(W.__nucleo ? W.__nucleo.noChat(nome) : header().startsWith(nome))) throw 'nao abriu ' + nome; if (!document.querySelector('footer [contenteditable=true]') && /somente (os )?admin|apenas (os )?admin|only admins/i.test((document.querySelector('#main footer') || document.querySelector('#main')).innerText || '')) throw 'FECHADO'; };
+// atualiza o plano do dia (sem mexer na tela). Devolve true se mudou algo.
+const SEG2 = ' (2º post)';
+L.divAtualizar = dv => { let mud = false; dv.plano = dv.plano || {};
+  for (const p of PARCEIROS) { const e = dv.plano[p.t]; if (e && (e.feito || e.desistiu || e.forcado || e.tudo)) continue;
+    const o = L.divOpcao(p, dv);
+    if (!o) { if (e) { delete dv.plano[p.t]; mud = true; } continue; }
+    if (e && e.tema === o.tema && e.t <= o.b) continue; // continua igual
+    dv.plano[p.t] = { tema: o.tema, t: Math.round(o.a + Math.random() * (o.b - o.a)), ok: false }; mud = true; }
+  // v0.15.1: grupo que libera 2+ posts por dia (VIT, PJ, Biludo) e tem live hoje → live + o melhor outro tema, em horários separados
+  for (const p of PARCEIROS) { if ((p.max || 1) < 2) continue; const k2 = p.t + SEG2, e1 = dv.plano[p.t], e2 = dv.plano[k2];
+    if (e2 && (e2.feito || e2.desistiu || e2.forcado)) continue;
+    let o = null; if (e1 && !e1.desistiu) { if (e1.tema === 'live') o = L.divOpcao(p, dv, 'live'); else { const o1 = L.divOpcao(p, dv); if (o1 && o1.tema === 'live') o = o1; } } // 1º já foi outro tema (ex.: leilão postado antes do /live) → o 2º é a live
+    if (!o) { if (e2) { delete dv.plano[k2]; mud = true; } continue; }
+    if (e2 && e2.tema === o.tema && e2.t <= o.b) continue;
+    let tt = 0; for (let i = 0; i < 8; i++) { tt = Math.round(o.a + Math.random() * (o.b - o.a)); if (Math.abs(tt - e1.t) >= 90 * 60000) break; }
+    dv.plano[k2] = { tema: o.tema, t: tt, ok: false, g: p.t }; mud = true; }
+  return mud; };
+L.divTick = async () => {
+  if (W.__nucleo && W.__nucleo.parado && W.__nucleo.parado('divulga')) return null; // /pausa divulga
+  const hoje = hojeKey(), agora = Date.now(); let dv = L.divGet();
+  if (dv.dia !== hoje) { dv = { dia: hoje, plano: {} }; L.divSet(dv); }
+  if (dv.lacDia !== hoje && PARCEIROS.some(p => (p.pode || '').includes('c')) && agora - (L.divLacTent || 0) > 30 * 60000) {
+    L.divLacTent = agora; try { dv.lacrados = await L.divLacrados(); dv.lacDia = hoje; } catch (e) { L.ev({ tipo: 'divulgação: lacrados não carregaram', msg: String(e) }); } L.divSet(dv); }
+  if (L.divAtualizar(dv)) L.divSet(dv);
+  const P = dv.plano, gs = Object.keys(P);
+  // 1) prévia do que ainda não foi aprovado (8h às 22h, no máx. 1 a cada 3 min)
+  const novos = gs.filter(g => !P[g].ok && !P[g].feito && !P[g].desistiu && !(P[g].pv && P[g].pv === dv.pedido)); // v0.14.10: no começo do dia pv e pedido estão vazios (undefined === undefined) e a prévia nunca saía
+  const hr = new Date().getHours();
+  if (novos.length && !dv.cancelTudo && hr >= 8 && hr < 22 && agora - (dv.pedido || 0) > 3 * 60000) return L.lock(async () => {
+    const pedido = Date.now(), temas = TEMAS.filter(t => novos.some(g => P[g].tema === t));
+    for (const t of temas) {
+      if (t === 'leilao') { await L.preparar(); try { await L.sendFoto(await L.grade(Date.now() >= T(L.cfg().inicio) ? 'abertura' : 'spoiler'), L.divTexto(), true); continue; } catch (e) { L.ev({ tipo: 'ERRO prévia divulgação', msg: String(e) }); } }
+      const vari = {}; for (const g of novos.filter(g => P[g].tema === t)) { const tx = L.divTextoDe(t, dv, parceiroDe(P[g].g || g)); (vari[tx] = vari[tx] || []).push(g); }
+      for (const [tx, gs3] of Object.entries(vari)) await L.pv(`🤖 Exemplo · ${TEMA_ICO[t]} ${TEMA_NOME[t]}` + (Object.keys(vari).length > 1 ? ` (vai pro: ${gs3.join(', ')})` : '') + `:\n— — —\n` + tx);
+    }
+    const pend = gs.filter(g => !P[g].ok && !P[g].feito && !P[g].desistiu).sort((a, b) => P[a].t - P[b].t);
+    const ja = gs.filter(g => P[g].ok && !P[g].feito && !P[g].desistiu);
+    await L.pv(['🤖 *Divulgação nos parceiros · hoje* (os textos são as mensagens acima)', '',
+      ...TEMAS.filter(t => pend.some(g => P[g].tema === t)).map(t => `${TEMA_ICO[t]} *${TEMA_NOME[t]}*: ` + pend.filter(g => P[g].tema === t).map(g => `${g} ${hm(P[g].t)}`).join(' · ')),
+      ...(ja.length ? ['', `✅ Já liberados antes (continuam): ${ja.map(g => `${g} ${hm(P[g].t)}`).join(' · ')}`] : []), '',
+      `⏱️ Libera sozinho às ${hm(pedido + DIV_AUTO)} se você não cancelar.`, '✅ Liberar já: /divulga ok · 🎯 tirar um grupo: /divulga vit cancelar · ❌ cancelar tudo hoje: /divulga cancelar'].join('\n'));
+    const d2 = L.divGet(); for (const g of pend) if (d2.plano[g]) d2.plano[g].pv = pedido; d2.pedido = pedido; L.divSet(d2);
+    L.ev({ tipo: 'DIVULGAÇÃO: prévia enviada', grupos: pend.length }); return 'divulgação: prévia enviada'; });
+  // 2) aprovação: "/divulga ok" (também vale /divulga, /divulga sim, /divulga N) depois da última prévia
+  // v0.18.x (18/12, Gabriel): sem /divulga ok → libera sozinho DIV_AUTO depois da última prévia (a não ser /divulga cancelar)
+  if (dv.pedido && !dv.cancelTudo && gs.some(g => P[g].pv && !P[g].ok && !P[g].feito && !P[g].desistiu)) {
+    const re = /^\s*\/divulga(\s+(ok|sim|#?\d+))?\s*$/i;
+    let ok = String(dv.pedido) !== localStorage.malori_div_okult && L.previaSelf().some(t => re.test(t));
+    if (!ok && agora - (L.ultScanDiv || 0) > 120000) { L.ultScanDiv = agora; ok = await L.lock(() => L.cmdNoChat(re, dv.pedido)); }
+    const auto = !ok && agora - dv.pedido >= DIV_AUTO; if (auto) ok = true;
+    if (ok) { localStorage.malori_div_okult = String(dv.pedido); const d2 = L.divGet(); let n = 0;
+      let rem = 0;
+      for (const g in d2.plano) { const e = d2.plano[g]; if (e.pv && !e.ok && !e.feito && !e.desistiu) { e.ok = now(); n++;
+        // v0.14.7: ok atrasado → o que já passou da hora ganha horário novo espalhado no resto do dia (não sai tudo de uma vez)
+        if (e.t < Date.now() + 2 * 60000 && !e.forcado) { const o = L.divOpcao(parceiroDe(g) || { t: g }, d2); if (o && o.tema === e.tema) { e.t = Math.round(o.a + Math.random() * (o.b - o.a)); rem++; } } } }
+      L.divSet(d2); L.ev({ tipo: auto ? 'DIVULGAÇÃO liberada sozinha (30 min)' : 'DIVULGAÇÃO aprovada', grupos: n });
+      return L.lock(() => L.pv(`🤖 ✅ Divulgação liberada${auto ? ' (sozinha, 30 min depois da prévia)' : ''}: ${n} post${n === 1 ? '' : 's'} hoje.` + (rem ? ` ${rem} já tinha${rem === 1 ? '' : 'm'} passado da hora e ganhou horário novo, espalhado pelo resto do dia.` : '') + ' Acompanha no /status.')); }
+  }
+  // 3) posta o que está aprovado e já deu a hora
+  const g = gs.filter(g => P[g].ok && !P[g].feito && !P[g].desistiu && (P[g].erros || 0) < 3 && agora >= P[g].t).sort((a, b) => P[a].t - P[b].t)[0];
+  if (!g) return null;
+  return L.divPostar(g);
+};
+// posta UM item do plano agora (usado pelo ciclo e pelo /divulga ... agora)
+L.divPostar = async g => {
+  const dv = L.divGet(), P = dv.plano || {}, agora = Date.now(); if (!P[g]) return null;
+  const e = P[g], j = e.forcado ? (L.divTemaExiste(e.tema, dv, [...PARCEIROS, DIV_TESTE].find(x => x.t === (e.g || g))) ? null : [0, Infinity]) : L.divJanela(e.tema), gn = e.g || g;
+  if (!j || agora > j[1] + 15 * 60000) { delete P[g]; L.divSet(dv); L.ev({ tipo: 'divulgação: tema não vale mais, refaço o plano', grupo: g, tema: e.tema }); return null; }
+  const resumo = d => { const gs2 = Object.keys(d.plano), fim = gs2.every(x => d.plano[x].feito || d.plano[x].desistiu); if (!fim) return null;
+    const f = gs2.filter(x => d.plano[x].feito), dz = gs2.filter(x => d.plano[x].desistiu);
+    return `🤖 Divulgação de hoje: ${f.length} de ${gs2.length} grupos postados.` + (dz.length ? '\n❌ Não foi: ' + dz.map(x => `${x} (${d.plano[x].desistiu})`).join(', ') : ''); };
+  return L.lock(async () => {
+    try { const pp = [...PARCEIROS, DIV_TESTE].find(x => x.t === gn) || { t: gn, k: gn }, nome = await L.acharParceiro(pp);
+      if (L.fechadoMod(nome) === true) throw 'FECHADO'; // v2.69
+      if (e.tema === 'leilao') { await L.checaFechado(nome); await L.preparar(); await L.sendFoto(await L.grade(Date.now() >= T(L.cfg().inicio) ? 'abertura' : 'spoiler'), L.divTexto(), { t: nome, chk: nome }); }
+      else await L.sendTextoPara(nome, L.divTextoDe(e.tema, dv, pp));
+      const d2 = L.divGet(); if (d2.plano[g]) d2.plano[g].feito = now(); L.divSet(d2);
+      if ((pp.semana || '').includes(LETRA[e.tema])) { const s = jL('malori_div_semana', {}); s[gn] = { ...(s[g] || {}), [e.tema]: Date.now() }; localStorage.malori_div_semana = JSON.stringify(s); }
+      L.ev({ tipo: 'DIVULGAÇÃO postada', grupo: gn, tema: e.tema, forcado: !!e.forcado });
+      const r = resumo(d2); if (r) await L.pv(r);
+      return 'divulgação: ' + g + ' (' + e.tema + ')'; }
+    catch (x) { const d2 = L.divGet(), e2 = d2.plano[g]; if (!e2) return 'divulgação: ' + g + ' sumiu do plano';
+      if (x === 'INDISPONIVEL') { e2.desistiu = 'grupo/comunidade não existe mais'; L.divSet(d2); L.ev({ tipo: 'DIVULGAÇÃO: grupo indisponível', grupo: g });
+        await L.pv(`🤖 Divulgação: o "${gn}" que eu achei diz que não está mais disponível (o dono pode ter mudado pra comunidade ou apagado). Fechei o aviso e pulei. Me passa o nome novo do grupo.`);
+        const r = resumo(d2); if (r) await L.pv(r); return 'divulgação: grupo indisponível: ' + g; }
+      if (x === 'FECHADO') { const pp = PARCEIROS.find(y => y.t === gn) || {}, lim = Math.min(j[1], horaHoje(e.forcado ? 23.9 : (pp.ate || 21.5))), prox = Date.now() + 30 * 60000;
+        e2.fechado = (e2.fechado || 0) + 1; if (!pp.teste && e2.fechado === 1) L.registraFechado(gn, e.tema); // v2.69: registra na planilha 1x por dia
+        if (prox <= lim) e2.t = prox; else e2.desistiu = 'grupo fechado'; L.divSet(d2); L.ev({ tipo: 'DIVULGAÇÃO: grupo fechado', grupo: g });
+        const r = resumo(d2); if (r) await L.pv(r); return 'divulgação: grupo fechado: ' + g; }
+      // v3.39: janela do Chrome escondida/minimizada → a busca de conversas não aparece na tela; não gasta tentativa, espera 10 min e tenta de novo
+      if (/^nao abriu/.test(String(x)) && document.visibilityState === 'hidden') { e2.t = Date.now() + 10 * 60000; L.divSet(d2); L.ev({ tipo: 'divulgação adiada: janela do WhatsApp escondida', grupo: g, det: W.__nucleo && W.__nucleo.ultAbrir }); return 'divulgação adiada (janela escondida): ' + g; }
+      e2.erros = (e2.erros || 0) + 1; e2.t = Date.now() + 10 * 60000; if (e2.erros >= 3) e2.desistiu = String(x).slice(0, 60); L.divSet(d2); L.ev({ tipo: 'ERRO divulgação', grupo: g, msg: String(x), det: /^nao abriu/.test(String(x)) && W.__nucleo ? W.__nucleo.ultAbrir : undefined });
+      try { if (ms.setSearch) ms.setSearch(''); await sleep(600); const c0 = L.cfg(); await L.openChat(c0.grupo, c0.gchk); } catch (y) {} // v3.37: não deixa a tela parada na busca
+      if (e2.desistiu) { await L.pv(`🤖 Divulgação: não consegui postar em "${g}" (${x}). Desisti por hoje nesse grupo.`); const r = resumo(d2); if (r) await L.pv(r); }
+      return 'divulgação falhou: ' + g + ' (' + String(x).slice(0, 80) + ')'; }
+  });
+};
+// v0.14.1: /divulga [grupo] [leilao|live|grupo|lacrado] [agora|15h|15h30|15:30] [mesmo assim] → força um post (não precisa de /divulga ok)
+// grupo de teste: aceita qualquer tema, a qualquer hora, sem limite (não entra no plano automático)
+const DIV_TESTE = { t: 'Trubby x Malori 🧬', k: 'trubby x malori', pode: 'glvc', de: 0, ate: 24, teste: true };
+const TEMA_ALIAS = { leilao: 'leilao', leiloes: 'leilao', live: 'live', lives: 'live', grupo: 'grupo', nossogrupo: 'grupo', convite: 'grupo', lacrado: 'lacrado', lacrados: 'lacrado' };
+L.divTemaExiste = (tema, dv, alvo) => { const agora = Date.now();
+  if (tema === 'leilao') return L.divPorqueNao(alvo && alvo.teste);
+  if (tema === 'live') { const lv = L.live(); return lv && hojeKey(lv.ts) === hojeKey() && lv.ts > agora ? null : 'não tem live marcada pra hoje (usa /live hoje 20h antes)'; }
+  if (tema === 'lacrado') return (dv.lacrados || []).length ? null : 'não consegui sugerir lacrados (aba Ofertas zap)';
+  return null; };
+L.divCmdTick = async () => {
+  const linhas = L.previaSelf(), cmd = linhas.find(t => /^\/divulga\s+\S/i.test(t) && !/^\s*\/divulga\s+(ok|sim|#?\d+)\s*$/i.test(t)); if (!cmd) return null;
+  const sig = cmd + ' @' + (linhas.find(t => /^\d{1,2}:\d{2}$/.test(t)) || '');
+  if (sig === localStorage.malori_divcmd_ult) return null; localStorage.malori_divcmd_ult = sig; L.ev({ tipo: 'COMANDO', cmd });
+  // v3.22: /divulga cancelar (sozinho) → nada de divulgação hoje: tira tudo que não foi postado e não manda prévia nova até amanhã (/divulga vit ok ainda libera um grupo)
+  if (/^\s*\/divulga\s+(cancelar|cancela|nao|não|tira|tirar|para|parar)(\s+(tudo|hoje))?\s*$/i.test(cmd)) {
+    const dv = L.divGet(), hoje = hojeKey(); if (dv.dia !== hoje) { dv.dia = hoje; dv.plano = {}; }
+    let n = 0; const feitos = [];
+    for (const [g, e] of Object.entries(dv.plano || {})) { if (e.feito) { feitos.push(g); continue; } if (!e.desistiu) { e.ok = false; e.desistiu = 'cancelado por você'; n++; } }
+    dv.cancelTudo = true; L.divSet(dv); L.ev({ tipo: 'DIVULGAÇÃO: /divulga cancelar (tudo)', grupos: n });
+    return L.lock(() => L.pv(`🤖 ❌ Divulgação de hoje cancelada: ${n} post${n === 1 ? '' : 's'} tirado${n === 1 ? '' : 's'}.` + (feitos.length ? ` Já tinham saído: ${feitos.join(', ')}.` : '') + ' Amanhã volta normal. Pra mandar num grupo mesmo assim: /divulga vit ok.')); }
+  // v0.17.4 (10/12, Gabriel): /divulga refazer → refaz o plano de hoje dos grupos que AINDA NÃO receberam (ex.: plano feito sem leilão, agora tem leilão).
+  // Os já postados hoje ficam (1 post por dia por grupo). Prévia nova vem no seu PV e precisa de /divulga ok.
+  if (/^\s*\/divulga\s+(refazer|refaz|atualizar|atualiza|recalcular)\s*$/i.test(cmd)) {
+    const dv = L.divGet(), hoje = hojeKey(); if (dv.dia !== hoje) { dv.dia = hoje; dv.plano = {}; }
+    const antes = {}, feitos = []; for (const [g, e] of Object.entries(dv.plano || {})) {
+      if (e.feito) { feitos.push(g); continue; } if (e.desistiu === 'cancelado por você') continue;
+      antes[g] = e.tema; delete dv.plano[g]; }
+    delete dv.pedido; L.divAtualizar(dv); L.divSet(dv);
+    const mud = [], cont = {}; for (const [g, e] of Object.entries(dv.plano)) { if (e.feito) continue; cont[e.tema] = (cont[e.tema] || 0) + 1; if (antes[g] && antes[g] !== e.tema) mud.push(`${g}: ${TEMA_NOME[antes[g]]} → ${TEMA_NOME[e.tema]}`); }
+    const pq = L.divPorqueNao(); L.ev({ tipo: 'DIVULGAÇÃO: /divulga refazer', temas: cont });
+    return L.lock(() => L.pv(['🤖 Divulgação de hoje refeita.',
+      Object.keys(cont).length ? 'Agora: ' + Object.entries(cont).map(([t, n]) => `${TEMA_ICO[t]} ${TEMA_NOME[t]} ${n}`).join(' · ') : 'Nenhum grupo pra mandar hoje.',
+      ...(mud.length ? ['', 'Mudou:', ...mud.slice(0, 25).map(x => '• ' + x)] : []),
+      ...(feitos.length ? ['', `Já receberam hoje (ficam como estão): ${feitos.join(', ')}`] : []),
+      ...(pq ? ['', `⚠️ Leilão ainda não entra: ${pq}. Quando resolver, o plano troca sozinho pro leilão e vem prévia nova.`] : []),
+      '', 'A prévia nova vem em seguida e libera sozinha em 30 min (ou /divulga ok pra liberar já).'].join('\n'))); }
+  // v0.14.18: /divulga tudo agora → todos os parceiros que ainda não receberam hoje, 1 por minuto, com o melhor tema que cada um libera AGORA
+  if (/^\s*\/divulga\s+(tudo|todos)(\s+agora)?\s*$/i.test(cmd)) {
+    const dv = L.divGet(), hoje = hojeKey(); if (dv.dia !== hoje) { dv.dia = hoje; dv.plano = {}; }
+    const ag = Date.now(), vai = [], fora = []; let k = 0;
+    for (const p of PARCEIROS) { const e = dv.plano[p.t];
+      if (e && e.feito) { fora.push(`${p.t} (já recebeu hoje)`); continue; }
+      if (e && e.desistiu === 'cancelado por você') { fora.push(`${p.t} (você tirou hoje)`); continue; }
+      let o = null; for (const tema of TEMAS) { if (!(p.pode || '').includes(LETRA[tema])) continue;
+        if ((p.semana || '').includes(LETRA[tema]) && ag - ((jL('malori_div_semana', {})[p.t] || {})[tema] || 0) < 7 * 864e5) continue;
+        if (tema === 'lacrado' && !(dv.lacrados || []).length) continue;
+        const j = L.divJanela(tema); if (!j || j[0] > ag + 60000 || j[1] < ag) continue; o = tema; break; }
+      const hr = new Date().getHours() + new Date().getMinutes() / 60;
+      if (p.dias && !p.dias.includes(new Date().getDay())) { fora.push(`${p.t} (não aceita post hoje)`); continue; }
+      if ((p.de != null && hr < p.de) || (p.ate != null && hr > p.ate)) { fora.push(`${p.t} (só ${p.de || 10}h–${p.ate}h)`); continue; }
+      if (!o) { fora.push(`${p.t} (nenhum tema que ele libera vale agora)`); continue; }
+      dv.plano[p.t] = { tema: o, t: ag + k * 60000, ok: now(), tudo: true }; vai.push(`${hm(ag + k * 60000)} ${TEMA_ICO[o]} ${p.t}`); k++; }
+    L.divSet(dv); L.ev({ tipo: 'DIVULGAÇÃO: /divulga tudo agora', grupos: vai.length });
+    return L.lock(() => L.pv(['🤖 Divulgação geral agora: ' + (vai.length ? `${vai.length} grupo${vai.length > 1 ? 's' : ''}, 1 por minuto:` : 'nenhum grupo pra mandar agora.'), ...vai,
+      ...(fora.length ? ['', '⏭️ Fora: ' + fora.join(' · ')] : []), '', 'Grupo fechado: tento de novo a cada 30 min e anoto na planilha (aba Divulgação – fechados).'].join('\n'))); }
+  const AJ = '\nEx.: /divulga vit leilao agora · /divulga biludo live 18h · /divulga lima grupo 15h30\nTemas: leilao, live, grupo, lacrado. Pra passar por cima das regras do grupo, põe "mesmo assim" no fim.';
+  let s = chaveN(String(cmd).replace(/(\d{1,2}):(\d{2})/g, '$1h$2')).replace(/^divulga\s*/, ''); const forca = /\b(mesmo assim|forca|forcar)\b/.test(s); s = s.replace(/\b(mesmo assim|forcar|forca)\b/g, ' ');
+  // v0.14.13: /divulga vit ok (libera só esse grupo hoje) · /divulga vit cancelar (tira esse grupo da divulgação de hoje)
+  { const mA = s.match(/^(.+?)\s+(ok|sim|libera|liberar|cancelar|cancela|nao|tira|tirar)$/);
+    if (mA && !mA[1].split(/\s+/).some(t => TEMA_ALIAS[t])) {
+      const q2 = mA[1].trim(), acao = /^(ok|sim|libera|liberar)$/.test(mA[2]) ? 'ok' : 'cancelar', resp2 = txt => L.lock(() => L.pv('🤖 /divulga: ' + txt));
+      const ex = PARCEIROS.filter(p => chaveN(p.t) === q2 || chaveN(p.k || '') === q2), ach = ex.length ? ex : PARCEIROS.filter(p => chaveN(p.t).includes(q2) || chaveN(p.k || '').includes(q2));
+      if (ach.length !== 1) return resp2(ach.length ? `"${q2}" bate com mais de um grupo: ${ach.map(p => p.t).join(', ')}.` : `não achei parceiro com "${q2}". Parceiros: ${PARCEIROS.map(p => p.t).join(', ')}.`);
+      const p = ach[0], dv = L.divGet(), hoje = hojeKey(); if (dv.dia !== hoje) { dv.dia = hoje; dv.plano = {}; }
+      const e = dv.plano[p.t];
+      if (acao === 'cancelar') {
+        if (e && e.feito) return resp2(`o ${p.t} já recebeu o post de hoje (${String(e.feito).split(' ').pop().slice(0, 5)}); não dá pra desfazer.`);
+        dv.plano[p.t] = { ...(e || { tema: '-', t: 0 }), ok: false, desistiu: 'cancelado por você' }; { const x2 = dv.plano[p.t + SEG2]; if (x2 && !x2.feito) dv.plano[p.t + SEG2] = { ...x2, ok: false, desistiu: 'cancelado por você' }; } L.divSet(dv); L.ev({ tipo: 'DIVULGAÇÃO cancelada pelo comando', grupo: p.t });
+        return resp2(`❌ ${p.t} fora da divulgação de hoje. Amanhã ele volta na prévia.`); }
+      if (!e || e.desistiu === 'cancelado por você') {
+        if (e) { delete dv.plano[p.t]; L.divAtualizar(dv); }
+        const e2 = dv.plano[p.t]; if (!e2) { L.divSet(dv); return resp2(`o ${p.t} não tem post possível hoje (dia, horário ou tema que ele não libera).`); }
+        e2.ok = now(); L.divSet(dv); L.ev({ tipo: 'DIVULGAÇÃO liberada pelo comando', grupo: p.t });
+        return resp2(`✅ ${p.t} liberado: ${TEMA_ICO[e2.tema]} ${TEMA_NOME[e2.tema]} às ${hm(e2.t)}.`); }
+      if (e.feito) return resp2(`o ${p.t} já recebeu o post de hoje.`);
+      if (e.ok) return resp2(`o ${p.t} já estava liberado (${TEMA_NOME[e.tema]} às ${hm(e.t)}).`);
+      e.ok = now(); if (e.t < Date.now() + 2 * 60000) { const o = L.divOpcao(p, dv); if (o && o.tema === e.tema) e.t = Math.round(o.a + Math.random() * (o.b - o.a)); }
+      L.divSet(dv); L.ev({ tipo: 'DIVULGAÇÃO liberada pelo comando', grupo: p.t });
+      return resp2(`✅ ${p.t} liberado: ${TEMA_ICO[e.tema]} ${TEMA_NOME[e.tema]} às ${hm(e.t)}.`); } }
+  let tema = null, hh = null, mm = 0; const resto = [];
+  const toks = s.split(/\s+/).filter(Boolean), it = toks.map(t => !!TEMA_ALIAS[t]).lastIndexOf(true); // o tema é a ÚLTIMA palavra de tema (o nome do grupo pode ter "leilão")
+  for (const [i, t] of toks.entries()) { let m;
+    if (i === it) tema = TEMA_ALIAS[t];
+    else if (t === 'agora' || t === 'ja') hh = -1;
+    else if ((m = t.match(/^(\d{1,2})h(\d{2})?$/))) { hh = +m[1]; mm = +(m[2] || 0); }
+    else if (!/^(as|a|no|na|em|o|de|do|da|pra|para)$/.test(t)) resto.push(t); }
+  const resp = txt => L.lock(() => L.pv('🤖 /divulga: ' + txt));
+  if (!tema) return resp('faltou o tema.' + AJ);
+  const q = resto.join(' ');
+  if (!q) return resp('faltou o grupo.' + AJ);
+  const alvos = [...PARCEIROS, DIV_TESTE], exato = alvos.filter(p => chaveN(p.t) === q || chaveN(p.k || '') === q);
+  const achados = exato.length ? exato : alvos.filter(p => { const a = chaveN(p.t), k = chaveN(p.k || ''); return a.includes(q) || (k && k.includes(q)); }); // v0.14.2: sem o "q contém a chave" ("trubby x malori" achava o Trubby Cards)
+  if (achados.length !== 1) return resp((achados.length ? `"${q}" bate com mais de um grupo: ${achados.map(p => p.t).join(', ')}.` : `não achei parceiro com "${q}". Parceiros: ${PARCEIROS.map(p => p.t).join(', ')}.`) + AJ);
+  const p = achados[0], dv = L.divGet(), hoje = hojeKey(); if (dv.dia !== hoje) { dv.dia = hoje; dv.plano = {}; }
+  const falta = L.divTemaExiste(tema, dv, p); if (falta) return resp(falta + '.');
+  let t = Date.now(); if (hh !== null && hh >= 0) { const d = new Date(); d.setHours(hh, mm, 0, 0); t = d.getTime(); if (t < Date.now() - 60000) return resp('esse horário já passou.'); }
+  if (tema === 'live') { const lv = L.live(); if (t >= lv.ts) return resp('esse horário é depois do começo da live.'); }
+  const regras = [], e0 = dv.plano[p.t];
+  if (!(p.pode || '').includes(LETRA[tema])) regras.push(`o ${p.t} não libera ${TEMA_NOME[tema].toLowerCase()}`);
+  if (p.dias && !p.dias.includes(new Date(t).getDay())) regras.push(`o ${p.t} não aceita post nesse dia`);
+  const hr = new Date(t).getHours() + new Date(t).getMinutes() / 60; if ((p.de != null || p.ate != null) && (hr < (p.de || 0) || hr > (p.ate || 24))) regras.push(`o horário do ${p.t} é ${p.de || 10}h–${String(p.ate || 21.5).replace('.5', 'h30')}${String(p.ate || 21.5).includes('.') ? '' : 'h'}`); // v0.14.8: só bloqueia se o GRUPO tem horário próprio (10h–21h30 é só o padrão do automático)
+  if (e0 && e0.feito) regras.push(`o ${p.t} já recebeu o post de hoje (${String(e0.feito).split(' ').pop().slice(0, 5)}); a regra é 1 por dia`);
+  if (regras.length && !forca) return resp('não mandei, porque ' + regras.join('; ') + '.\nSe quiser mesmo assim, manda de novo com "mesmo assim" no fim.');
+  const chave = e0 && e0.feito ? p.t + ' (extra ' + hm(Date.now()) + ')' : p.t;
+  dv.plano[chave] = { tema, t, ok: now(), forcado: true, g: p.t }; L.divSet(dv); L.ev({ tipo: 'DIVULGAÇÃO forçada', grupo: p.t, tema, quando: hm(t) });
+  if ((hh === null || hh < 0) && !(W.__nucleo && W.__nucleo.parado && W.__nucleo.parado('divulga'))) { // v0.14.3: agora = posta já, sem esperar o ciclo
+    const res = await L.divPostar(chave), d2 = L.divGet(), e2 = d2.plano[chave] || {};
+    return resp(e2.feito ? `✅ ${TEMA_ICO[tema]} ${TEMA_NOME[tema]} postado no ${p.t} agora (${String(e2.feito).split(' ').pop().slice(0, 5)}).` + (regras.length ? '\n⚠️ Passei por cima: ' + regras.join('; ') + '.' : '')
+      : `❌ Não consegui postar no ${p.t} agora (${res || e2.desistiu || 'erro'}). ` + (e2.desistiu ? 'Desisti.' : 'Tento de novo em 10 min.')); }
+  return resp(`✅ ${TEMA_ICO[tema]} ${TEMA_NOME[tema]} no ${p.t} ${hh === null || hh < 0 ? 'agora (no próximo ciclo)' : 'às ' + hm(t)}. Não precisa de /divulga ok.` + (regras.length ? '\n⚠️ Passando por cima: ' + regras.join('; ') + '.' : '') + (W.__nucleo && W.__nucleo.parado && W.__nucleo.parado('divulga') ? '\n⏸️ A divulgação está pausada: só sai depois do /volta divulga.' : '')); };
+// /live [quando] [hora] no seu chat · /live cancela
+// v0.14.14: /parceiros → lista os grupos parceiros e o que cada um libera
+L.parcCmdTick = async () => {
+  const linhas = L.previaSelf(), cmd = linhas.find(t => /^\/parceiros?\s*$/i.test(t)); if (!cmd) return null;
+  const sig = cmd + ' @' + (linhas.find(t => /^\d{1,2}:\d{2}$/.test(t)) || '');
+  if (sig === localStorage.malori_parc_cmdult) return null; localStorage.malori_parc_cmdult = sig; L.ev({ tipo: 'COMANDO', cmd });
+  const DS = ['dom', 'seg', 'ter', 'qua', 'qui', 'sex', 'sáb'], hh = h => String(Math.floor(h)) + 'h' + (h % 1 ? String(Math.round((h % 1) * 60)).padStart(2, '0') : '');
+  const dias = d => { if (!d) return 'todo dia'; const o = d.slice().sort((a, b) => a - b); const seq = o.every((x, i) => !i || x === o[i - 1] + 1); return seq && o.length > 2 ? DS[o[0]] + '–' + DS[o[o.length - 1]] : o.map(x => DS[x]).join(', '); };
+  const dv = L.divGet(), hoje = dv.dia === hojeKey() ? dv.plano || {} : {};
+  const linhasP = PARCEIROS.map(p => { const lib = TEMAS.filter(t => (p.pode || '').includes(LETRA[t])).map(t => TEMA_ICO[t] + ' ' + TEMA_NOME[t].toLowerCase() + ((p.semana || '').includes(LETRA[t]) ? ' (1x/sem)' : '')).join(' · ');
+    const e = hoje[p.t], st = !e ? '' : e.feito ? ' ✅ hoje: postado' : e.desistiu ? ` ❌ hoje: ${e.desistiu}` : e.ok ? ` ⏰ hoje: ${TEMA_NOME[e.tema] || e.tema} ${hm(e.t)}` : ` ⏳ hoje: esperando liberar`;
+    return `• *${p.t}* (${p.k})\n   ${lib || 'nada liberado'}\n   📅 ${dias(p.dias)} · 🕒 ${hh(p.de || 10)}–${hh(p.ate || 21.5)} · 1 post/dia${st}`; });
+  return L.lock(() => L.pv([`🤖 *Parceiros da divulgação* (${PARCEIROS.length})`, '', ...linhasP, '',
+    'Entre parênteses: a palavra que o script procura no nome do grupo (use ela no /divulga, ex.: /divulga vit cancelar).',
+    'Ordem do tema do dia: leilão > live > nosso grupo > lacrados.'].join('\n'))); };
+L.liveCmdTick = async () => {
+  const linhas = L.previaSelf(), cmd = linhas.find(t => /^\/live\b/i.test(t)); if (!cmd) return null;
+  const sig = cmd + ' @' + (linhas.find(t => /^\d{1,2}:\d{2}$/.test(t)) || '');
+  if (sig === localStorage.malori_live_cmdult) return null; localStorage.malori_live_cmdult = sig; L.ev({ tipo: 'COMANDO', cmd });
+  const toks = chaveN(cmd).replace(/^live\s*/, '').split(/\s+/).filter(Boolean);
+  if (toks.some(t => /^(cancela|cancelar|cancelada|nao|desmarca)$/.test(t))) { const tinha = L.live(); delete localStorage.malori_live;
+    const dv = L.divGet(); for (const g in dv.plano || {}) if (dv.plano[g].tema === 'live' && !dv.plano[g].feito) delete dv.plano[g]; L.divSet(dv);
+    return L.lock(() => L.pv(tinha ? '🤖 Live desmarcada. Não vou divulgar live.' : '🤖 Não tinha live marcada.')); }
+  let diaOff = null, wd = null, dt = null, hh = null, mm = 0;
+  const raw = String(cmd).toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/^\s*\/live\s*/, '').split(/\s+/).filter(Boolean);
+  for (let t of raw) { t = t.replace(/-feira$/, '').replace(/[.,;]$/, ''); let m;
+    if (t === 'hoje') diaOff = 0; else if (t === 'amanha') diaOff = 1; else if (t in DIA_N) wd = DIA_N[t];
+    else if ((m = t.match(/^(\d{1,2})\/(\d{1,2})(?:\/(\d{2,4}))?$/))) dt = new Date(m[3] ? (+m[3] < 100 ? 2000 + +m[3] : +m[3]) : new Date().getFullYear(), +m[2] - 1, +m[1]);
+    else if ((m = t.match(/^(\d{1,2})(?:h|:)(\d{2})?$/))) { hh = +m[1]; mm = +(m[2] || 0); }
+    else if (t !== 'as' && t !== 'a' && t !== 'de') return L.lock(() => L.pv(`🤖 /live: não entendi "${t}". Ex.: /live hoje 20h · /live sexta 19h30 · /live 05/12 20h · /live cancela`)); }
+  if (hh === null) return L.lock(() => L.pv('🤖 /live: falta a hora. Ex.: /live hoje 20h · /live sexta 19h30 · /live 05/12 20h'));
+  const d = dt || new Date(); if (!dt) { d.setDate(d.getDate() + (diaOff || 0)); if (wd !== null) { const off = (wd - new Date().getDay() + 7) % 7; d.setTime(Date.now()); d.setDate(d.getDate() + off); } }
+  d.setHours(hh, mm, 0, 0); if (d.getTime() <= Date.now()) return L.lock(() => L.pv('🤖 /live: esse horário já passou.'));
+  localStorage.malori_live = JSON.stringify({ ts: d.getTime(), marcada: now() });
+  const libera = PARCEIROS.filter(p => (p.pode || '').includes('v')).map(p => p.t);
+  return L.lock(() => L.pv(`🤖 🔴 Live marcada: ${fmtDia(d.getTime())}.\nNo dia, a divulgação sai entre ${hm(d.getTime() - 2 * 3600000)} e ${hm(d.getTime() - 3600000)} nos grupos que liberam live (${libera.join(', ')}), dentro do horário de cada um e se não tiver leilão pra divulgar. Libera sozinho 30 min depois da prévia (ou /divulga cancelar).\nPra desmarcar: /live cancela`)); };
+
+// ---------- leitura das enquetes ----------
+const val = s => { const m = String(s).match(/R\$\s*([\d.]+(?:,\d+)?)/); return m ? parseFloat(m[1].replace(/\./g, '').replace(',', '.')) : null; };
+L.isPollRow = r => r.querySelectorAll('input').length >= 2 && /Selecione|Mostrar votos/.test(r.innerText);
+L.cardOf = r => { const m = r.innerText.match(/LEIL[ÃA]O #(\d+) · CARTA (\d+)/i); return m && +m[1] === L.cfg().n ? +m[2] : null; };
+L.rowOf = k => [...document.querySelectorAll('#main [role=row]')].filter(L.isPollRow).find(x => L.cardOf(x) === k);
+L.bubble = r => { const ls = r.innerText.split('\n').map(x => x.trim()).filter(Boolean); const c = {}; for (let i = 0; i < ls.length - 1; i++) { if (/^R\$/.test(ls[i]) && /^\d+$/.test(ls[i + 1])) c[val(ls[i])] = +ls[i + 1]; } return c; };
+// "Hoje às 19:27" / "Ontem às 08:10" / "17/11/2026 às 10:00" / dia da semana ("terça-feira às 10:00")
+const DIAS = ['domingo', 'segunda', 'terça', 'quarta', 'quinta', 'sexta', 'sábado'];
+L.quando = (q, ref) => {
+  const s = String(q || '').toLowerCase();
+  const hm = s.match(/(\d{1,2}):(\d{2})/); if (!hm) return null;
+  const d = new Date(ref || Date.now());
+  const m = s.match(/(\d{2})\/(\d{2})\/(\d{4})/);
+  if (m) d.setFullYear(+m[3], +m[2] - 1, +m[1]);
+  else if (/ontem/.test(s)) d.setDate(d.getDate() - 1);
+  else if (!/hoje/.test(s)) { const w = DIAS.findIndex(x => s.startsWith(x)); if (w < 0) return null; let back = (d.getDay() - w + 7) % 7; if (!back) back = 7; d.setDate(d.getDate() - back); }
+  d.setHours(+hm[1], +hm[2], 0, 0); return d.getTime();
+};
+// v0.2: só aceita o painel se for da carta certa (antes lia o painel da carta anterior ainda aberto)
+L.readPanel = async (row, k) => {
+  await L.closePanel();
+  const btnTxt = [...row.querySelectorAll('*')].filter(e => e.innerText && e.innerText.trim() === 'Mostrar votos').pop();
+  if (!btnTxt) return null;
+  (btnTxt.closest('button,[role=button]') || btnTxt).click();
+  const re = new RegExp('CARTA ' + k + ' –'); let p = null;
+  const achou = await wait(() => { const h = L.panelHdr(); if (!h) return null; let q = h; for (let i = 0; i < 8 && q && !/membros? vot/.test(q.innerText); i++) q = q.parentElement; if (q && re.test(q.innerText)) { p = q; return true; } return null; }, 6000);
+  if (!achou) { await L.closePanel(); return null; }
+  await sleep(1000);
+  const ls = p.innerText.split('\n').map(x => x.trim()).filter(Boolean);
+  const i0 = ls.findIndex(x => /membros? vot/.test(x));
+  const out = {}; let cur = null, last = null;
+  for (const x of ls.slice(i0 + 1)) {
+    if (/^R\$/.test(x)) { cur = val(x); out[cur] = out[cur] || []; last = null; continue; }
+    if (cur === null || /^\d+ votos?$/.test(x)) continue;
+    if (/^(Hoje|Ontem|\d{2}\/\d{2}\/\d{4}|(domingo|segunda|terça|quarta|quinta|sexta|sábado))/i.test(x) && last) { last.quando = x; continue; }
+    if (/^Ver todos/.test(x)) continue;
+    // v2.59: contato não salvo aparece como "~ Nome" + linha com o telefone; o telefone é do mesmo voto, não outro votante
+    // (antes contava 2 votos, a conferência falhava e a carta nunca era lida: arremate não saía)
+    if (last && !last.quando && /^\+?[\d\s().-]{8,}$/.test(x)) { last.tel = x; continue; }
+    last = { nome: x, quando: '' }; out[cur].push(last);
+  }
+  await L.closePanel();
+  return out;
+};
+// lê todas as cartas: devolve {carta: {nome: {v, quando, t}}} só das cartas lidas com sucesso
+// v0.2.1: só abre o painel quando a contagem de alguma opção mudou, e de qualquer jeito a cada 5 min por carta
+// v0.3: guarda também t (hora do voto em ms), pra não depender de "Hoje/Ontem" quando o log é lido em outro dia
+// v0.4: procura mais longe quando tem muitas cartas (cada carta agora tem banner + enquete)
+L.readAll = async () => {
+  const c = L.cfg(), want = L.ks(), res = {};
+  const sc = L.scroller(); if (!sc) return res;
+  const lg = L.log(); L.bubs = L.bubs || lg.bubs || {}; L.full = L.full || {};
+  L.toBottom(); await sleep(800);
+  for (let step = 0; step < Math.max(25, want.length * 4) && Object.keys(res).length < want.length; step++) {
+    const ks = [...document.querySelectorAll('#main [role=row]')].filter(L.isPollRow).map(L.cardOf).filter(k => k && !(k in res) && want.includes(k)).reverse();
+    for (const k of ks) {
+      let ok = null, vazio = false, igual = false;
+      for (let t = 0; t < 3 && !ok && !vazio && !igual; t++) {
+        let row = L.rowOf(k); if (!row) break;
+        const b2 = L.bubble(row), total = Object.values(b2).reduce((a, b) => a + b, 0);
+        if (!Object.keys(b2).length) { row.scrollIntoView({ block: 'center' }); await sleep(800); continue; }
+        if (!total) { vazio = true; L.bubs[k] = b2; break; }
+        if (JSON.stringify(L.bubs[k]) === JSON.stringify(b2) && lg.cards && lg.cards[k] && Date.now() - (L.full[k] || 0) < 5 * 60000) { igual = true; break; }
+        row.scrollIntoView({ block: 'center' }); await sleep(500); row = L.rowOf(k) || row;
+        const pan = await L.readPanel(row, k);
+        if (!pan) { await sleep(1000); continue; }
+        const b3 = L.bubble(L.rowOf(k) || row);
+        const match = Object.keys(b3).every(v => (pan[v] || []).length === b3[v]) && Object.keys(pan).every(v => (b3[v] || 0) === pan[v].length);
+        if (match) { ok = {}; for (const v in pan) for (const p of pan[v]) ok[p.nome] = { v: +v, quando: p.quando, t: L.quando(p.quando), ...(p.tel ? { tel: p.tel } : {}) }; /* v3.29: tel */ L.bubs[k] = b3; L.full[k] = Date.now(); }
+        else await sleep(1500);
+      }
+      if (vazio) res[k] = {};
+      else if (igual) res[k] = lg.cards[k];
+      else if (ok) res[k] = ok;
+      else { const l = L.log(); l.falhas = (l.falhas || 0) + 1; L.save(l); L.ev({ tipo: 'leitura falhou (mantive o estado anterior)', carta: k }); res[k] = undefined; }
+    }
+    if (L.passouInicio()) break; // v0.10.2: não sobe além do início do leilão
+    sc.scrollTop -= 500; await sleep(400);
+  }
+  L.toBottom();
+  const l = L.log(); l.bubs = L.bubs; L.save(l);
+  return res;
+};
+
+// ---------- mensagens do vigia ----------
+L.msgArremate = (k, v, nome) => { const c = L.cfg(); return `🎉 *ARREMATADO!* 🔨\n🃏 Leilão #${c.n} · Carta ${k} — ${c.cartas[k].nome}\n💰 ${brl(v)} (lance máximo)\n🏆 Parabéns, {{@${nome}}}!`; };
+L.msgRetirado = k => { const c = L.cfg(); return `⚠️ *VOTO RETIRADO*\n🃏 Leilão #${c.n} · Carta ${k} — ${c.cartas[k].nome}\n\nRespeitem o leilão e honrem seus lances.\n🚫 Quem não seguir pode ser removido do grupo e denunciado à comunidade.\n❓ Marcou sem querer? Avise o adm do grupo.`; };
+
+// ---------- resultado (v0.3) ----------
+// arremates: log novo guarda em l.arremates; log antigo (v0.2) é reconstruído pelos eventos ARREMATE
+L.arremates = (l = L.log()) => {
+  const a = { ...(l.arremates || {}) };
+  for (const e of l.eventos || []) if (e.tipo === 'ARREMATE' && !a[e.carta]) a[e.carta] = { nome: e.nome, v: e.para, quando: e.quando || '' };
+  return a;
+};
+// estado final = última leitura feita antes do fim + votos lidos depois com hora ≤ fim (voto dado depois do fim não conta)
+L.estadoFinal = (l = L.log()) => {
+  const c = L.cfg(), fim = new Date(c.fim).getTime(), fimMin = fim - (fim % 60000), out = {};
+  const pre = (l.preFim && l.preFim.cards) || l.cards || {}, pos = l.cards || {};
+  for (const k of Object.keys(c.cartas)) {
+    const f = { ...(pre[k] || {}) };
+    for (const [nome, p] of Object.entries(pos[k] || {})) { const t = p.t || L.quando(p.quando); if (t && t <= fimMin) f[nome] = p; }
+    if (!c.teste) delete f['Você'];
+    out[k] = f;
+  }
+  return out;
+};
+L.resultado = (l = L.log()) => {
+  const c = L.cfg(), fin = L.estadoFinal(l), arr = L.arremates(l), cartas = [], semLance = [], alertas = [];
+  const tt = p => p.t || L.quando(p.quando) || Infinity;
+  for (const k of L.ks()) {
+    const card = c.cartas[k], max = L.maxDe(k), votos = Object.entries(fin[k] || {}).map(([nome, p]) => ({ nome, v: p.v, t: tt(p), quando: p.quando }));
+    votos.sort((a, b) => b.v - a.v || a.t - b.t);
+    let a = arr[k]; if (a && !c.teste && a.nome === 'Você') a = null;
+    let win = null, flag = {};
+    if (a) {
+      win = { nome: a.nome, v: a.v }; flag.arremate = true;
+      const ainda = votos.find(x => x.nome === a.nome && x.v >= max);
+      if (!ainda) flag.tirou = true;
+    } else if (votos.length) {
+      win = { nome: votos[0].nome, v: votos[0].v };
+      const top = votos.filter(x => x.v === votos[0].v);
+      if (top.length > 1) { flag.empate = true; if (top[0].t === top[1].t) { flag.mesmoMinuto = true; alertas.push(`⚠️ Carta ${k}: empate em ${brl(win.v)} no mesmo minuto (${top.map(x => quem(x.nome)).join(', ')}). Fiquei com ${quem(win.nome)}; confira no painel.`); } }
+    }
+    if (!win) { semLance.push({ k, nome: card.nome }); continue; }
+    const seg = votos.find(x => x.nome !== win.nome) || null;
+    cartas.push({ k, nome: card.nome, estado: card.estado || 'NM', cod: card.cod || '', max, comprador: win.nome, v: win.v, segundo: seg && { nome: seg.nome, v: seg.v }, ...flag });
+  }
+  const por = {};
+  for (const x of cartas) (por[x.comprador] = por[x.comprador] || []).push(x);
+  const compradores = Object.entries(por).map(([nome, cs]) => ({ nome, cartas: cs, total: Math.round(cs.reduce((s, x) => s + x.v, 0) * 100) / 100 }))
+    .sort((a, b) => b.total - a.total);
+  return { n: c.n, teste: !!c.teste, fim: new Date(c.fim).getTime(), cartas, semLance, compradores, alertas };
+};
+
+// ---------- mensagens do fechamento ----------
+// v2.64: no grupo, só o encerramento + agradecimento (sem lista de arremates nem de sem lance — pedido do Gabriel, 06/12).
+// Quem arrematou o quê vai no seu PV (pra aprovar com /envia) e cada arrematante recebe no privado.
+L.msgEncerramento = r => {
+  const ls = [`🔨 *LEILÃO #${r.n} · ENCERRADO* 🔨`, ''];
+  if (L.log().fimAntecipado) ls.push('⚡ *Todas as cartas foram arrematadas!* Leilão encerrado antes do horário.', '');
+  ls.push('Obrigado a todos que participaram! 🙏');
+  if (r.compradores.some(b => b.nome !== 'Você')) ls.push('📩 Quem arrematou vai receber no privado as informações de pagamento e envio.');
+  ls.push('', 'Próximo leilão em breve 👀');
+  return ls.join('\n');
+};
+L.msgPagamento = (r, b) => {
+  // prazo conta do fim; se o fechamento atrasou mais de 1 dia (PC desligado), conta de hoje
+  const dias = L.cfg().prazoDias || 7, base = Date.now() - r.fim > 86400000 ? Date.now() : r.fim, prazo = dm(base + dias * 86400000), varias = b.cartas.length > 1;
+  const ls = [`Olá${primeiroNome(b.nome) ? ', ' + primeiroNome(b.nome) : ''}! 🎉 Parabéns pelo arremate no *Leilão #${r.n} da malori TCG*!`, '', `*${varias ? 'Seus arremates' : 'Seu arremate'}:*`];
+  for (const x of b.cartas) ls.push(`🃏 ${x.nome} · ${x.estado} · ${brl(x.v)}`);
+  for (const x of b.cartas.filter(x => x.tirou)) ls.push(`_Obs.: você tirou o voto da carta ${x.k} (${x.nome}) depois de arrematar, mas o arremate vale e a carta ficou pra você._`);
+  ls.push('', `*Total das cartas: ${brl(b.total)}*`, '',
+    `💳 *Pagamento:* até ${prazo} (${dias} dias)`, `• *Pix (CNPJ):* a chave vai na mensagem de baixo, sozinha, pra copiar fácil 👇`, '• Ou cartão parcelado, com a taxa por sua conta. É só pedir o link.', 'Manda o comprovante aqui depois de pagar 🙏', '',
+    '📦 *Envio:* me manda seu CEP que eu calculo o frete. Se preferir, deixo na sua *sacolinha* (já pago) e você envia depois junto com outras compras, num frete só.', '',
+    '🛒 Aproveita e dá uma olhada no site: tem mais cartas avulsas, lacrados e acessórios, e dá pra mandar junto com o seu arremate:', SITE, '',
+    'Qualquer dúvida, é só chamar. Obrigado por participar! 🔨', '', '🤖 _Mensagem automática da malori TCG_'); // v0.11.2: aviso no FIM
+  return ls.join('\n');
+};
+// uma linha por carta (inclusive sem lance, pra contar tentativas) — formato:
+// Leilão;Carta | Carta | Arrematante | Valor | Fim do leilão | 2º lance (nome) | 2º lance (valor) | Obs
+// v0.8: nome do cliente como está na aba Clientes, achado pelo número do WhatsApp de quem votou (usa a lista do script principal)
+L.clienteDe = nome => { try { const A = W.__auto; if (!A || !A.titleKey) return quem(nome);
+  const k = A.titleKey[nome] || (A.titleKeyC && A.cleanT ? A.titleKeyC[A.cleanT(nome)] : null), cl = k && A.CLIENTS && A.CLIENTS[k];
+  return cl && cl.n ? cl.n.split(' / ')[0].trim() : quem(nome); } catch (e) { return quem(nome); } };
+// v3.29: quem arrematou e não está na aba Clientes vira cliente sozinho no fechamento:
+//   nome = primeiro nome do perfil + 4 últimos dígitos (ex.: "Gabriel 2184"), contato salvo no WhatsApp com esse nome
+//   (só se ainda não estiver salvo), linha "Cliente;" pra planilha (o Apps Script põe no fim da aba Clientes).
+//   Nome esquisito (emoji, loja, apelido) → entra como "cliente 2184" e o script pergunta o nome no PV; a resposta troca o nome.
+L.clienteDe0 = L.clienteDe;
+L.clienteDe = nome => { try { const m = (L.log().fech || {}).cliNomes || {}; if (m[nome]) return m[nome]; } catch (e) {} return L.clienteDe0(nome); };
+const NOME_RUIM = /^(tcg|store|loja|cards?|cartas?|pokemon|pokémon|colecionador|collector|oficial|official|shop|games?|geek|oi|ola|olá|opa|eu|sr|sra|dr|mr|mrs|the|sim|nao|não|ok|beleza|blz|obrigad[oa]|valeu|vlw|bom|boa|pode|manda|quero|qual|tudo|bem|aqui|ai|aí|claro|certo|perfeito|show|top|legal|entendi|vou|vamos|bora|meu|minha|nome|cliente|leilao|leilão|pix|frete|envio)$/i;
+L.primeiroNome = s => { const w = (String(s || '').normalize('NFC').replace(/^[~\s]+/, '').split(/\s+/)[0] || '').replace(/[.,!:;]+$/, ''); const limpo = w.replace(/[^\p{L}'-]/gu, '');
+  if (limpo.length < 2 || limpo.length > 14 || limpo !== w || !/[aeiouáéíóúâêôãõày]/i.test(limpo) || NOME_RUIM.test(limpo) || /(store|tcg|card|shop|pok[eé]|loja|colec|game)/i.test(limpo)) return '';
+  return limpo.charAt(0).toUpperCase() + limpo.slice(1).toLowerCase(); };
+L.nomeDaResposta = t => { let s = String(t || '').trim(); if (!s || s.length > 80) return '';
+  const m = s.match(/(?:meu nome (?:é|e)|me chamo|pode (?:me )?chamar de|sou (?:o|a)|aqui (?:é|e)(?: (?:o|a))?|nome:)\s*([\p{L}'-]+)/iu); if (m) return L.primeiroNome(m[1]);
+  s = s.replace(/^(oi+|olá|ola|opa|eae|e a[ií]|boa (noite|tarde)|bom dia)[,!.\s]*/i, ''); const ws = s.split(/\s+/).filter(Boolean);
+  if (!ws.length || ws.length > 3 || /[\d?]/.test(s)) return ''; return L.primeiroNome(ws[0]); };
+L.telDe = nome => { const l = L.log(); for (const src of [l.cards, l.preFim && l.preFim.cards]) for (const k in (src || {})) { const p = src[k] && src[k][nome]; if (p && p.tel) return String(p.tel).replace(/\D/g, ''); } return ''; };
+const jLS = (k, d) => { try { return JSON.parse(localStorage[k] || '') || d; } catch (e) { return d; } };
+L.filaPlanilha = txt => { const f = jLS('malori_leilao_fila', []); f.push({ ts: Date.now() + f.length, txt }); localStorage.malori_leilao_fila = JSON.stringify(f); };
+L.lembraNovo = (tel, nome) => { const A = W.__auto, k = tel && A && A.key ? A.key(tel) : null; if (!k) return; const nv = jLS('malori_clientes_novos', {}); nv[k] = { n: nome, ts: Date.now() }; localStorage.malori_clientes_novos = JSON.stringify(nv); if (A.CLIENTS) A.CLIENTS[k] = { ...(A.CLIENTS[k] || {}), n: nome, d: false }; };
+L.cadastrarArrematantes = async r => {
+  const c = L.cfg(), A = W.__auto, H = U.__hidetag, nota = [];
+  let l = L.log(); l.fech.cliNomes = l.fech.cliNomes || {}; l.fech.cliFeito = l.fech.cliFeito || {}; L.save(l);
+  for (const b of r.compradores) {
+    if (b.nome === 'Você' || l.fech.cliFeito[b.nome]) continue;
+    if (L.clienteDe0(b.nome) !== quem(b.nome)) { l = L.log(); l.fech.cliFeito[b.nome] = 'já era cliente'; L.save(l); continue; }
+    let info = { tel: '', push: '', salvo: '' }; try { if (H && H.membro && H.ok()) info = H.membro(c.grupo, b.nome); } catch (e) { L.ev({ tipo: 'cadastro: membro não achado', nome: b.nome, msg: String(e) }); }
+    const tel = info.tel || L.telDe(b.nome), fim4 = tel.slice(-4), k = tel && A && A.key ? A.key(tel) : null;
+    if (k && A.CLIENTS && A.CLIENTS[k]) { l = L.log(); l.fech.cliNomes[b.nome] = A.CLIENTS[k].n.split(' / ')[0].trim(); l.fech.cliFeito[b.nome] = 'já era cliente'; L.save(l); continue; }
+    let nome, pedir = false, contato = '';
+    if (info.salvo) { nome = info.salvo; contato = 'contato já estava salvo'; }
+    else { const pn = L.primeiroNome(info.push || b.nome); if (pn && fim4) nome = pn + ' ' + fim4; else { nome = 'cliente ' + (fim4 || String(Date.now()).slice(-4)); pedir = true; } }
+    if (!info.salvo && !pedir) { if (!tel) contato = '⚠️ sem o número, não salvei o contato'; else try { const sv = await H.salvarContato(tel, nome); contato = sv === 'salvo' ? 'contato salvo no zap' : sv; } catch (e) { contato = `⚠️ não salvei o contato (${e}): salva na mão como ${nome}`; } }
+    if (pedir) {
+      const msg = ['🤖 _Mensagem automática da malori TCG_', '', `Oi! Aqui é da malori TCG 👋 Parabéns pelo arremate no leilão #${r.n}! 🔨`, 'Pra eu salvar seu contato direitinho: qual é o seu nome? 😊'].join('\n');
+      try { if (!tel) throw 'sem número'; await H.pvMembro(c.grupo, b.nome, msg); const pd = jLS('malori_nome_pend', {}); pd[tel] = { tel, tmp: nome, voto: b.nome, ts: Date.now() }; localStorage.malori_nome_pend = JSON.stringify(pd); contato = 'perguntei o nome no PV (quando responder, troco o nome e salvo o contato)'; }
+      catch (e) { contato = `⚠️ nome esquisito e não consegui perguntar (${e}): /nome ${fim4 || 'XXXX'} Fulano`; }
+    }
+    const limpa = x => String(x == null ? '' : x).replace(/[|\n]/g, '/').trim();
+    L.filaPlanilha('Cliente;' + [nome, tel ? '+' + tel : '', b.nome, info.push, `Arrematou no leilão #${r.n}: ` + b.cartas.map(x => `${x.nome} ${brl(x.v)}`).join(', ')].map(limpa).join('|'));
+    L.lembraNovo(tel, nome);
+    l = L.log(); l.fech.cliNomes[b.nome] = nome; l.fech.cliFeito[b.nome] = contato || 'ok'; L.save(l);
+    L.ev({ tipo: 'CLIENTE NOVO', nome, voto: b.nome, contato });
+    nota.push(`👤 Cliente novo: *${nome}*${b.nome !== nome ? ` (no grupo: ${b.nome})` : ''}${tel ? ' · +' + tel : ''} — ${contato}`);
+  }
+  return nota;
+};
+// v3.30: Pix recebido — a planilha (Apps Script) lê o e-mail do Nubank, dá baixa e deixa a mensagem na aba "Pix recebidos";
+// aqui o script manda a mensagem no PV do cliente (situação "avisar") e te avisa no seu PV de tudo que precisa de olho.
+const PIX_SHEET = 'https://docs.google.com/spreadsheets/d/1Ryr9-9qtVfedK3_iVlz11IJLfQyBdJWlHYa-YsyZq0E/export?format=csv&gid=686905720';
+L.pixTick = async () => {
+  if (Date.now() - (L.pixUlt || 0) < 120000) return null; L.pixUlt = Date.now();
+  let t; try { t = await gmText(PIX_SHEET + '&t=' + Date.now()); } catch (e) { return null; }
+  if (/^\s*<!DOCTYPE|<html/i.test(t)) return null;
+  const rows = csvParse(t).slice(1).filter(r => r[9]), vistos = jLS('malori_pix_vistos', {}), H = U.__hidetag;
+  const recente = s => { const m = String(s || '').match(/(\d{1,2})\/(\d{1,2})\/(\d{2,4})/); if (!m) return false; const d = new Date((m[3].length === 2 ? 2000 : 0) + +m[3], m[2] - 1, m[1]); return Date.now() - d.getTime() < 3 * 864e5; };
+  for (const r of rows) {
+    const [quando, pagador, valor, cli, onde, sobra, sit, msg, zap, id] = r.map(x => String(x || '').trim());
+    if (/^(avisado|transfer|repasse)/i.test(sit) || !recente(quando)) continue;
+    const chave = id + '|' + (sit === 'avisar' ? 'a' : sit.slice(0, 8)); if (vistos[chave]) continue;
+    vistos[chave] = Date.now(); const ks = Object.keys(vistos); if (ks.length > 300) delete vistos[ks[0]]; localStorage.malori_pix_vistos = JSON.stringify(vistos);
+    if (sit === 'avisar') return L.lock(async () => {
+      let ok = ''; try { if (!H || !H.pvNumero) throw 'envio pelo WhatsApp não está pronto'; await H.pvNumero(zap, msg); ok = 'mandei pro cliente'; L.filaPlanilha('PixAvisado;' + id); }
+      catch (e) { ok = '⚠️ não consegui mandar (' + e + '). Mensagem pra copiar:\n\n' + msg; delete vistos[chave]; localStorage.malori_pix_vistos = JSON.stringify(vistos); }
+      L.ev({ tipo: 'PIX', cli, valor, ok: ok.slice(0, 40) });
+      await L.pv(`💰 Pix de *${pagador}* (${valor}) → *${cli}*\nBaixa: ${onde || '—'}${sobra ? `\nSobrou: ${sobra}` : ''}\n${ok}`); return 'pix: ' + cli; });
+    return L.lock(async () => {
+      const extra = /^sem dono/.test(sit) ? `\nNão sei de quem é. Na aba "Pix recebidos", escreva o cliente na coluna D (como está na aba Clientes) que eu dou baixa e aviso ele.`
+        : /^sem whats/i.test(sit) ? `\nBaixa: ${onde}\nEle está sem WhatsApp na aba Clientes. Mensagem pra mandar:\n\n${msg}` : `\n${sit}`;
+      await L.pv(`💰 Pix de *${pagador}* (${valor})${cli ? ' → *' + cli + '*' : ''}${extra}`); return 'pix: aviso'; });
+  }
+  return null;
+};
+// v3.29: resposta do nome (cliente que tinha nome esquisito) e comando /nome 1234 Fulano no seu chat
+L.nomeDefinir = async (p, pn, origem) => {
+  const H = U.__hidetag, novo = pn + ' ' + (p.tel ? p.tel.slice(-4) : String(p.tmp).split(' ').pop());
+  let contato; try { contato = p.tel ? await H.salvarContato(p.tel, novo) : 'sem número'; contato = contato === 'salvo' ? 'contato salvo no zap' : contato; } catch (e) { contato = '⚠️ não salvei o contato (' + e + ')'; }
+  L.filaPlanilha('Nome;' + [p.tmp, novo, p.tel ? '+' + p.tel : ''].join('|')); L.lembraNovo(p.tel, novo);
+  const pd = jLS('malori_nome_pend', {}); delete pd[p.tel]; localStorage.malori_nome_pend = JSON.stringify(pd);
+  L.ev({ tipo: 'NOME definido', de: p.tmp, para: novo, origem });
+  await L.pv(`👤 ${origem}: *${p.voto}* agora é *${novo}* (${contato}). Troquei "${p.tmp}" por "${novo}" na planilha.`); return 'nome: ' + novo;
+};
+L.nomeTick = async () => {
+  const pv = L.previaSelf ? L.previaSelf() : [], cmd = pv.find(x => /^\s*\/nome\b/i.test(x));
+  if (cmd) { const sig = cmd + '@' + (pv.find(x => /^\d{1,2}:\d{2}$/.test(x)) || ''); if (sig !== localStorage.malori_nome_sig) { localStorage.malori_nome_sig = sig; L.ev({ tipo: 'COMANDO', cmd });
+    const m = cmd.match(/^\s*\/nome\s+(\d{4})\s+(.+)$/i), pd = jLS('malori_nome_pend', {});
+    const lista = Object.values(pd).map(p => `• ${p.tmp} (${p.voto})`).join('\n') || '• ninguém esperando nome';
+    if (!m) return L.lock(async () => { await L.pv('🤖 */nome 1234 Fulano* · dá o nome do cliente novo que entrou como "cliente 1234" (salva o contato e troca na planilha).\nEsperando nome:\n' + lista); return 'nome: ajuda'; });
+    const p = Object.values(pd).find(x => (x.tel || '').endsWith(m[1]) || String(x.tmp).endsWith(m[1])), pn = L.primeiroNome(m[2]) || (m[2].trim().charAt(0).toUpperCase() + m[2].trim().slice(1));
+    if (!p) return L.lock(async () => { await L.pv(`🤖 /nome: ninguém com final ${m[1]} esperando nome.\n` + lista); return 'nome: não achei'; });
+    return L.lock(() => L.nomeDefinir(p, pn, 'Pelo /nome')); } }
+  const pd = jLS('malori_nome_pend', {}), ps = Object.values(pd); if (!ps.length || Date.now() - (L.nomeUlt || 0) < 60000) return null; L.nomeUlt = Date.now();
+  const H = U.__hidetag; if (!H || !H.respostasDe || !H.ok()) return null;
+  for (const p of ps) {
+    if (Date.now() - p.ts > 3 * 864e5) { delete pd[p.tel]; localStorage.malori_nome_pend = JSON.stringify(pd); return L.lock(async () => { await L.pv(`👤 *${p.voto}* não respondeu o nome em 3 dias. Continua como "${p.tmp}". Se souber: /nome ${p.tel.slice(-4)} Fulano`); return 'nome: expirou'; }); }
+    let msgs = []; try { msgs = H.respostasDe(p.tel, p.ts); } catch (e) { continue; }
+    for (const t of msgs) { const pn = L.nomeDaResposta(t); if (pn) return L.lock(() => L.nomeDefinir(p, pn, `Respondeu "${t.slice(0, 60)}"`)); }
+  }
+  return null;
+};
+// formato (v0.8): N;k | Carta | Cliente | Valor | Fim | 2º nome | 2º valor | Obs | Código | Estado | Idioma | Lance inicial | Nome no WhatsApp
+// (as 8 primeiras continuam iguais; a aba "Leilões" lê todas)
+L.linhasPlanilha = r => {
+  const c = L.cfg(), fim = dmy(r.fim), limpa = s => String(s == null ? '' : s).replace(/[|\n]/g, '/').trim(), out = [];
+  const extra = k => { const cd = c.cartas[k] || {}, o = L.opcoes(k) || []; return [L.partes(k)[1], cd.estado || 'NM', cd.idioma || 'PT', o.length ? num(o[0]) : '']; };
+  for (const x of r.cartas) {
+    const obs = [x.arremate && 'arremate', x.tirou && 'tirou o voto depois do arremate', x.empate && 'empate (levou quem votou primeiro)', x.mesmoMinuto && 'empate no mesmo minuto: conferir'].filter(Boolean).join('; ');
+    out.push([`${r.n};${x.k}`, x.nome, L.clienteDe(x.comprador), num(x.v), fim, x.segundo ? L.clienteDe(x.segundo.nome) : '', x.segundo ? num(x.segundo.v) : '', obs, ...extra(x.k), quem(x.comprador), (c.cartas[x.k] || {}).dono || ''].map(limpa).join('|'));
+  }
+  for (const s of r.semLance) out.push([`${r.n};${s.k}`, s.nome, 'SEM LANCE', '', fim, '', '', '', ...extra(s.k), '', (c.cartas[s.k] || {}).dono || ''].map(limpa).join('|'));
+  return out;
+};
+L.previa = () => { const r = L.resultado(); return { resultado: r, grupo: L.semMarcas(L.msgEncerramento(r)), pagamentos: r.compradores.filter(b => b.nome !== 'Você').map(b => L.msgPagamento(r, b)), planilha: r.teste ? '(teste: nada vai pra planilha)' : L.linhasPlanilha(r) }; };
+
+// ---------- fechamento ----------
+// cada etapa marca l.fech.* — se cair no meio, rodar de novo continua de onde parou sem repetir mensagens
+L.fecharCore = async () => {
+  const c = L.cfg(), r = L.resultado();
+  let l = L.log(); l.fech = l.fech || { pv: {} }; l.fech.pv = l.fech.pv || {}; l.fech.tentativas = (l.fech.tentativas || 0) + 1; l.resultado = r; L.save(l);
+  const nota = [];
+  if (!l.fech.grupo) {
+    const m = L.msgEncerramento(r);
+    try { await L.sendGroupM(m); l = L.log(); l.fech.grupo = now(); L.save(l); L.ev({ tipo: 'ENCERRAMENTO no grupo' }); nota.push('✅ Encerramento postado no grupo.'); }
+    catch (e) { L.ev({ tipo: 'ERRO encerramento grupo', msg: String(e) }); nota.push('❌ Não consegui postar o encerramento no grupo (' + e + '). Rode __leilao.fechar() de novo.'); }
+  }
+  if (!r.teste && !l.fech.clientes) { // v3.29: arrematante vira cliente (antes da planilha, pra linha já ir com o nome novo)
+    try { const nc = await L.cadastrarArrematantes(r); nota.push(...nc); l = L.log(); l.fech.clientes = now(); L.save(l); }
+    catch (e) { L.ev({ tipo: 'ERRO cadastro de clientes', msg: String(e) }); nota.push('⚠️ Cadastro dos clientes novos falhou (' + e + ').'); l = L.log(); l.fech.clientes = 'erro'; L.save(l); }
+  }
+  const direto = c.pvDireto || (c.auto && L.auto().pvDireto), pagantes = r.compradores.filter(b => b.nome !== 'Você');
+  // v0.5.4: envio direto só depois do "/envia N" do Gabriel (ele recebe antes a lista de quem arrematou o quê)
+  if (direto && pagantes.length && !l.fech.pagAprovado) {
+    if (!l.fech.pagPedido) {
+      const ok = await L.pv(L.msgAprovarPagamentos(r));
+      if (ok) { l = L.log(); l.fech.pagPedido = now(); l.fech.pagPedidoTs = Date.now(); L.save(l); nota.push(`⏸️ Mensagens de pagamento esperando seu /envia ${c.n}.`); }
+      else nota.push('❌ Não consegui te mandar a lista de arrematantes pra aprovar (tento de novo).');
+    }
+  } else for (const b of r.compradores) {
+    if (b.nome === 'Você' || L.log().fech.pv[b.nome]) continue;
+    const m = L.msgPagamento(r, b);
+    let ok = false, como = '';
+    if (direto) { ok = await L.pvPara(b.nome, m); como = 'mandada no PV dele'; }
+    if (!ok) { ok = await L.pv(`📝 Rascunho para *${b.nome}* (${brl(b.total)}) — copie e mande no PV dele:\n\n` + m); como = direto ? 'não achei o chat dele; rascunho no seu PV' : 'rascunho no seu PV'; }
+    if (ok) { l = L.log(); l.fech.pv[b.nome] = como; L.save(l); }
+    nota.push(`${ok ? '✅' : '❌'} ${b.nome} — ${brl(b.total)}: ${ok ? como : 'falhou (rode __leilao.fechar() de novo)'}`);
+  }
+  if (!l.fech.planilha) {
+    if (r.teste) { l = L.log(); l.fech.planilha = 'teste'; L.save(l); nota.push('🧪 Leilão de teste: nada lançado na planilha.'); }
+    else {
+      let fila = []; try { fila = JSON.parse(localStorage.malori_leilao_fila || '[]'); } catch (e) {}
+      const linhas = L.linhasPlanilha(r);
+      linhas.forEach((txt, i) => fila.push({ ts: Date.now() + i, txt }));
+      localStorage.malori_leilao_fila = JSON.stringify(fila);
+      l = L.log(); l.fech.planilha = now(); L.save(l);
+      nota.push(`📊 ${linhas.length} linha${linhas.length > 1 ? 's' : ''} na fila da planilha` + (localStorage.malori_leilao_form ? ' (o script de Status envia).' : ' — ⚠️ form da planilha não configurado (malori_leilao_form).'));
+    }
+  }
+  l = L.log();
+  const tudo = l.fech.grupo && l.fech.planilha && (r.compradores.every(b => b.nome === 'Você' || l.fech.pv[b.nome]) || (l.fech.pagPedido && !l.fech.pagAprovado));
+  if (tudo && !l.fech.ok) { l.fech.ok = now(); L.save(l); L.registrarHist(r); }
+  if (nota.length || r.alertas.length) await L.pv(`🤖 Fechamento do leilão #${c.n}${r.teste ? ' (TESTE)' : ''}\n` + [...r.alertas, ...nota].join('\n') + (tudo ? '\n\nFalta só: reabrir o grupo (manual).' : ''));
+  return tudo ? 'fechado' : 'fechamento incompleto';
+};
+L.msgAprovarPagamentos = r => {
+  const ls = [`🤖 Leilão #${r.n}${r.teste ? ' (TESTE)' : ''} encerrado. Quem arrematou o quê (ainda NÃO mandei nada pra eles):`, ''];
+  for (const b of r.compradores.filter(b => b.nome !== 'Você')) {
+    ls.push(`👤 *${b.nome}* — ${b.cartas.length} carta${b.cartas.length > 1 ? 's' : ''} · *${brl(b.total)}*`);
+    for (const x of b.cartas) ls.push(`• Carta ${x.k} · ${x.nome} — ${brl(x.v)}${x.arremate ? ' ⚡' : ''}${x.tirou ? ' (tirou o voto depois do arremate)' : ''}${x.empate ? ' (empate: votou primeiro)' : ''}`);
+    ls.push('');
+  }
+  if (r.semLance.length) ls.push('🃏 Sem lance: ' + r.semLance.map(s => `carta ${s.k}`).join(', '), '');
+  ls.push(`✅ Pra eu mandar a mensagem de pagamento no PV de cada um, responde aqui: /envia ${r.n}`);
+  return ls.join('\n');
+};
+// depois do /envia N: manda direto no PV de cada arrematante (se não achar o chat, rascunho no seu PV)
+L.mandarPagamentos = async () => {
+  const l0 = L.log(), r = l0.resultado || L.resultado(), nota = [];
+  for (const b of r.compradores) {
+    if (b.nome === 'Você' || (L.log().fech.pv || {})[b.nome]) continue;
+    const m = L.msgPagamento(r, b);
+    let ok = await L.pvPara(b.nome, m), como = 'mandada no PV dele';
+    if (!ok) { ok = await L.pv(`📝 Rascunho para *${b.nome}* (${brl(b.total)}) — não achei o chat dele, copie e mande:\n\n` + m); como = 'não achei o chat dele; rascunho no seu PV'; }
+    if (ok) { const l = L.log(); l.fech.pv[b.nome] = como; L.save(l); }
+    nota.push(`${ok ? '✅' : '❌'} ${b.nome} — ${brl(b.total)}: ${ok ? como : 'falhou'}`);
+  }
+  await L.pv(`🤖 Pagamentos do leilão #${r.n}:\n` + nota.join('\n'));
+  return 'pagamentos enviados';
+};
+// v0.8.1: se o comando não está na prévia (outra mensagem chegou depois), abre o seu chat e procura nas mensagens desde 'desde'
+L.cmdNoChat = async (re, desde) => {
+  const c = L.cfg(); await L.closePanel();
+  try {
+    if (!await L.openChat('Gabriel Malanzuk', 'Gabriel Malanzuk') || !header().includes('(você)')) return false;
+    await sleep(1500); L.toBottom(); await sleep(600);
+    return [...document.querySelectorAll('#main [role=row]')].slice(-40).some(r => { const t = [...r.querySelectorAll('span.selectable-text')].map(x => x.innerText).join(' ').trim(), tm = rowTime(r); return re.test(t) && (!tm || tm >= desde - 60000); });
+  } catch (e) { return false; }
+  finally { await L.openChat(c.grupo, c.gchk); }
+};
+L.achouEnvia = n => { const re = new RegExp(`^\\s*/envia\\s*#?${n}\\s*$`, 'i'); return L.previaSelf().some(t => re.test(t)); };
+L.fechar = async () => {
+  if (L.running) return 'vigia rodando agora, tente em alguns segundos';
+  if (!await wait(() => !L.busyOthers(), 60000)) return 'outro script ocupado';
+  if (Date.now() < new Date(L.cfg().fim).getTime()) return 'o leilão ainda não terminou';
+  ms.busy = true; L.running = true;
+  try { const l = L.log(); if (!l.encerrado) { l.encerrado = now(); L.save(l); } return await L.fecharCore(); }
+  finally { await L.closePanel(); ms.busy = false; L.running = false; }
+};
+
+// ---------- ciclo ----------
+// v0.2.2: durante o leilão a Caça Pokémon não aparece sozinha (empurra a próxima aparição pra 30 min depois do fim
+// e trava a aparição por movimento). /spawnpkm do dono continua funcionando.
+// v0.4: a trava começa 30 min antes do início (pra Caça não aparecer no meio da postagem).
+L.bloqueiaCaca = () => {
+  try {
+    const c = L.cfg(), fim = new Date(c.fim).getTime(), ini = c.inicio ? new Date(c.inicio).getTime() - 30 * 60000 : 0, agora = Date.now();
+    if (agora < ini || agora >= fim || L.log().encerrado) return false;
+    const e = JSON.parse(localStorage.malori_caca_estado || 'null'); if (!e) return false;
+    let mud = false;
+    if (e.proximo < fim + 30 * 60000) { e.proximo = fim + 30 * 60000; mud = true; }
+    if ((e.ultima || 0) < fim - 10 * 60000) { e.ultima = fim - 10 * 60000; mud = true; }
+    if (mud) localStorage.malori_caca_estado = JSON.stringify(e);
+    return true;
+  } catch (x) { return false; }
+};
+L.busyOthers = () => ms.busy || W.__kdpkm?.on || W.__caca?.on;
+// ---------- v0.16.0 (09/12/2026): lembrete de cobrança no PV ----------
+// Lê a aba "Leilões" da planilha (publicada em CSV). Leilão = nº antes do ";" no "Item #"; fim = coluna Data.
+// No último dia do prazo (fim + prazoDias, padrão 7), a partir das 10h, manda no seu PV quem ainda não está pago
+// (Situação ≠ pago ou Falta > 0), por arrematante. 1x por leilão. Se o PC estava desligado no dia, manda até 3 dias depois ("venceu").
+// Só lembra VOCÊ; não manda nada pra cliente. Comando: /cobranca no seu chat → lista agora tudo que está em aberto.
+const CSV_LEILOES = 'https://docs.google.com/spreadsheets/d/e/2PACX-1vT4gw0G6BFki1o1M77xIMkXc3N6-ozP2y1bYqkEdIqLe6c8aOUQSTtcZtdMYBrOJb09hJpekU9CgLpH/pub?gid=1108613220&single=true&output=csv';
+const COB_KEY = 'malori_cobranca';
+L.cobrancaDados = async () => {
+  const txt = await gmText(CSV_LEILOES + '&t=' + Date.now());
+  if (/<html/i.test(txt.slice(0, 300))) throw 'aba Leilões não está publicada em CSV';
+  const rows = csvParse(txt), hi = rows.findIndex(r => chaveN(r[0]) === 'data' && r.some(x => chaveN(x) === 'arrematante'));
+  if (hi < 0) throw 'aba Leilões com cabeçalho inesperado';
+  const h = rows[hi].map(x => chaveN(String(x).split('\n')[0])), ix = n => h.indexOf(n);
+  const iD = ix('data'), iI = ix('item'), iC = ix('carta'), iCod = ix('codigo'), iV = ix('valor arrematado'), iA = ix('arrematante'), iP = ix('pago'), iS = ix('situacao'), iF = ix('falta');
+  const out = [];
+  for (const r of rows.slice(hi + 1)) {
+    const item = String(r[iI] || '').trim(), m = item.match(/^#?\s*(\d+)\s*;/), d = String(r[iD] || '').match(/^(\d{1,2})\/(\d{1,2})\/(\d{2,4})/);
+    if (!m || !d || !(r[iA] || '').trim()) continue;
+    const ano = +d[3] < 100 ? 2000 + +d[3] : +d[3], fim = new Date(ano, +d[2] - 1, +d[1]).getTime();
+    const sit = chaveN(r[iS] || ''), falta = iF < 0 ? null : dinheiro(r[iF]), valor = dinheiro(r[iV]) || 0, pago = dinheiro(r[iP]) || 0;
+    const aberto = falta != null ? falta > 0.009 : (sit !== 'pago' && pago < valor - 0.009);
+    out.push({ n: +m[1], item, fim, carta: [(r[iC] || '').trim(), (r[iCod] || '').trim()].filter(Boolean).join(' '), quem: (r[iA] || '').replace(/^~\s*/, '').trim(), valor, falta: falta != null ? falta : valor - pago, aberto });
+  }
+  return out;
+};
+L.cobrancaTexto = (linhas, titulo) => {
+  const porQuem = {}; for (const x of linhas) (porQuem[x.quem] = porQuem[x.quem] || []).push(x);
+  const total = linhas.reduce((s, x) => s + x.falta, 0);
+  const ord = Object.entries(porQuem).sort((a, b) => b[1].reduce((s, x) => s + x.falta, 0) - a[1].reduce((s, x) => s + x.falta, 0));
+  try { localStorage.malori_cobrar_lista = JSON.stringify({ nomes: ord.map(([q]) => q), ts: Date.now() }); } catch (e) {} // v3.12: ordem pro /cobrar N
+  return [titulo, '', ...ord.map(([q, xs], i) =>
+    `${i + 1}. *${q}* · falta ${brl(xs.reduce((s, x) => s + x.falta, 0))}\n   ` + xs.map(x => `${x.carta} (${brl(x.falta)})`).join(' · ')),
+    '', `Total em aberto: *${brl(total)}* · ${Object.keys(porQuem).length} pessoa${Object.keys(porQuem).length === 1 ? '' : 's'}.`,
+    'Quando pagarem, marca o valor na coluna J (Pago) da aba Leilões.',
+    `💬 Pra eu montar a mensagem de cobrança: /cobrar 1 (o número da lista) ou /cobrar nome · /cobrar todos. Você confere a prévia e libera com /cobrar ok.`].join('\n');
+};
+// ---------- v3.12 (14/12/2026): /cobrar → mensagem de cobrança pro cliente, com prévia no seu PV ----------
+// /cobrar · lista numerada de quem está em aberto (igual /cobranca)
+// /cobrar 2 · /cobrar mario · /cobrar todos → monta a mensagem (só o que ainda falta, de todos os leilões dele) e manda a PRÉVIA no seu PV
+// /cobrar ok → manda no privado do cliente (número da aba Clientes; se não tiver, pelo grupo) + a chave Pix numa mensagem separada
+// /cobrar cancela → descarta a prévia. Nada vai pro cliente sem o seu /cobrar ok.
+const COBRAR_ENV = 'malori_cobrar_env';
+L.msgCobrar = (quem, xs) => {
+  const dias = L.cfg().prazoDias || 7, hoje0 = new Date(); hoje0.setHours(0, 0, 0, 0);
+  const Pn = primeiroNome(quem), porN = {}; for (const x of xs) (porN[x.n] = porN[x.n] || []).push(x);
+  const ns = Object.keys(porN).sort((a, b) => a - b), total = Math.round(xs.reduce((s, x) => s + x.falta, 0) * 100) / 100;
+  const ls = [`Oi${Pn ? ', ' + Pn : ''}! Tudo bem? 😊`, `Passando pra lembrar do pagamento ${ns.length > 1 ? 'dos leilões' : 'do leilão'} da malori TCG:`];
+  for (const n of ns) {
+    const ys = porN[n], prazo = new Date(Math.max(...ys.map(x => x.fim)) + dias * 864e5); prazo.setHours(0, 0, 0, 0);
+    const at = Math.round((hoje0 - prazo) / 864e5);
+    ls.push('', `🔨 *Leilão #${n}* · ${at > 0 ? 'o prazo venceu em ' + dm(prazo.getTime()) : at === 0 ? 'o prazo termina HOJE (' + dm(prazo.getTime()) + ')' : 'prazo até ' + dm(prazo.getTime())}`);
+    for (const x of ys) ls.push(`🃏 ${x.carta} · ${brl(x.falta)}${x.falta < x.valor - 0.009 ? ' (falta)' : ''}`);
+  }
+  ls.push('', `*Total: ${brl(total)}*`, '', '• *Pix (CNPJ):* a chave vai na mensagem de baixo, sozinha, pra copiar fácil 👇', '• Ou cartão parcelado, com a taxa por sua conta. É só pedir o link.', 'Manda o comprovante aqui depois de pagar 🙏', '',
+    '📦 Depois de pago, eu envio (me passa o CEP pro frete) ou deixo guardado na sua *sacolinha* pra mandar junto com outras compras.', '',
+    'Qualquer coisa, é só chamar. Obrigado! 🙏', '', '🤖 _Mensagem automática da malori TCG_');
+  return ls.join('\n');
+};
+// manda no privado: 1º pelo número da aba Clientes; se não tiver número, pelo grupo do leilão (nome no WhatsApp, sem o "~")
+L.cobrarEnviar = async (quem, txt) => {
+  const H = U.__hidetag, nome = String(quem).replace(/^~\s*/, '').trim();
+  let zap = ''; try { const cs = L.sfAchar(await L.sfClientes(), nome).filter(c => c.zap); if (cs.length === 1) zap = cs[0].zap; } catch (e) {}
+  if (zap && H && H.pvNumero && H.ok()) { try { await H.pvNumero(zap, txt); await sleep(1200); await H.pvNumero(zap, PIX); return 'no PV (' + zap + ')'; } catch (e) { L.ev({ tipo: 'cobrar: PV pelo número falhou', quem, msg: String(e) }); } }
+  return (await L.pvPara(nome, txt)) ? 'no PV (pelo grupo)' : '';
+};
+L.cobrarComando = async arg => {
+  const a = String(arg || '').trim();
+  if (/^(cancela|cancelar)$/i.test(a)) { delete localStorage[COBRAR_ENV]; await L.pv('🤖 Cobrança: prévia descartada, não mandei nada.'); return 'cobrar: cancelado'; }
+  if (/^ok$/i.test(a)) {
+    const pe = jL(COBRAR_ENV, null);
+    if (!pe || Date.now() - pe.ts > 6 * 3600e3) { await L.pv('🤖 Cobrança: não tem prévia esperando (manda /cobrar nome).'); return 'cobrar: nada'; }
+    delete localStorage[COBRAR_ENV]; const nota = [];
+    for (const m of pe.lista) { let como = ''; try { como = await L.cobrarEnviar(m.quem, m.txt); } catch (e) { como = ''; }
+      L.ev({ tipo: 'COBRANÇA enviada', quem: m.quem, como });
+      nota.push(como ? `✅ ${m.quem} · ${brl(m.total)} · mandei ${como}` : `❌ ${m.quem} · não achei o chat dele. Copie a prévia e mande você.`); }
+    await L.pv('🤖 Cobrança:\n' + nota.join('\n')); return 'cobrar: enviado';
+  }
+  let ls; try { ls = (await L.cobrancaDados()).filter(x => x.aberto); } catch (e) { await L.pv('🤖 Cobrança: não consegui ler a planilha (' + e + ').'); return 'cobrar: erro'; }
+  if (!ls.length) { await L.pv('🤖 Cobrança: nenhum arremate em aberto na aba Leilões. ✅'); return 'cobrar: nada'; }
+  if (!a) { await L.pv(L.cobrancaTexto(ls, '🤖 *Leilões · em aberto agora*')); return 'cobrar: lista'; }
+  const nomes = [...new Set(ls.map(x => x.quem))]; let alvo = [];
+  if (/^todos$/i.test(a)) alvo = nomes;
+  else if (/^\d+$/.test(a)) { const ord = (jL('malori_cobrar_lista', {}).nomes) || []; const q = ord[+a - 1]; if (q && nomes.includes(q)) alvo = [q]; else { await L.pv(`🤖 Cobrança: o nº ${a} não está na lista de agora. Manda /cobrar pra ver a lista atualizada.`); return 'cobrar: nº inválido'; } }
+  else { const k = semAc(a).replace(/~/g, '').trim(); alvo = nomes.filter(q => semAc(q).replace(/~/g, '').trim() === k); if (!alvo.length) alvo = nomes.filter(q => semAc(q).includes(k));
+    if (alvo.length > 1) { await L.pv(`🤖 Cobrança: "${a}" bate com ${alvo.join(', ')}. Manda o nome inteiro ou o número da lista (/cobrar).`); return 'cobrar: ambíguo'; }
+    if (!alvo.length) { await L.pv(`🤖 Cobrança: "${a}" não tem nada em aberto na aba Leilões. Manda /cobrar pra ver a lista.`); return 'cobrar: não achei'; } }
+  const lista = alvo.map(q => { const xs = ls.filter(x => x.quem === q); return { quem: q, total: Math.round(xs.reduce((s, x) => s + x.falta, 0) * 100) / 100, txt: L.msgCobrar(q, xs) }; });
+  localStorage[COBRAR_ENV] = JSON.stringify({ lista, ts: Date.now() });
+  const prev = lista.map(m => `👤 *${m.quem}* · ${brl(m.total)}\n\n${m.txt}`).join('\n\n———\n\n');
+  await L.pv(`🤖 *Prévia da cobrança* (${lista.length} mensage${lista.length > 1 ? 'ns' : 'm'}, cada uma + a chave Pix numa mensagem separada):\n\n${prev}\n\nPra mandar: /cobrar ok · pra descartar: /cobrar cancela`);
+  return 'cobrar: prévia';
+};
+// ===== v0.18.0 (10/12/2026): ETIQUETA na SuperFrete (API oficial) =====
+// /etiqueta token → abre uma caixinha pra colar o token (fica só neste navegador, nunca no GitHub).
+// /etiqueta <cliente> <valor> [pac|sedex|mini] → lê nome/endereço/CEP/CPF na aba Clientes (com o seu login do Google, sem publicar a aba),
+//   cota, e cria a etiqueta NO CARRINHO da SuperFrete com declaração de conteúdo (cartas, 1, valor). NÃO paga: você paga no site.
+//   Depois de paga, eu mando no seu PV o rastreio e o link do PDF.
+// /etiqueta caixa 2x11x16 0.1 → muda a caixa padrão (altura x largura x comprimento em cm, peso em kg).
+const SF_API = 'https://api.superfrete.com/api/v0', SF_UA = 'maloriTCG-WhatsApp/1.0';
+const SF_SHEET = 'https://docs.google.com/spreadsheets/d/1Ryr9-9qtVfedK3_iVlz11IJLfQyBdJWlHYa-YsyZq0E/export?format=csv&gid=248692430';
+const SF_FROM = { name: 'Gabriel Malanzuk Oristanio', address: 'Rua Heitor Peixoto', number: '303', district: 'Cambuci', city: 'São Paulo', state_abbr: 'SP', postal_code: '01543000' };
+const SF_SERV = { pac: 1, sedex: 2, mini: 17, minienvios: 17, minienvio: 17 }, SF_CORREIOS = '1,2,17', SF_OUTRAS = /\b(loggi|jadlog|j ?& ?t|jt express|total ?express|azul ?cargo|buslog|latam ?cargo|transportadora|pegaki)\b/i, SF_NOME = { 1: 'PAC', 2: 'SEDEX', 17: 'Mini Envios', 3: 'Jadlog', 31: 'Loggi', 33: 'J&T' };
+// v0.18.1: caixas com nome (/etiqueta caixa lacrado 10x15x20 0.5) e caixa na hora (/etiqueta fulano 300 10x15x20 0.5 ou /etiqueta fulano 300 lacrado)
+L.sfCaixas = () => { try { return JSON.parse(localStorage.malori_sf_caixas || '{}'); } catch (e) { return {}; } };
+const SF_DIM = /(\d+(?:[.,]\d+)?)\s*x\s*(\d+(?:[.,]\d+)?)\s*x\s*(\d+(?:[.,]\d+)?)\s+(\d+(?:[.,]\d+)?)\s*(kg|g)?/i;
+const sfDim = m => { const n = x => parseFloat(String(x).replace(',', '.')); let w = n(m[4]); if (/^g$/i.test(m[5] || '') || w > 30) w = w / 1000; return { height: n(m[1]), width: n(m[2]), length: n(m[3]), weight: w }; };
+L.sfCaixa = () => { try { return JSON.parse(localStorage.malori_sf_caixa || 'null') || { height: 2, width: 11, length: 16, weight: 0.1 }; } catch (e) { return { height: 2, width: 11, length: 16, weight: 0.1 }; } };
+L.sf = (met, path, body) => new Promise((res, rej) => {
+  const tk = localStorage.malori_sf_token; if (!tk) return rej('sem token (manda /etiqueta token)');
+  GM_xmlhttpRequest({ method: met, url: SF_API + path, timeout: 30000, data: body ? JSON.stringify(body) : undefined,
+    headers: { Authorization: 'Bearer ' + tk, 'User-Agent': SF_UA, 'Content-Type': 'application/json', Accept: 'application/json' },
+    onload: r => { let j = null; try { j = JSON.parse(r.responseText); } catch (e) {} r.status >= 200 && r.status < 300 ? res(j) : rej('SuperFrete ' + r.status + ': ' + String((j && (j.message || j.error || JSON.stringify(j.errors || ''))) || r.responseText || '').slice(0, 200)); },
+    onerror: () => rej('rede'), ontimeout: () => rej('timeout') }); });
+const semAc = t => String(t || '').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/\s+/g, ' ').trim();
+L.sfClientes = async () => {
+  const t = await gmText(SF_SHEET + '&t=' + Date.now());
+  if (/^\s*<!DOCTYPE|<html/i.test(t)) throw 'o Google pediu login (abre a planilha neste Chrome logado na sua conta e tenta de novo)';
+  const rows = csvParse(t), hi = rows.findIndex(r => semAc(r[0]) === 'cliente'); if (hi < 0) throw 'não achei o cabeçalho da aba Clientes';
+  return rows.slice(hi + 1).filter(r => r[0]).map(r => ({ apelido: r[0], zap: r[1], nome: r[4], end: r[5], cid: r[6], cep: r[7], cpf: r[8], obs: r[9] }));
+};
+L.sfAchar = (cs, q) => { const k = semAc(q); const ex = cs.filter(c => semAc(c.apelido) === k || semAc(c.nome) === k); if (ex.length) return ex;
+  return cs.filter(c => semAc(c.apelido).includes(k) || semAc(c.nome).includes(k)); };
+L.sfDestino = c => {
+  const fal = []; if (!c.nome) fal.push('nome completo'); if (!c.end) fal.push('endereço'); if (!c.cid) fal.push('cidade/UF'); if (!c.cep) fal.push('CEP'); if (!c.cpf) fal.push('CPF');
+  if (fal.length) throw `${c.apelido}: falta ${fal.join(', ')} na aba Clientes`;
+  const p = String(c.end).split(',').map(x => x.trim()).filter(Boolean), [cid, uf] = String(c.cid).split('/').map(x => x.trim());
+  let address = p[0], number = '', resto = p.slice(1);
+  if (resto.length && /^(\d+[a-z]?|s\/?n)$/i.test(resto[0])) { number = resto[0]; resto = resto.slice(1); }
+  const district = resto.length ? resto[resto.length - 1] : 'Centro', complement = resto.slice(0, -1).join(', ');
+  if (!uf || uf.length !== 2) throw `${c.apelido}: Cidade/UF tem que ser tipo "Nova Iguaçu/RJ" (está "${c.cid}")`;
+  return { name: c.nome, address, number, complement: complement || undefined, district, city: cid, state_abbr: uf.toUpperCase(), postal_code: String(c.cep).replace(/\D/g, ''), document: String(c.cpf).replace(/\D/g, '') };
+};
+const sfBrl = v => 'R$ ' + Number(v || 0).toFixed(2).replace('.', ',');
+L.sfPend = () => { try { return JSON.parse(localStorage.malori_sf_pend || '[]'); } catch (e) { return []; } };
+L.sfSetPend = a => { localStorage.malori_sf_pend = JSON.stringify(a.slice(-40)); };
+// v3.31: rastreio da etiqueta vai pra planilha (aba Dados do script, linha "Rastreio;cliente|código|serviço|preço"); a mesa de separação lê e põe no card + aba Vendas (uma vez por etiqueta)
+L.sfRastreioPlanilha = e => { if (!e || !e.rastreio || e.planilha === e.rastreio) return; L.filaPlanilha(`Rastreio;${e.cli}|${e.rastreio}|${e.serv || ''}|${e.preco || ''}`); e.planilha = e.rastreio; };
+// v2.98: cotação rápida pra resposta automática de envio (por enquanto só vai pro seu PV, não pro cliente)
+L.sfCotarTexto = async (cep, quem, tit, opt = {}) => {
+  // v3.03: uma mensagem só pro cliente (guardado + endereço salvo + opções de frete); caixa de lacrado se tiver lacrado na sacolinha; total da sacolinha já calculado
+  const d = String(cep || '').replace(/\D/g, ''); if (d.length !== 8) return null; if (!localStorage.malori_sf_token) return '💰 Frete: sem token da SuperFrete (manda /etiqueta token).';
+  let sac = null; if (quem) try { sac = await L.sfSacolinhaTotal(quem); } catch (e) { L.ev({ tipo: 'sacolinha: erro', msg: String(e) }); }
+  const cxs = L.sfCaixas(), temLac = !!(sac && sac.lacrados > 0), cxNome = opt.cx ? opt.cxNome : (temLac && cxs.lacrado ? 'lacrado' : ''), cx = opt.cx || (cxNome ? cxs.lacrado : L.sfCaixa());
+  try { const cot = await L.sf('POST', '/calculator', { from: { postal_code: SF_FROM.postal_code }, to: { postal_code: d }, services: SF_CORREIOS, package: cx, options: { insurance_value: null, receipt: false, own_hand: false } });
+    const ops = (Array.isArray(cot) ? cot : []).filter(o => !o.error && o.price).sort((a, b) => a.price - b.price);
+    if (!ops.length) return `💰 Frete pra ${quem || 'o cliente'} (CEP ${d.slice(0, 5)}-${d.slice(5)}): a SuperFrete não deu nenhuma opção.`;
+    const linhas = ops.map(o => `• ${SF_NOME[o.id] || o.name}: ${sfBrl(o.price)} · ${o.delivery_time || (o.delivery_range && o.delivery_range.max) || '?'} dias úteis`);
+    const cab = [`💰 *Frete pra ${quem || 'o cliente'}* · CEP ${d.slice(0, 5)}-${d.slice(5)}`,
+      `📦 Caixa: ${cxNome || 'cartas'} ${cx.height}x${cx.width}x${cx.length} cm, ${cx.weight} kg` + (temLac && !cxNome && !opt.cx ? ' ⚠️ tem lacrado na sacolinha e você não salvou caixa "lacrado" (/etiqueta caixa lacrado AxLxC peso): o valor real vai ser maior' : ''),
+      sac ? `🛍️ Sacolinha: ${sac.total > 0 ? sfBrl(sac.total) + ' (vai na declaração)' : 'nada achado nas abas'}` : '🛍️ Sacolinha: não consegui ler a planilha'];
+    if (!tit && !opt.zap) return [...cab, ...linhas].join('\n');
+    const Pn = sfPrimeiro(quem), itens = (opt.guardado && opt.guardado.length ? opt.guardado : (sac ? sac.itens : [])).slice(0, 12);
+    const txt = ['🤖 _Mensagem automática da malori TCG_', '', `Oi${Pn ? ', ' + Pn : ''}! Bora enviar 📦`,
+      ...(itens.length ? ['', '🛍️ *Vai no pacote:*', ...itens.map(x => '• ' + x)] : []),
+      ...(opt.end ? ['', '📍 *Endereço:*', String(opt.end).trim()] : []),
+      '', '🚚 *Frete:*', ...linhas, '', opt.end ? 'Me responde com o serviço que você prefere (e me avisa se o endereço mudou) que eu já gero a etiqueta 🙏' : 'Me responde com o serviço que você prefere que eu já gero a etiqueta 🙏'].join('\n');
+    localStorage.malori_sf_env = JSON.stringify({ cli: quem || tit, tit, zap: opt.zap || '', txt, cod: '', pix: false, cot: ops.map(o => ({ id: o.id, p: o.price })), cx: opt.cxArg || cxNome, ts: Date.now() });
+    return [...cab, '', '*Prévia pro cliente:*', txt.replace('🤖 _Mensagem automática da malori TCG_\n\n', ''), '', 'Pra mandar pro cliente: /frete mandar'].join('\n');
+  } catch (e) { return '💰 Frete: não consegui cotar (' + e + ').'; } };
+const sfPrimeiro = q => { const w = String(q || '').trim().split(/\s+/)[0] || ''; return /^[a-zà-ú]+$/i.test(w) ? w.charAt(0).toUpperCase() + w.slice(1).toLowerCase() : ''; };
+// v3.01: valor da declaração = soma do que está na SACOLINHA do cliente (aba Vendas sem a linha "frete" + aba Vendas Cartas), lido com o seu login do Google
+const SF_BASE = 'https://docs.google.com/spreadsheets/d/1Ryr9-9qtVfedK3_iVlz11IJLfQyBdJWlHYa-YsyZq0E/export?format=csv&gid=';
+const sfNum = v => { const t = String(v || '').replace(/[^\d,.-]/g, ''); return parseFloat(t.replace(/\./g, '').replace(',', '.')) || 0; };
+L.sfSacolinhaTotal = async apelido => {
+  const k = semAc(apelido).replace(/~/g, '').trim(), out = { total: 0, itens: [], lacrados: 0, falta: 0 }, RX = /^(sacolinha|separad[oa]|separar|embalad[oa])$/;
+  const ler = async (gid, hdr) => { const t = await gmText(SF_BASE + gid + '&t=' + Date.now()); if (/^\s*<!DOCTYPE|<html/i.test(t)) throw 'o Google pediu login'; const rows = csvParse(t), hi = rows.findIndex(hdr); return hi < 0 ? [] : rows.slice(hi + 1); };
+  const hData = r => /^data/.test(semAc(r[0])) && /cliente/.test(semAc(r[1]));
+  for (const r of await ler(614636644, hData)) { if (semAc(r[1]) !== k || !RX.test(semAc(r[9])) || /^frete$/.test(semAc(r[3])) || !r[3]) continue; const v = sfNum(r[12]), np = semAc(r[7]) !== 'pago'; out.total += v; out.lacrados++; if (np) out.falta += v; out.itens.push(`${r[4] || 1}x ${r[3]}` + (np ? ' (falta pagar)' : '')); }
+  let cli = '', ent = '', pag = ''; for (const r of await ler(1206548691, hData)) { if (r[1]) { cli = r[1]; ent = r[9]; pag = r[7]; } if (!r[3] || semAc(cli) !== k || !RX.test(semAc(ent))) continue; const v = sfNum(r[10]), np = semAc(pag) !== 'pago'; out.total += v; if (np) out.falta += v; out.itens.push('1x ' + r[3] + (np ? ' (falta pagar)' : '')); }
+  for (const r of await ler(1108613220, r => /^data/.test(semAc(r[0])) && /item/.test(semAc(r[1])))) { if (!r[2] || semAc(r[8]).replace(/~/g, '').trim() !== k) continue; const e = semAc(r[10]); if (e && !RX.test(e)) continue; out.total += sfNum(r[7]); const fl = semAc(r[12]) === 'pago' ? 0 : (r[13] !== undefined && r[13] !== '' ? sfNum(r[13]) : sfNum(r[7])); out.falta += fl; out.itens.push('1x ' + r[2] + ' (leilão' + (fl > 0 ? ', falta pagar' : '') + ')'); }
+  // v3.23: reservas (aba Reservas, status "reservado") — só pra lista do /guardado; não entram no total da declaração
+  out.reservas = []; out.totalRes = 0;
+  try { for (const r of await ler(777300, hData)) { const nome = semAc(String(r[1] || '').replace(/\(.*?\)/g, '')).replace(/~/g, '').trim();
+      if (!r[4] && !r[3] || nome !== k || semAc(r[7]) !== 'reservado') continue; const q = parseInt(r[5], 10) || 1;
+      out.totalRes += sfNum(r[6]) * q; out.reservas.push(`${q}x ${r[4] || r[3]} (reservado, falta pagar)`); } } catch (e) { L.ev({ tipo: 'reservas: erro', msg: String(e) }); }
+  out.totalRes = Math.round(out.totalRes * 100) / 100;
+  out.falta = Math.round(out.falta * 100) / 100; out.total = Math.round(out.total * 100) / 100; return out; };
+// ---------- v3.12: /frete e /etiqueta (sintaxe nova, só Correios) ----------
+L.sfAjuda = () => ['🤖 *Frete e etiqueta* (só Correios: mini, pac, sedex)', '',
+  '*Cotar*', '• /frete fulano · cota pro endereço dele (caixa e valor da sacolinha automáticos)', '• /frete 01310100 · cota só pelo CEP', '• /frete 01310100 50x30x10 1kg · com outra caixa (peso em kg ou g; vale com fulano também)', '• /frete fulano lacrado · usa uma caixa salva', '• /frete mandar · manda essa cotação pro cliente escolher', '',
+  '*Fazer a etiqueta* (fica no carrinho da SuperFrete pra você pagar)', '• /etiqueta fulano · a mais barata, valor da declaração = sacolinha dele', '• /etiqueta fulano sedex · escolhe: mini, pac ou sedex', '• /etiqueta fulano sedex 150 · com o valor da declaração na mão', '• /etiqueta fulano lacrado · usa a caixa salva com esse nome', '• /etiqueta 01310100 25x40x8 0.6kg sedex · cliente novo: eu peço os dados aqui, cadastro na planilha e faço a etiqueta', '',
+  '*Avisar o cliente*', '• /etiqueta mandar fulano · manda o rastreio (ou "etiqueta pronta" se ainda não postou)', '• /etiqueta mandar fulano cobrar · junto com o valor do frete + Pix separado (ou cobrar 25 pra outro valor)', '• sem o nome vale a última etiqueta', '',
+  '*Ajustes*', `• /etiqueta caixa 2x11x16 0.1 · caixa padrão das cartas (agora ${(c => c.height + 'x' + c.width + 'x' + c.length + ' ' + c.weight + 'kg')(L.sfCaixa())})`, '• /etiqueta caixa lacrado 10x15x20 0.5 · caixa com nome (lacrado é usada sozinha quando tem lacrado na sacolinha)', '• /etiqueta token · cola o token da SuperFrete'].join('\n');
+L.sfMandarCore = async () => {
+  let pe = null; try { pe = JSON.parse(localStorage.malori_sf_env || 'null'); } catch (x) {}
+  if (!pe || Date.now() - pe.ts > 6 * 3600e3) { await L.pv('🤖 Não tem nada esperando pra mandar. Primeiro: /frete fulano (cotação) ou /etiqueta mandar fulano.'); return 'etiqueta: nada'; }
+  try { const H = W.__hidetag; if (!H || !H.pvNumero) throw 'o envio pelo WhatsApp não está pronto (recarrega a página)';
+    const envia = t => pe.tit ? H.pvTitulo(pe.tit, t) : H.pvNumero(pe.zap, t), num = await envia(pe.txt); if (pe.pix) { await sleep(1200); await envia(PIX); }
+    let tit = pe.tit; if (!tit && H.ultChat && H.ultChat.titulo && Date.now() - H.ultChat.ts < 60000) tit = H.ultChat.titulo; // v3.17: a conversa em que acabou de mandar
+    if (!tit && pe.zap) { try { const d = String(pe.zap).replace(/\D/g, '').slice(-8), ch = (window.require || require)('WAWebCollections').Chat.getModelsArray().find(x => x.id && x.id.server !== 'g.us' && String(x.id.user || '').endsWith(d)); tit = ch && String(ch.formattedTitle || '').trim(); } catch (x) {} }
+    if (tit && pe.cot) { const ag = JSON.parse(localStorage.malori_sf_escolha || '{}'); ag[tit] = { cli: pe.cli, cot: pe.cot, cx: pe.cx || '', ts: Date.now() }; localStorage.malori_sf_escolha = JSON.stringify(ag); }
+    delete localStorage.malori_sf_env;
+    const pend = L.sfPend(), e = [...pend].reverse().find(x => semAc(x.cli) === semAc(pe.cli)); if (e && !pe.cot) { e.avisado = Date.now(); L.sfSetPend(pend); }
+    L.ev({ tipo: pe.cot ? 'FRETE: cotação enviada' : 'ETIQUETA: cliente avisado', cli: pe.cli, cod: pe.cod });
+    await L.pv(`🤖 Mandei ${pe.cot ? 'a cotação de frete' : 'o aviso da etiqueta' + (pe.pix ? ' (com o valor + Pix)' : '')} pro ${pe.cli} (${num || pe.zap || pe.tit}) ✅` + (pe.cot && !tit ? '\n⚠️ Não achei a conversa dele na lista, então não vou perceber sozinho quando ele escolher o serviço.' : '')); return 'etiqueta: enviado'; }
+  catch (x) { await L.pv('🤖 Não consegui mandar pro ' + pe.cli + ' (' + x + ').'); return 'etiqueta: erro envio'; } };
+L.sfFrete = async arg => {
+  if (!arg || /^(ajuda|help)$/i.test(arg)) return L.lock(() => L.pv(L.sfAjuda()));
+  if (/^(mandar|ok|enviar)$/i.test(arg)) return L.lock(() => L.sfMandarCore());
+  if (SF_OUTRAS.test(arg)) return L.lock(() => L.pv('🤖 Frete: a gente só trabalha com Correios (Mini Envios, PAC, SEDEX).'));
+  return L.lock(async () => {
+    try { if (!localStorage.malori_sf_token) throw 'falta o token: manda /etiqueta token';
+      // v3.24: caixa no fim do comando (50x30x10 1kg · 30x20x10 500g · 50x30x10 sem peso = 1 kg) ou nome de caixa salva
+      let ox = {}, x = arg.match(/\s+(\d+(?:[.,]\d+)?)\s*x\s*(\d+(?:[.,]\d+)?)\s*x\s*(\d+(?:[.,]\d+)?)(?:\s*cm)?(?:\s+(\d+(?:[.,]\d+)?)\s*(kg|g)?)?\s*$/i);
+      if (x) { const cx = sfDim([x[0], x[1], x[2], x[3], x[4] || '1', x[5]]); if (!(cx.height > 0 && cx.width > 0 && cx.length > 0 && cx.weight > 0)) throw 'medida inválida (use tipo 50x30x10 1kg)';
+        if (cx.weight > 30 || Math.max(cx.height, cx.width, cx.length) > 100 || cx.height + cx.width + cx.length > 200) throw `caixa ${cx.height}x${cx.width}x${cx.length} cm, ${cx.weight} kg passa do limite dos Correios (até 30 kg, 100 cm num lado, 200 cm somando os 3)`;
+        ox = { cx, cxNome: 'na hora', cxArg: `${cx.height}x${cx.width}x${cx.length} ${cx.weight}` }; arg = arg.slice(0, x.index).trim(); }
+      else { const w = arg.match(/\s+([a-zà-ú]+)\s*$/i), cs = L.sfCaixas(), t = w && w[1].toLowerCase(); if (t && cs[t]) { ox = { cx: cs[t], cxNome: t, cxArg: t }; arg = arg.slice(0, w.index).trim(); } }
+      if (!arg) throw 'faltou o cliente ou o CEP (ex.: /frete 01310100 50x30x10 1kg)';
+      const cep = arg.replace(/\D/g, ''); if (/^\d{5}-?\d{3}$/.test(arg.trim())) { const t = await L.sfCotarTexto(cep, '', null, ox); await L.pv(t || '🤖 Frete: CEP inválido.'); return 'frete: cep'; }
+      const cs = L.sfAchar(await L.sfClientes(), arg);
+      if (!cs.length) throw `não achei "${arg}" na aba Clientes (pra cotar só pelo CEP: /frete 01310100)`;
+      if (cs.length > 1) throw `"${arg}" bate com ${cs.length} clientes: ${cs.slice(0, 6).map(c => c.apelido).join(', ')}.`;
+      const c = cs[0], d = String(c.cep || '').replace(/\D/g, ''); if (d.length !== 8) throw `${c.apelido} está sem CEP na aba Clientes`;
+      const zap = String(c.zap || '').replace(/\D/g, '') ? c.zap : '', end = [c.end, c.cid, c.cep ? 'CEP ' + c.cep : ''].filter(Boolean).join(' · ');
+      const t = await L.sfCotarTexto(d, c.apelido, null, zap ? { zap, end, ...ox } : ox);
+      await L.pv(t + (zap ? '' : '\n\n(sem WhatsApp na aba Clientes: não dá pra mandar pra ele daqui)')); return 'frete: cotado';
+    } catch (e) { await L.pv('🤖 Frete: ' + e); return 'frete: erro'; } }); };
+// ---------- v3.35: /etiqueta de quem não está na aba Clientes (ou está com dado faltando) → pede os dados no seu PV, você responde ali mesmo ----------
+// Pedido em aberto: localStorage.malori_sf_novo (some quando a etiqueta sai, no "cancela" ou depois de 6 h). Lê só o que VOCÊ escrever no seu chat depois do pedido.
+const SF_NOVO = 'malori_sf_novo', soD = s => String(s || '').replace(/\D/g, '');
+const cpfVale = c => { const d = soD(c); if (d.length !== 11 || /^(\d)\1+$/.test(d)) return false; const dv = n => { let s = 0; for (let i = 0; i < n; i++) s += +d[i] * (n + 1 - i); return (s * 10 % 11) % 10; }; return dv(9) === +d[9] && dv(10) === +d[10]; };
+const foneVale = d => { d = soD(d); if (d.length >= 12 && d.startsWith('55')) d = d.slice(2); return /^[1-9][1-9](9\d{8}|[2-5]\d{7})$/.test(d) ? d : ''; };
+// v3.36: no máximo 8 s — na 1ª vez o Tampermonkey abre uma aba pedindo permissão pro site e o pedido fica pendurado até alguém clicar
+L.sfViaCep = async cep => { const d = soD(cep); if (d.length !== 8) return null; try { const j = JSON.parse(await Promise.race([gmText(`https://viacep.com.br/ws/${d}/json/`), new Promise((_, rej) => setTimeout(() => rej('sem resposta'), 8000))])); return j.erro ? { erro: true } : { rua: j.logradouro || '', bairro: j.bairro || '', cid: j.localidade || '', uf: j.uf || '' }; } catch (e) { L.ev({ tipo: 'viacep falhou', msg: String(e) }); return null; } };
+const SF_CIDUF = /^[^\d,]{2,40}?[\s\/,-]+(ac|al|ap|am|ba|ce|df|es|go|ma|mt|ms|mg|pa|pb|pr|pe|pi|rj|rn|rs|ro|rr|sc|sp|se|to)$/i; // v3.39: "Santo André sp" é cidade, não nome
+const SF_COMPL = /\b(apto?|ap|apartamento|bloco|bl|casa|fundos|torre|sala|loja|conjunto|cj|lote|andar|cobertura|sobrado)\b/i;
+const SF_RUA = /^\s*(rua|r\.|avenida|av\.?|travessa|tv\.?|estrada|estr\.?|alameda|al\.|rodovia|rod\.?|pra[cç]a|p[cç]a\.?|largo|viela|quadra|servid[aã]o)\s/i;
+const sfNumCompl = t => { const m = String(t).trim().match(/^(?:n[º°o.]*\s*|n[uú]mero:?\s*)?(\d{1,6}[a-z]?|s\/?n)(?![\d])[\s,;-]*(.*)$/i); return m ? { num: m[1], compl: m[2].replace(/[\s,;-]+$/, '') } : null; };
+// lê os dados de uma mensagem (com ou sem rótulo, em qualquer ordem) e junta em g; devolve os avisos
+L.sfLerDados = (g, texto) => {
+  const av = []; let bairroOk = false;
+  const setCpf = v => { if (cpfVale(v)) g.cpf = soD(v).replace(/(\d{3})(\d{3})(\d{3})(\d{2})/, '$1.$2.$3-$4'); else av.push('esse CPF não fecha, confere os números'); };
+  const setCep = v => { const d = soD(v); if (d.length !== 8) return av.push('o CEP tem que ter 8 números'); const f = d.slice(0, 5) + '-' + d.slice(5); if (f !== g.cep) { g.cep = f; delete g.via; } };
+  const setZap = v => { const d = foneVale(v); if (d) g.zap = '55' + d; else av.push('não entendi o WhatsApp (manda com DDD)'); };
+  const setVal = v => { let t = String(v).replace(/[^\d.,]/g, ''); if (t.includes(',')) t = t.replace(/\./g, '').replace(',', '.'); else if (/^\d{1,3}(\.\d{3})+$/.test(t)) t = t.replace(/\./g, ''); const n = parseFloat(t); if (n > 0) g.valor = n; else av.push('não entendi o valor'); };
+  const setCid = v => { const m = String(v).trim().match(/^(.+?)\s*[\/,-]\s*([a-z]{2})$/i) || (SF_CIDUF.test(String(v).trim()) && String(v).trim().match(/^(.+?)\s+([a-z]{2})$/i)); if (m) { g.cid = m[1].trim(); g.uf = m[2].toUpperCase(); } else av.push('a cidade tem que vir tipo Santo André/SP'); };
+  const setEnd = v => { let p = String(v).split(/\s*,\s*|\s+-\s+/).map(x => x.trim()).filter(Boolean); if (!p.length) return;
+    const uf = p.length > 1 && p[p.length - 1].match(/^[a-z]{2}$/i); if (uf) { const u = p.pop(), c = p.pop(); setCid(c + '/' + u); } else if (p.length > 1 && (/^[^\d]+\/\s*[a-z]{2}$/i.test(p[p.length - 1]) || (SF_CIDUF.test(p[p.length - 1]) && !SF_COMPL.test(p[p.length - 1])))) setCid(p.pop());
+    const mc = p[0].match(/^(.*?\D)\s+(\d{1,6}[a-z]?)\s+((?:apto?|ap|apartamento|bloco|bl|casa|fundos|torre|sala|loja|conjunto|cj|lote|andar|cobertura|sobrado)\b.*)$/i); // v3.39: "Rua X 81 ap 52" → rua, 81, ap 52 (antes virava nº 52)
+    if (mc) p.splice(0, 1, mc[1], mc[2], mc[3]);
+    const m0 = p[0].match(/^(.*\D)\s+(\d{1,6}[a-z]?)$/i); // "Rua X 45"
+    if (m0 && !(p[1] && sfNumCompl(p[1]))) p.splice(0, 1, m0[1], m0[2]);
+    g.rua = p.shift(); if (!p.length) return; const nc = sfNumCompl(p[0]); if (nc) { g.num = nc.num; p.shift(); if (nc.compl) p.unshift(nc.compl); }
+    const co = []; while (p.length && SF_COMPL.test(p[0])) co.push(p.shift()); if (co.length) g.compl = co.join(', ');
+    if (p.length) { g.bairro = p.pop(); bairroOk = true; if (p.length) g.compl = [g.compl, ...p].filter(Boolean).join(', '); } };
+  for (let l of String(texto || '').split(/\n|\s\|\s|;/)) {
+    l = l.replace(/^[\s•*_\-–👤🪪📮🏠📱💰]+/u, '').replace(/[*_]+/g, '').trim(); if (!l) continue;
+    const r = l.match(/^(nome(?: completo)?|cpf|cep|whats ?app|whats|zap|telefone|tel|celular|valor|n[uú]mero(?: e complemento)?|num|n[º°]|complemento|compl|bairro|cidade(?:\s*\/\s*uf)?|endere[cç]o(?: completo)?)\b\s*[:=\-]?\s*(.*)$/i);
+    if (r) { const k = semAc(r[1]), v = r[2].trim(); if (!v) continue;
+      if (/^nome/.test(k)) g.nome = v; else if (k === 'cpf') setCpf(v); else if (k === 'cep') setCep(v); else if (/^(whats|zap|tel|cel)/.test(k)) setZap(v); else if (k === 'valor') setVal(v);
+      else if (/^(num|n[º°o]?$)/.test(k)) { const nc = sfNumCompl(v); if (nc) { g.num = nc.num; if (nc.compl) g.compl = nc.compl; } else av.push('não entendi o número da casa'); }
+      else if (/^compl/.test(k)) g.compl = v; else if (k === 'bairro') g.bairro = v; else if (/^cidade/.test(k)) setCid(v); else setEnd(v);
+      continue; }
+    // sem rótulo: tira o que dá pra reconhecer e vê o que sobra
+    l = l.replace(/r\$\s*(\d[\d.,]*)/i, (_, v) => { setVal(v); return ' '; });
+    l = l.replace(/\b\d{3}\.\d{3}\.\d{3}-?\d{2}\b|\b\d{9}-\d{2}\b/, v => { setCpf(v); return ' '; });
+    l = l.replace(/(?:\bcep:?\s*)?\b\d{5}-\d{3}\b|\bcep:?\s*\d{8}\b/i, v => { setCep(v); return ' '; });
+    l = l.replace(/(?:\+?55[\s-]*)?\(?\b[1-9]\d\)?[\s-]*9?\d{4}[\s-]?\d{4}\b/, v => { const d = soD(v); if (d.length === 11 && cpfVale(d) && !/[()\s+-]/.test(v.trim())) { if (!g.cpf) { setCpf(d); return ' '; } } if (foneVale(d)) { setZap(d); return ' '; } if (d.length === 11) { setCpf(d); return ' '; } return v; });
+    l = l.replace(/^\s*\d{8}\s*$/, v => { setCep(v); return ' '; }).replace(/^\s*\d{11}\s*$/, v => { setCpf(v); return ' '; });
+    l = l.replace(/^[\s,;-]+|[\s,;-]+$/g, ''); if (!l) continue;
+    if (SF_RUA.test(l)) { setEnd(l); continue; }
+    if (/^\d+[.,]\d{2}$/.test(l)) { setVal(l); continue; }
+    const nc = sfNumCompl(l);
+    if (nc && (!nc.compl || SF_COMPL.test(nc.compl)) && !g.num && (g.falta || []).some(x => x === 'num' || x === 'rua')) { g.num = nc.num; if (nc.compl) g.compl = nc.compl; continue; }
+    if (/^\d+$/.test(l)) { if ((g.falta || []).includes('valor')) setVal(l); continue; }
+    if (SF_COMPL.test(l) && /\d|fundos|casa/i.test(l) && !g.compl) { g.compl = l; continue; }
+    if (/^[^\d]+\/\s*[a-z]{2}$/i.test(l) || (SF_CIDUF.test(l) && !SF_COMPL.test(l))) { setCid(l); continue; }
+    if (!g.nome) { // "Fulano de Tal, 45 apto 2" também vale
+      const p = l.split(/\s*,\s*/).filter(Boolean); if (/^[\p{L}' .-]{5,60}$/u.test(p[0]) && p[0].split(/\s+/).length >= 2) { g.nome = p.shift(); if (p.length) { const n2 = sfNumCompl(p.join(', ')); if (n2) { g.num = n2.num; if (n2.compl) g.compl = n2.compl; } } continue; } }
+    av.push(`não entendi "${l.slice(0, 40)}"`); }
+  return av; };
+// completa rua/bairro/cidade pelo CEP e diz o que falta
+L.sfNovoFalta = async g => {
+  if (g.cep && !g.via && !g.temEnd) { const v = await L.sfViaCep(g.cep); g.semVia = !v; if (v && !v.erro) g.via = v; else if (v && v.erro) { g.cepRuim = g.cep; delete g.cep; } }
+  const v = g.via || {}, f = [];
+  if (g.nome && !/^[\p{L}' .-]{5,60}$/u.test(g.nome) || (g.nome && g.nome.trim().split(/\s+/).length < 2)) { (g.avisos = g.avisos || []).push('preciso do nome completo (nome e sobrenome)'); delete g.nome; }
+  if (!g.nome) f.push('nome'); if (!g.cpf) f.push('cpf'); if (!g.cep) f.push('cep');
+  if (!g.temEnd) { if (!v.rua && !g.rua) f.push('rua'); if (!g.num) f.push('num'); if (!v.bairro && !g.bairro) f.push('bairro'); if (!v.cid && !g.cid) f.push('cidade'); }
+  if (!g.valor) f.push('valor');
+  g.falta = f; return f; };
+const SF_ROT = { nome: 'Nome completo:', cpf: 'CPF:', cep: 'CEP:', rua: 'Endereço: (rua, número, complemento)', num: 'Número: (e complemento)', bairro: 'Bairro:', cidade: 'Cidade: (tipo Santo André/SP)', valor: 'Valor: (da declaração)' };
+const sfNovoEnd = g => { const v = g.via || {}; return { rua: v.rua || g.rua || '', bairro: v.bairro || g.bairro || '', cid: v.cid || g.cid || '', uf: v.uf || g.uf || '' }; };
+L.sfNovoPede = async (g, topo) => {
+  const f = g.falta, e = sfNovoEnd(g), campos = f.includes('cep') ? f.filter(k => !['rua', 'bairro', 'cidade'].includes(k)) : f.filter(k => !(k === 'num' && f.includes('rua'))); // com o CEP eu acho rua, bairro e cidade
+  const ls = [topo, ...(g.cepRuim ? [`⚠️ O CEP ${g.cepRuim} não existe nos Correios.`] : []), ...(g.avisos && g.avisos.length ? ['⚠️ ' + g.avisos.join(' · ')] : [])]; delete g.cepRuim; delete g.avisos;
+  if (e.rua || e.cid) ls.push(`📍 ${g.cep || ''}: ${[e.rua, e.bairro, e.cid && e.cid + '/' + e.uf].filter(Boolean).join(', ')}`);
+  ls.push('', 'Me responde aqui com:', ...campos.map(k => '• ' + SF_ROT[k]), ...(!g.zap && !g.apelido ? ['• WhatsApp: (se tiver, com DDD)'] : []), '', 'Pode ser tudo junto ou em várias mensagens. Pra desistir: cancela', ...(g.semVia && g.cep && !g.via ? ['', '(Não consegui achar a rua pelo CEP. Se no PC tiver uma aba do Tampermonkey pedindo acesso ao viacep.com.br, clica em "Sempre permitir" que da próxima eu acho sozinho.)'] : []));
+  g.desde = Date.now(); localStorage[SF_NOVO] = JSON.stringify(g); // grava antes de mandar: resposta rápida não se perde
+  await L.pv('🤖 ' + ls.join('\n')); };
+// começa o pedido. o = { quem, c (cliente achado), serv, cx, cxNome, valor }
+L.sfNovoAbre = async (o, todos) => {
+  if (!(U.__hidetag && U.__hidetag.ok())) throw o.c ? `${o.c.apelido}: falta dado na aba Clientes` : `não achei "${o.quem}" na aba Clientes`; // sem os módulos do WhatsApp não dá pra ler a resposta
+  const c = o.c, ehCep = !c && /^\d{5}-?\d{3}$/.test(String(o.quem || '').trim());
+  const g = { ts: Date.now(), quem: ehCep ? '' : String(o.quem || ''), serv: o.serv || null, cx: o.cx || null, cxNome: o.cxNome || '', valor: o.valor || null };
+  let topo;
+  if (c) { Object.assign(g, { apelido: c.apelido, nome: c.nome || '', cpf: c.cpf || '', cep: soD(c.cep).length === 8 ? c.cep : '', zap: soD(c.zap), velho: { end: c.end || '', cid: c.cid || '', cep: c.cep || '' } });
+    if (g.zap) g.zap = foneVale(g.zap) ? '55' + foneVale(g.zap) : ''; if (g.cpf && ![11, 14].includes(soD(g.cpf).length)) g.cpf = '';
+    if (c.end && /\/\s*[a-z]{2}\s*$/i.test(c.cid || '') && g.cep) g.temEnd = true; else if (c.end) L.sfLerDados(g, 'Endereço: ' + String(c.end).replace(/\n/g, ', '));
+    g.soValor = !!(g.temEnd && g.nome && g.cpf); topo = `Etiqueta: pra fazer a do *${c.apelido}* falta coisa no cadastro.`;
+    if (g.soValor && !g.valor) topo = `Etiqueta: não achei nada guardado pro *${c.apelido}* na planilha, então preciso do valor pra declaração.`; }
+  else { if (ehCep) g.cep = soD(o.quem).replace(/(\d{5})(\d{3})/, '$1-$2');
+    const ja = ehCep ? (todos || []).filter(x => soD(x.cep) === soD(o.quem)).slice(0, 4) : [];
+    topo = `Etiqueta: não achei ${ehCep ? 'cliente com o CEP ' + g.cep : '"' + o.quem + '"'} na aba Clientes. Me passa os dados que eu cadastro e já faço a etiqueta.`;
+    if (ja.length) topo = `Etiqueta: nesse CEP já tem ${ja.map(x => x.apelido).join(', ')} (se for ele: /etiqueta ${ja[0].apelido}). Se for outra pessoa, me passa os dados que eu cadastro e já faço a etiqueta.`; }
+  await L.sfNovoFalta(g); if (!g.falta.length) return L.sfNovoFecha(g, todos);
+  await L.sfNovoPede(g, topo); return 'etiqueta: pedi os dados'; };
+// tudo certo: cadastra (fila da planilha → Apps Script) e cria a etiqueta com os dados que você acabou de mandar
+L.sfNovoFecha = async (g, todos) => {
+  const e = sfNovoEnd(g), limpa = x => String(x == null ? '' : x).replace(/[|\n]/g, '/').trim();
+  const end = g.temEnd ? g.velho.end : [e.rua, g.num, g.compl, e.bairro].map(x => String(x || '').trim()).filter(Boolean).join(', '), cid = g.temEnd ? g.velho.cid : e.cid + '/' + e.uf;
+  let nota = '', apelido = g.apelido;
+  if (!apelido) { const k8 = z => { const d = foneVale(z); return d ? d.slice(0, 2) + d.slice(-8) : ''; }, k = k8(g.zap);
+    const ja = (todos || []).find(x => (k && k8(x.zap) === k) || (soD(x.cpf).length === 11 && soD(x.cpf) === soD(g.cpf)));
+    if (ja) { apelido = ja.apelido; g.velho = { end: ja.end || '', cid: ja.cid || '', cep: ja.cep || '' }; nota = `👤 Já era cliente: *${apelido}* (mesmo ${k && k8(ja.zap) === k ? 'WhatsApp' : 'CPF'}). Completei só o que estava vazio na planilha.`; }
+    else { const pn = L.primeiroNome(g.nome) || g.nome.trim().split(/\s+/)[0]; apelido = g.quem || (g.zap ? pn + ' ' + g.zap.slice(-4) : g.nome.trim());
+      const base = apelido; for (let i = 2; (todos || []).some(x => semAc(x.apelido) === semAc(apelido)); i++) apelido = base + ' ' + i;
+      L.filaPlanilha('Cliente;' + [apelido, g.zap ? '+' + g.zap : '', '', '', 'cadastrado pelo /etiqueta'].map(limpa).join('|')); if (g.zap) L.lembraNovo(g.zap, apelido);
+      nota = `👤 Cliente novo na planilha: *${apelido}*${g.zap ? '' : ' (sem WhatsApp)'}`; } }
+  else nota = `👤 Completei o cadastro do *${apelido}* na planilha.`;
+  if (!g.soValor) L.filaPlanilha('Envio;' + [apelido, g.zap ? '+' + g.zap : '', g.nome, g.cpf, g.cep, end + ', ' + cid, SF_NOME[g.serv] || '', '', 'pelo /etiqueta'].map(limpa).join('|')); else nota = '';
+  if (g.velho && g.velho.end && !g.temEnd && (semAc(g.velho.end) !== semAc(end) || soD(g.velho.cep) !== soD(g.cep))) nota += '\n⚠️ O endereço salvo dele é diferente desse. A etiqueta saiu com o NOVO; na planilha ficou o antigo.';
+  L.ev({ tipo: 'ETIQUETA: dados recebidos no PV', cli: apelido }); delete localStorage[SF_NOVO];
+  const c = { apelido, zap: g.zap ? '+' + g.zap : '', nome: g.nome.trim(), end, cid, cep: g.cep, cpf: g.cpf };
+  try { return await L.sfCriar(c, { valor: g.valor, serv: g.serv, cx: g.cx, cxNome: g.cxNome, nota }); }
+  catch (x) { await L.pv(`🤖 Etiqueta: ${x}${nota ? '\n' + nota : ''}\nPra tentar de novo daqui a uns minutos: /etiqueta ${apelido} ${g.valor}`); return 'etiqueta: erro'; } };
+// suas mensagens no seu chat depois do pedido, menos as já lidas (acha a conversa pelo pedido que o próprio script mandou lá)
+L.sfMinhasMsgs = (desde, vistos) => { const C = (U.require || (() => null))('WAWebCollections'); if (!C || !C.Chat) return [];
+  for (const ch of C.Chat.getModelsArray()) { if (/@g\.us$/.test((ch.id && ch.id._serialized) || '') || !ch.msgs) continue;
+    const ms = ch.msgs.getModelsArray(), meu = m => m.id && m.id.fromMe && m.t * 1000 >= desde - 59000;
+    const i = ms.map(m => !!(meu(m) && /^🤖 [\s\S]*Me responde aqui com:/.test(String(m.body || '')))).indexOf(true); if (i < 0) continue;
+    const sc = W.__nucleo && W.__nucleo.selfChat && W.__nucleo.selfChat(), me = (sc && sc === ch) || (ch.contact && ch.contact.isMe) || /^Gabriel Malanzuk/.test(String(ch.formattedTitle || '')); if (!me) continue;
+    return ms.slice(i + 1).filter(m => m.id && m.id.fromMe && m.type === 'chat' && m.t * 1000 >= desde - 2000).map(m => ({ id: String(m.id.id || m.id._serialized), t: m.t * 1000, txt: String(m.body || '') })).filter(m => m.txt.trim() && !/🤖/.test(m.txt) && !/^\s*\//.test(m.txt) && !(vistos || []).includes(m.id)); }
+  return []; };
+L.sfNovoTick = async () => {
+  const g = jLS(SF_NOVO, null); if (!g || !g.desde) return null;
+  if (Date.now() - g.ts > 6 * 3600e3) { delete localStorage[SF_NOVO]; return null; }
+  let ms = []; try { ms = L.sfMinhasMsgs(g.ts, g.vistos); } catch (e) { L.ev({ tipo: 'etiqueta: não li o seu chat', msg: String(e) }); return null; }
+  if (!ms.length || Date.now() - Math.max(...ms.map(m => m.t)) < 12000) return null; // espera você terminar de mandar
+  g.vistos = [...(g.vistos || []), ...ms.map(m => m.id)];
+  return L.lock(async () => {
+    if (ms.some(m => /^\s*(cancela|cancelar|deixa|desisto)\W*$/i.test(m.txt))) { delete localStorage[SF_NOVO]; await L.pv('🤖 Etiqueta: beleza, cancelei. Não cadastrei nada.'); return 'etiqueta: cancelada'; }
+    try { const av = []; for (const m of ms) if (!/^\s*(ok|tenta de novo|de novo)\W*$/i.test(m.txt)) av.push(...L.sfLerDados(g, m.txt)); g.avisos = av;
+      await L.sfNovoFalta(g); if (g.falta.length) { await L.sfNovoPede(g, 'Etiqueta: anotei, mas ainda falta:'); return 'etiqueta: falta dado'; }
+      const todos = await L.sfClientes(); return await L.sfNovoFecha(g, todos); }
+    catch (x) { g.desde = Date.now(); localStorage[SF_NOVO] = JSON.stringify(g); await L.sfNovoPede({ ...g, falta: g.falta || [] }, 'Etiqueta: deu erro (' + x + '). Manda "ok" que eu tento de novo.'); return 'etiqueta: erro'; } }); };
+// v3.35: cria a etiqueta no carrinho (cliente já resolvido). o0 = { valor, serv, cx, cxNome, nota }
+L.sfCriar = async (c, o0) => {
+    const { valor, serv, cxNome } = o0, to = L.sfDestino(c), cx = o0.cx || L.sfCaixa();
+    const cot = await L.sf('POST', '/calculator', { from: { postal_code: SF_FROM.postal_code }, to: { postal_code: to.postal_code }, services: serv ? String(serv) : SF_CORREIOS, package: cx, options: { insurance_value: null, receipt: false, own_hand: false } });
+    const ops = (Array.isArray(cot) ? cot : []).filter(o => !o.error && o.price).sort((a, b) => a.price - b.price);
+    if (!ops.length) throw 'a SuperFrete não deu nenhum frete pra esse CEP';
+    const o = ops[0], pk = o.packages && o.packages[0], vol = pk && pk.dimensions ? { height: +pk.dimensions.height, width: +pk.dimensions.width, length: +pk.dimensions.length, weight: +pk.weight || cx.weight } : cx;
+    const cart = await L.sf('POST', '/cart', { from: SF_FROM, to, service: o.id, volumes: vol, products: [{ name: 'cartas', quantity: 1, unitary_value: valor }], options: { insurance_value: null, receipt: false, own_hand: false }, platform: 'malori TCG' });
+    const pend = L.sfPend(); pend.push({ id: cart.id, cli: c.apelido, nome: c.nome, valor, serv: SF_NOME[o.id] || o.name, preco: cart.price || o.price, ts: Date.now() }); L.sfSetPend(pend);
+    L.ev({ tipo: 'ETIQUETA no carrinho', cli: c.apelido, id: cart.id });
+    await L.pv([`🤖 *Etiqueta no carrinho da SuperFrete* ✅`, `${c.nome} (${c.apelido})`, `${to.address}${to.number ? ', ' + to.number : ''}${to.complement ? ', ' + to.complement : ''} · ${to.district} · ${to.city}/${to.state_abbr} · CEP ${c.cep}`,
+      `${SF_NOME[o.id] || o.name}: ${sfBrl(cart.price || o.price)} · prazo ${o.delivery_time || (o.delivery_range && o.delivery_range.max) || '?'} dias úteis`, `Declaração: cartas · 1 · ${sfBrl(valor)}`, `Caixa: ${cxNome || 'cartas'} ${cx.height}x${cx.width}x${cx.length} cm, ${cx.weight} kg`,
+      ops.length > 1 ? 'Outras: ' + ops.slice(1).map(x => `${SF_NOME[x.id] || x.name} ${sfBrl(x.price)}`).join(' · ') : '',
+      o0.nota || '', '', 'Falta pagar: SuperFrete → Etiquetas → carrinho. Quando pagar, eu mando o rastreio e o PDF aqui.', `Pra avisar o cliente já (rastreio vem depois): /etiqueta mandar ${c.apelido} · com o valor do frete pra ele pagar: /etiqueta mandar ${c.apelido} cobrar`].filter(x => x !== '').join('\n'));
+    return 'etiqueta: carrinho'; };
+L.sfComando = async arg => {
+    if (/^cancelar?$/i.test(arg)) { const tem = !!localStorage[SF_NOVO]; delete localStorage[SF_NOVO]; return L.lock(() => L.pv(tem ? '🤖 Etiqueta: beleza, cancelei. Não cadastrei nada.' : '🤖 Etiqueta: não tinha nada esperando dados.')); }
+    delete localStorage[SF_NOVO]; // comando novo: larga o pedido de dados anterior
+    if (/^(ajuda|help)?$/i.test(arg)) return L.lock(() => L.pv(L.sfAjuda()));
+    { const mm = arg.match(/^mandar\b\s*(.*)$/i); if (mm) { let r = mm[1].trim(); const u = L.sfPend().slice(-1)[0]; // v3.12: /etiqueta mandar [fulano] [cobrar [valor]] → manda direto
+        if (!r) { let pe = null; try { pe = JSON.parse(localStorage.malori_sf_env || 'null'); } catch (x) {} if (pe && !pe.cot && Date.now() - pe.ts < 6 * 3600e3) return L.lock(() => L.sfMandarCore()); }
+        if (!r || /^(cobrar|valor|com valor)(\s+(r\$\s*)?\d+([.,]\d{1,2})?)?$/i.test(r)) { if (!u) return L.lock(() => L.pv('🤖 Etiqueta: não achei etiqueta recente. Manda: /etiqueta mandar fulano')); r = (u.cli + ' ' + r).trim(); }
+        L.sfDireto = true; arg = 'enviar ' + r; } }
+    // v0.18.2: /etiqueta enviar <cliente> [rastreio] → monta a mensagem pro cliente com o rastreio e manda a PRÉVIA no seu PV; /etiqueta ok envia.
+    // v0.18.3: "valor" no fim → a mensagem leva o valor do frete (o preço da etiqueta, ou o número que vier depois) + chave Pix pra ele pagar
+    let argE = arg.replace(/\s+sem\s+(?:valor|frete)\s*$/i, ''), cobra = null; { const v = argE.match(/\s+(?:com\s+)?(?:valor|frete|cobrar)(?:\s+(?:r\$\s*)?(\d+(?:[.,]\d{1,2})?))?\s*$/i);
+      if (v) { cobra = v[1] ? parseFloat(v[1].replace(',', '.')) : 'etiqueta'; argE = argE.slice(0, v.index); } else argE = argE.replace(/\s+sem\s+valor\s*$/i, ''); }
+    let me = argE.match(/^enviar\s+(.+?)(?:\s+([A-Z]{2}\d{9}[A-Z]{2}|[A-Z0-9]{10,20}))?$/i);
+    if (me) return L.lock(async () => {
+      try {
+        const H = W.__hidetag; if (!H || !H.pvNumero) throw 'o envio pelo WhatsApp não está pronto (recarrega a página)';
+        const cs = L.sfAchar(await L.sfClientes(), me[1]);
+        if (!cs.length) throw `não achei "${me[1]}" na aba Clientes`;
+        if (cs.length > 1) throw `"${me[1]}" bate com ${cs.length} clientes: ${cs.slice(0, 6).map(c => c.apelido).join(', ')}.`;
+        const c = cs[0]; if (!String(c.zap || '').replace(/\D/g, '')) throw `${c.apelido} está sem WhatsApp na aba Clientes`;
+        const pend = L.sfPend(), e = [...pend].reverse().find(x => semAc(x.cli) === semAc(c.apelido));
+        let cod = me[2] ? me[2].toUpperCase() : (e && e.rastreio) || '', serv = (e && e.serv) || '';
+        if (!cod && e) { try { const i = await L.sf('GET', '/order/info/' + e.id); cod = i.tracking || ''; if (cod) { e.rastreio = cod; L.sfSetPend(pend); } } catch (x) {} } if (e && e.rastreio) { L.sfRastreioPlanilha(e); L.sfSetPend(pend); }
+        // v0.18.4: sem rastreio também vai (ex.: cobrar o frete antes de postar); a mensagem diz que o código vem depois
+        const Pn = sfPrimeiro(c.apelido) || sfPrimeiro(c.nome);
+        let vFrete = null; if (cobra === 'etiqueta') { vFrete = e && e.preco; if (!vFrete) throw 'não sei o valor da etiqueta dele: manda /etiqueta enviar ' + c.apelido + ' valor 25 (com o número)'; } else if (typeof cobra === 'number') vFrete = cobra;
+        const txt = ['🤖 _Mensagem automática da malori TCG_', '', ...(cod ? [`Oi${Pn ? ', ' + Pn : ''}! Seu pedido da malori TCG foi enviado 📦`, '', `Código de rastreio${serv ? ' (' + serv + ')' : ''}: *${cod}*`, 'Dá pra acompanhar no site ou no app dos Correios.']
+            : [`Oi${Pn ? ', ' + Pn : ''}! A etiqueta do seu pedido da malori TCG já está pronta 📦` + (serv ? ` (${serv})` : ''), 'O código de rastreio eu te mando assim que postar.']),
+          ...(vFrete ? ['', `Valor do frete: *${sfBrl(vFrete)}*`, '💳 A chave *Pix (CNPJ)* vai na mensagem de baixo, sozinha, pra copiar fácil 👇', 'Manda o comprovante aqui quando pagar 🙏'] : []), '', 'Qualquer coisa é só chamar aqui. Obrigado pela compra! 💛'].join('\n');
+        localStorage.malori_sf_env = JSON.stringify({ cli: c.apelido, zap: c.zap, txt, cod, pix: !!vFrete, ts: Date.now() });
+        if (L.sfDireto) { L.sfDireto = false; return await L.sfMandarCore(); } // v3.12: /etiqueta mandar manda direto (sem prévia)
+        await L.pv(`🤖 *Prévia pro ${c.apelido}* (${c.zap}):\n\n${txt.replace('🤖 _Mensagem automática da malori TCG_\n\n', '')}\n🤖 _Mensagem automática da malori TCG_${vFrete ? '\n\n+ mensagem separada só com a chave: ' + PIX : ''}\n\nPra mandar: /etiqueta ok`);
+        return 'etiqueta: prévia envio';
+      } catch (x) { L.sfDireto = false; await L.pv('🤖 Etiqueta: ' + x); return 'etiqueta: erro'; } });
+    if (/^(ok|mandar)$/i.test(arg)) return L.lock(() => L.sfMandarCore());
+    if (false) return L.lock(async () => {
+      let pe = null; try { pe = JSON.parse(localStorage.malori_sf_env || 'null'); } catch (x) {}
+      if (!pe || Date.now() - pe.ts > 6 * 3600e3) { await L.pv('🤖 Etiqueta: não tem mensagem esperando aprovação (manda /etiqueta enviar fulano).'); return 'etiqueta: nada'; }
+      try { const H = W.__hidetag, envia = t => pe.tit ? H.pvTitulo(pe.tit, t) : H.pvNumero(pe.zap, t), num = await envia(pe.txt); if (pe.pix) { await sleep(1200); await envia(PIX); } if (pe.tit && pe.cot) { const ag = JSON.parse(localStorage.malori_sf_escolha || '{}'); ag[pe.tit] = { cli: pe.cli, cot: pe.cot, cx: pe.cx || '', ts: Date.now() }; localStorage.malori_sf_escolha = JSON.stringify(ag); } delete localStorage.malori_sf_env;
+        const pend = L.sfPend(), e = [...pend].reverse().find(x => semAc(x.cli) === semAc(pe.cli)); if (e) { e.avisado = Date.now(); L.sfSetPend(pend); }
+        L.ev({ tipo: 'ETIQUETA: rastreio enviado', cli: pe.cli, cod: pe.cod });
+        await L.pv(`🤖 Mandei ${pe.tit ? 'a cotação de frete' : 'a mensagem'} pro ${pe.cli} (${num}) ✅`); return 'etiqueta: enviado'; }
+      catch (x) { await L.pv('🤖 Etiqueta: não consegui mandar pro ' + pe.cli + ' (' + x + ').'); return 'etiqueta: erro envio'; } });
+    if (/^token$/i.test(arg)) {
+      const tk = (window.prompt('Cole aqui o token da SuperFrete (Integrações → Desenvolvedores). Ele fica guardado só neste navegador.') || '').trim();
+      if (!tk) return L.lock(() => L.pv('🤖 Etiqueta: nenhum token colado.'));
+      localStorage.malori_sf_token = tk;
+      return L.lock(async () => { try { await L.sf('POST', '/calculator', { from: { postal_code: SF_FROM.postal_code }, to: { postal_code: '01543000' }, services: '1,2,17', package: L.sfCaixa() });
+        await L.pv('🤖 Etiqueta: token salvo e testado ✅. Agora é só mandar /etiqueta <cliente> <valor>.'); } catch (e) { await L.pv('🤖 Etiqueta: salvei o token, mas o teste falhou (' + e + ').'); } return 'etiqueta: token'; }); }
+    let m = arg.match(/^caixa\s+(?:([a-zà-ú]+)\s+)?(.+)$/i), dm = m && m[2].match(new RegExp('^' + SF_DIM.source + '$', 'i'));
+    if (m && dm) { const cx = sfDim(dm), nome = (m[1] || '').toLowerCase();
+      if (nome && nome !== 'padrao' && nome !== 'padrão') { const cs = L.sfCaixas(); cs[nome] = cx; localStorage.malori_sf_caixas = JSON.stringify(cs);
+        return L.lock(() => L.pv(`🤖 Etiqueta: caixa "${nome}" = ${cx.height}x${cx.width}x${cx.length} cm, ${cx.weight} kg. Use: /etiqueta fulano 300 ${nome}`)); }
+      localStorage.malori_sf_caixa = JSON.stringify(cx);
+      return L.lock(() => L.pv(`🤖 Etiqueta: caixa padrão (cartas) agora ${cx.height}x${cx.width}x${cx.length} cm, ${cx.weight} kg.`)); }
+    if (!arg || /^(ajuda|help)$/i.test(arg)) { const cx = L.sfCaixa();
+      return L.lock(() => L.pv(['🤖 *Etiqueta SuperFrete*', '• /etiqueta fulano 150 · cria a etiqueta (mais barata) no carrinho da SuperFrete', '• /etiqueta fulano 150 sedex · escolhe o serviço (pac, sedex, mini, loggi, jadlog)', '• /etiqueta caixa 2x11x16 0.1 · caixa padrão das cartas (alt x larg x comp em cm, peso em kg)', '• /etiqueta caixa lacrado 10x15x20 0.5 · salva uma caixa com nome', '• /etiqueta fulano 300 lacrado · usa a caixa com nome (ou 10x15x20 0.5 direto no fim)', '• /etiqueta enviar fulano · prévia da mensagem com o rastreio pro cliente; /etiqueta ok manda','• /etiqueta enviar fulano valor · igual, com o valor do frete (preço da etiqueta) e a chave Pix · /etiqueta enviar fulano valor 25 · com outro valor','• /etiqueta token · cola o token', 'Caixas salvas: ' + (Object.entries(L.sfCaixas()).map(([k, v]) => `${k} ${v.height}x${v.width}x${v.length} ${v.weight}kg`).join(' · ') || 'nenhuma'), `Padrão (cartas): ${cx.height}x${cx.width}x${cx.length} cm, ${cx.weight} kg. Eu NÃO pago: você paga no site e eu te mando rastreio + PDF.`].join('\n'))); }
+    let resto = arg, cxEsc = null, cxNome = '', serv = null, x;
+    if ((x = resto.match(new RegExp('\\s+' + SF_DIM.source + '(?=\\s|$)', 'i')))) { cxEsc = sfDim(x); cxNome = 'na hora'; resto = (resto.slice(0, x.index) + resto.slice(x.index + x[0].length)).trim(); } // v3.35: medida em qualquer lugar (antes só no fim)
+    for (let k = 0; k < 2; k++) { const w = resto.match(/\s+([a-zà-ú&]+)$/i); if (!w) break; const t = w[1].toLowerCase();
+      if (SF_SERV[t] && !serv) { serv = SF_SERV[t]; resto = resto.slice(0, w.index).trim(); continue; }
+      const cs = L.sfCaixas(); if (cs[t] && !cxEsc) { cxEsc = cs[t]; cxNome = t; resto = resto.slice(0, w.index).trim(); continue; } break; }
+    if (SF_OUTRAS.test(arg)) return L.lock(() => L.pv('🤖 Etiqueta: a gente só trabalha com Correios (mini, pac ou sedex). Ex.: /etiqueta fulano sedex'));
+    m = resto.match(/^(.+?)\s+(?:r\$\s*)?(\d+(?:[.,]\d{1,2})?)$/i);
+    return L.lock(async () => {
+      try {
+        if (!localStorage.malori_sf_token) throw 'falta o token: manda /etiqueta token';
+        const todos = await L.sfClientes(); let quem = resto, valor = null, cs = L.sfAchar(todos, resto);
+        if (cs.length !== 1 && m) { quem = m[1]; valor = parseFloat(m[2].replace(',', '.')); cs = L.sfAchar(todos, quem); } // v3.12: "fulano 1234" é nome; número no fim só vira valor se o nome sozinho não bater
+        if (cs.length === 1 && (valor === null || !cxEsc)) { let sac = null; try { sac = await L.sfSacolinhaTotal(cs[0].apelido); } catch (x) {}
+          if (valor === null) { valor = sac && sac.total > 0 ? sac.total : null; if (valor === null) return await L.sfNovoAbre({ quem, c: cs[0], serv, cx: cxEsc, cxNome }, todos); }
+          if (!cxEsc && sac && sac.lacrados > 0 && L.sfCaixas().lacrado) { cxEsc = L.sfCaixas().lacrado; cxNome = 'lacrado'; } }
+        if (!cs.length) { if (m && /^\d{4}$/.test(m[2]) && !/^\d{5}-?\d{3}$/.test(quem)) { quem = resto; valor = null; } return await L.sfNovoAbre({ quem, serv, cx: cxEsc, cxNome, valor }, todos); } // v3.35: pede os dados aqui mesmo
+        if (cs.length > 1) throw `"${quem}" bate com ${cs.length} clientes: ${cs.slice(0, 6).map(c => c.apelido).join(', ')}. Manda o nome do jeito que está na coluna Cliente.`;
+        try { L.sfDestino(cs[0]); } catch (x) { return await L.sfNovoAbre({ quem, c: cs[0], serv, cx: cxEsc, cxNome, valor }, todos); }
+        return await L.sfCriar(cs[0], { valor, serv, cx: cxEsc, cxNome });
+      } catch (e) { await L.pv('🤖 Etiqueta: ' + e); return 'etiqueta: erro'; } });   return null; };
+// ---------- v3.41: /venda no seu chat — MODO TESTE: lê a venda, acha os produtos e mostra o resumo. NÃO grava nada na planilha. ----------
+// /venda Fulano            (1ª linha: cliente como está na aba Clientes)
+// 2x etb escuridao         (sem preço = preço normal; carta = 10% abaixo da Liga)
+// 1x gem pack vol4 350     (com preço = o que você escrever, por unidade)   · linhas opcionais: frete 25 · pago · sacolinha
+const VD_SIN = { pt: 'ptbr', br: 'ptbr', portugues: 'ptbr', brasil: 'ptbr', cn: 'chines', chinesa: 'chines', china: 'chines', chineses: 'chines', chinesas: 'chines', en: 'ingles', inglesa: 'ingles', eng: 'ingles', jp: 'japones', japonesa: 'japones', triplepack: 'triplo', triplepacks: 'triplo', triple: 'triplo', tripla: 'triplo', triplos: 'triplo', quad: 'quadruplo', quadpack: 'quadruplo', doublepack: 'duplo', double: 'duplo', dupla: 'duplo', unitaria: 'unitario', unitarios: 'unitario', colecao: '', treinador: 'etb', avancado: '', elite: 'etb', bb: 'boosterbox', de: '', da: '', do: '', a: '', o: '', e: '', um: '', uma: '', com: '', absoluta: '', reais: '' };
+const vdToks = t => semAc(t).replace(/pt[\s-]*br/g, 'ptbr').replace(/booster\s*box/g, 'boosterbox').replace(/\bvol(?:ume)?\.?\s*(\d+)/g, 'vol$1').replace(/\bme\s*(\d(?:\.5)?)\b/g, 'me$1').replace(/[^a-z0-9/.∞]+/g, ' ').split(' ').map(w => w.replace(/^\.+|\.+$/g, '')).filter(Boolean).map(w => VD_SIN[w] !== undefined ? VD_SIN[w] : w).filter(Boolean);
+const vdBate = (q, ts) => ts.some(t => t === q || (q.length >= 4 && /[a-z]/.test(q) && (t.startsWith(q) || (t.length >= 4 && q.startsWith(t) && q.length - t.length <= 2))));
+L.vdCatalogo = async () => {
+  const ler = async gid => { const t = await gmText(SF_BASE + gid + '&t=' + Date.now()); if (/^\s*<!DOCTYPE|<html/i.test(t)) throw 'o Google pediu login (abre a planilha neste Chrome)'; return csvParse(t); };
+  let nomes = {}; try { nomes = JSON.parse(await gmText('https://raw.githubusercontent.com/gabmaloristore-ops/malori-whatsapp/main/nomes-site.json?t=' + Date.now())); } catch (e) {}
+  const site = {}; for (const [n, k] of Object.entries(nomes)) (site[semAc(k)] = site[semAc(k)] || []).push(n);
+  const res = {}; try { for (const r of (await ler(777300)).slice(4)) if (semAc(r[7]) === 'reservado') res[semAc(r[3])] = (res[semAc(r[3])] || 0) + (parseInt(r[5], 10) || 1); } catch (e) { L.ev({ tipo: 'venda: reservas não lidas', msg: String(e) }); }
+  const est = await ler(777007), hi = est.findIndex(r => semAc(r[0]) === 'produto' && /estoque/.test(semAc(r[1]))); if (hi < 0) throw 'aba Estoque com cabeçalho inesperado';
+  const cat = est.slice(hi + 1).filter(r => String(r[0] || '').trim()).map(r => { const k = r[0].trim(), ns = site[semAc(k)] || []; return { tipo: 'lacrado', chave: k, nome: k, ts: vdToks(k), ts2: [...new Set([...vdToks(k), ...ns.flatMap(vdToks)])], est: (parseFloat(String(r[4]).replace(',', '.')) || 0) - (res[semAc(k)] || 0), res: res[semAc(k)] || 0, preco: sfNum(r[5]), custo: sfNum(r[6]) }; });
+  try { const m = {}; for (const c of await L.candidatas()) { const k = [c.codigo, c.estado, c.idioma].join('|'); const x = m[k] = m[k] || { tipo: 'carta', chave: 'carta:' + c.codigo, cod: c.codigo, nome: `${c.carta} (${c.codigo}) ${c.estado}${c.idioma !== 'PT' ? ' ' + c.idioma : ''}`, ts: [...vdToks(c.carta), semAc(c.codigo)], est: 0, res: 0, preco: c.liga > 0 ? Math.floor(c.liga * 0.9 * 100 + 1e-6) / 100 : 0, custo: c.custo || 0 }; x.ts2 = [...x.ts, ...vdToks(c.idioma + ' ' + c.estado)]; if (c.reservado !== 'sim') x.est++; else x.res++; } cat.push(...Object.values(m)); } catch (e) { cat.semCartas = String(e); }
+  return cat; };
+// acha o produto: todas as palavras têm que bater. Devolve { p } (um só), { op: [...] } (dúvida) ou {} (nada)
+L.vdAcha = (cat, txt) => {
+  const q = vdToks(txt); if (!q.length) return {};
+  const ig = cat.filter(p => semAc(p.chave) === semAc(txt)); if (ig.length === 1) return { p: ig[0] };
+  const cod = q.find(w => /^[a-z]*\d+\/\S+$/.test(w)); let ls;
+  if (cod) { const nc = x => semAc(x).replace(/\b0+(?=\d)/g, ''); ls = cat.filter(p => p.cod && nc(p.cod) === nc(cod)); const r = q.filter(w => w !== cod), f = ls.filter(p => r.every(w => vdBate(w, p.ts2))); if (f.length) ls = f; }
+  else { ls = cat.filter(p => q.every(w => vdBate(w, p.ts))); if (!ls.length) ls = cat.filter(p => q.every(w => vdBate(w, p.ts2))); }
+  if (!q.includes('case') && !q.includes('kit')) ls = ls.filter(p => !p.ts.includes('case')); // case só se você escrever "case"
+  if (!q.includes('vazia') && !q.includes('vazio')) ls = ls.filter(p => !p.ts.includes('vazia'));
+  const LG = ['ingles', 'chines', 'japones', 'coreano', 'coreana', 'chn']; if (!cod && !q.some(w => LG.includes(w))) { const f = ls.filter(p => p.tipo === 'carta' || !p.ts.some(w => LG.includes(w))); if (f.length) ls = f; } // sem idioma dito = português, se existir
+  if (!ls.length) return {}; if (ls.length === 1) return { p: ls[0] };
+  const iguais = ls.filter(p => p.ts.length === new Set(q).size && p.ts.every(t => q.includes(t))); if (iguais.length === 1) return { p: iguais[0], outros: ls.length - 1 };
+  const tem = ls.filter(p => p.est > 0); if (tem.length === 1) return { p: tem[0], outros: ls.length - 1 };
+  return { op: (tem.length ? tem : ls).sort((a, b) => a.ts.length - b.ts.length), sem: !tem.length }; };
+L.vdItem = (cat, linha) => {
+  let l = linha.replace(/^[\s•\-–*]+/, '').trim(), q = 1, preco = null, tot = null, m;
+  if ((m = l.match(/^(\d{1,3})\s*x\s+(.+)$/i)) || (m = l.match(/^(\d{1,2})\s+(?!anos\b)(.+)$/i))) { if (+m[1] > 0 && (/^\d+\s*x/i.test(l) || +m[1] <= 20)) { q = +m[1]; l = m[2].trim(); } }
+  else if ((m = l.match(/^(.+?)\s+x\s*(\d{1,3})$/i))) { q = +m[2]; l = m[1]; }
+  let aCusto = false; { const c = l.match(/^(.+?)[\s,(\-–]+(?:(?:a|ao|no|pelo|por|com)\s+)?(?:(?:o\s+)?pre[cç]o\s+(?:de\s+)?)?custo\)?\W*$/i); if (c) { aCusto = true; l = c[1].trim(); } } // v3.42: "a custo", "preço de custo", "pelo custo"
+  const val = s => { let t = s.replace(/\s/g, ''); if (t.includes(',')) t = t.replace(/\./g, '').replace(',', '.'); else if (/^\d{1,3}(\.\d{3})+$/.test(t)) t = t.replace(/\./g, ''); return parseFloat(t); };
+  if ((m = l.match(/^(.+?)\s*(?:por|a|=|-|–)?\s*(total\s*)?(?:de\s*)?r\$\s*([\d.,]+)\s*(cada|total|tudo)?$/i)) || (m = l.match(/^(.+?)\s+(?:por|a|=)\s*(total\s*)?([\d.,]+)\s*(cada|total|tudo)?$/i)) || (m = l.match(/^(.+?)\s+(total\s*)?(\d+[.,]\d{2})\s*(cada|total|tudo)?$/i)) || (m = l.match(/^(.+?)\s+(total\s+)?(\d+)\s*(cada|total|tudo)$/i)) || (m = l.match(/^(.+?)\s+(total\s+)(\d+)()$/i))) {
+    l = m[1].trim(); if (m[2] || /total|tudo/i.test(m[4] || '')) tot = val(m[3]); else preco = val(m[3]); }
+  let r = L.vdAcha(cat, l);
+  if (preco === null && tot === null && (m = l.match(/^(.+?)\s+(\d{1,5})$/))) { const s = L.vdAcha(cat, m[1]); if (!r.p && !r.op && (s.p || s.op)) { r = s; preco = +m[2]; l = m[1]; } } // "etb caos 300": só é preço se o número não fizer parte do nome
+  if (tot !== null) preco = Math.round(tot / q * 100) / 100;
+  if (aCusto && r.p) preco = Math.round(r.p.custo * 100) / 100;
+  return { linha, q, txt: l, dito: preco, aCusto, ...r }; };
+L.vdLer = body => {
+  let t = String(body || '').replace(/\r/g, '').replace(/^\s*\/venda\b[ \t]*/i, ''), ls = t.split('\n').map(x => x.trim()).filter(Boolean);
+  if (ls.length && ls[0].includes(':')) { const i = ls[0].indexOf(':'); ls = [ls[0].slice(0, i).trim(), ...ls[0].slice(i + 1).split(/,\s+|;|\s\+\s/).map(x => x.trim()), ...ls.slice(1)].filter(Boolean); }
+  const o = { cli: ls[0] || '', itens: [], frete: 0, pago: false, sac: false };
+  for (const l of ls.slice(1)) { let m; if ((m = l.match(/^frete\s*:?\s*(?:r\$\s*)?([\d.,]+)$/i))) o.frete = sfNum(m[1].includes(',') ? m[1] : m[1].replace('.', ',')); else if (/^(j[aá]\s+)?pag(o|ou)\W*$/i.test(l)) o.pago = true; else if (/^sacolinha\W*$/i.test(l)) o.sac = true; else o.itens.push(l); }
+  return o; };
+L.vdResumo = (o, cs, cat) => {
+  const out = ['🤖 *Venda · TESTE* (não gravei nada)', ''], prob = [];
+  if (cs.length === 1) out.push(`👤 *${cs[0].apelido}*`); else { out.push(`👤 ${o.cli}`); prob.push(cs.length ? `cliente "${o.cli}" bate com ${cs.length}: ${cs.slice(0, 6).map(c => c.apelido).join(', ')}` : `não achei o cliente "${o.cli}" na aba Clientes`); }
+  let tot = 0, luc = 0, semC = false;
+  for (const l of o.itens) { const x = L.vdItem(cat, l);
+    if (x.p) { const p = x.p, v = x.dito !== null ? x.dito : p.preco, s = Math.round(v * x.q * 100) / 100; tot += s; if (p.custo > 0) luc += s - p.custo * x.q; else semC = true;
+      out.push('', `✅ *${x.q}x* ${p.nome}`, `   ${v > 0 ? `${sfBrl(v)}${x.q > 1 ? ' cada = ' + sfBrl(s) : ''} · ${x.aCusto ? 'a preço de custo' : x.dito !== null ? 'preço que você falou' : p.tipo === 'carta' ? 'Liga −10%' : 'preço normal'}` : 'sem preço na planilha'} · custo ${sfBrl(p.custo)}`);
+      if (x.outros) out.push(`   (você escreveu "${x.txt}"; tem ${x.outros} parecido${x.outros > 1 ? 's' : ''}, peguei esse)`);
+      if (!(v > 0)) prob.push(x.aCusto ? `${p.nome}: não tem custo na planilha` : `${p.nome}: falta o preço`);
+      if (p.est < x.q) prob.push(`${p.nome}: tem ${Math.max(0, p.est)} livre${p.res ? ` (${p.res} reservado)` : ''}, você vendeu ${x.q}`);
+      if (!x.aCusto && p.custo > 0 && v > 0 && v < p.custo) prob.push(`${p.nome}: abaixo do custo`); }
+    else if (x.op) { out.push('', `❓ *${x.q}x* ${x.txt}${x.sem ? ' (nenhum com estoque)' : ''} — qual?`, ...x.op.slice(0, 6).map(p => `   • ${p.nome} · ${sfBrl(p.preco)} · tem ${Math.max(0, p.est)}`), ...(x.op.length > 6 ? [`   … e mais ${x.op.length - 6}`] : [])); prob.push(`"${x.txt}": escreve mais completo`); }
+    else { const q = vdToks(x.txt), pt = cat.map(p => ({ p, n: q.filter(w => vdBate(w, p.ts2)).length })).filter(z => z.n > 0 && z.n >= q.length - 1).sort((a, b) => b.n - a.n || (b.p.est > 0) - (a.p.est > 0)).slice(0, 4);
+      out.push('', `❌ *${x.q}x* ${x.txt}`, ...(pt.length ? ['   Parecidos:', ...pt.map(z => `   • ${z.p.nome} · ${sfBrl(z.p.preco)} · tem ${Math.max(0, z.p.est)}`)] : [])); prob.push(`não achei "${x.txt}"`); } }
+  if (!o.itens.length) prob.push('faltou os itens (um por linha)');
+  if (o.frete) out.push('', `🚚 Frete ${sfBrl(o.frete)}`);
+  out.push('', `💰 *Total: ${sfBrl(tot + o.frete)}* · lucro ${sfBrl(luc)}${semC ? ' (tem item sem custo)' : ''}`, `${o.pago ? 'Pago' : 'Falta pagar'}${o.sac ? ' · sacolinha' : ''}`);
+  if (cat.semCartas) prob.push('não consegui ler as cartas avulsas agora');
+  if (prob.length) out.push('', '⚠️ *Confere:*', ...prob.map(p => '• ' + p)); else out.push('', 'Entendi tudo certo?');
+  return out.join('\n'); };
+L.vendaTick = async () => {
+  const n = W.__nucleo; if (!n || !n.selfMsgs) return null; const ft = jLS('malori_venda_feitos', []);
+  const m = n.selfMsgs(10).find(x => /^\s*\/venda\b/i.test(x.raw || '') && !ft.includes(x.id)); if (!m) return null;
+  localStorage.malori_venda_feitos = JSON.stringify([...ft, m.id].slice(-40)); L.ev({ tipo: 'COMANDO', cmd: '/venda (teste)' });
+  return L.lock(async () => { try { const o = L.vdLer(m.raw);
+      if (!o.cli || /^(ajuda|help)$/i.test(o.cli)) { await L.pv(['🤖 */venda* (em teste: mostra o resumo e não grava)', '', '/venda Fulano', '2x etb escuridao', '1x gem pack vol4 350', 'frete 25', 'pago', '', 'Sem preço = preço normal (carta = Liga −10%). Com preço = por unidade; pra dar o total: "total 600". A preço de custo: "a custo". Frete, pago e sacolinha são opcionais.'].join('\n')); return 'venda: ajuda'; }
+      const [cl, cat] = [await L.sfClientes(), await L.vdCatalogo()]; const t = L.vdResumo(o, L.sfAchar(cl, o.cli), cat);
+      const lg = jLS('malori_venda_log', []); lg.push({ ts: Date.now(), pedi: m.raw.slice(0, 500), resp: t.slice(0, 1200) }); localStorage.malori_venda_log = JSON.stringify(lg.slice(-15));
+      await L.pv(t); return 'venda: teste'; }
+    catch (x) { await L.pv('🤖 Venda (teste): não consegui ler (' + x + '). Não gravei nada.'); return 'venda: erro'; } }); };
+// v3.07: lista do que o cliente tem guardado (sacolinha/separado), pra mandar pra ele
+L.guardadoTexto = async (apelido, lista) => {
+  let sac = null; try { sac = await L.sfSacolinhaTotal(apelido); } catch (e) { L.ev({ tipo: 'guardado: erro planilha', msg: String(e) }); }
+  const res = sac && sac.reservas ? sac.reservas : [], totalRes = sac ? sac.totalRes || 0 : 0;
+  const itens = [...(lista && lista.length ? lista : (sac ? sac.itens : [])), ...res].slice(0, 30); if (!itens.length) return { itens: [], txt: '', total: 0 };
+  const total = sac ? sac.total : 0, Pn = sfPrimeiro(apelido);
+  const txt = ['🤖 _Mensagem automática da malori TCG_', '', `Oi${Pn ? ', ' + Pn : ''}! Isso é o que está guardado com a gente pra você 🛍️`, '', ...itens.map(x => '• ' + x),
+    ...(total > 0 ? ['', `Total das compras: *${sfBrl(total)}*`] : []), ...(sac && sac.falta > 0.004 ? (sac.falta < total - 0.004 ? [`Já pago: ${sfBrl(total - sac.falta)}`, `*Falta pagar: ${sfBrl(sac.falta)}*`] : [`*Ainda falta pagar: ${sfBrl(sac.falta)}*`]) : []), ...(totalRes > 0 ? [`${total > 0 ? '' : '\n'}Reservado (falta pagar): *${sfBrl(totalRes)}*`] : []), '', 'Quando quiser receber, é só falar "pode enviar" que eu já te passo o frete 📦'].join('\n');
+  return { itens, txt, total }; };
+L.guardadoTick = async () => {
+  const p = L.previaSelf ? L.previaSelf() : [], cmd = p.find(x => /^\s*\/(guardado|sacolinha)\b/i.test(x)); if (!cmd) return null;
+  const sig = cmd + '@' + (p.find(x => /^\d{1,2}:\d{2}$/.test(x)) || ''); if (sig === localStorage.malori_guard_sig) return null; localStorage.malori_guard_sig = sig; L.ev({ tipo: 'COMANDO', cmd });
+  let arg = cmd.replace(/^\s*\/(guardado|sacolinha)\s*/i, '').trim(); const ver = /\s+ver$/i.test(arg); arg = arg.replace(/\s+ver$/i, '').trim();
+  return L.lock(async () => {
+    try {
+      if (!arg) { await L.pv('🤖 *Guardado*\n• /guardado fulano · manda pro cliente a lista do que está guardado pra ele\n• /guardado fulano ver · só mostra aqui pra você\n• O cliente também recebe sozinho se perguntar no PV ("o que tenho guardado?", "minha sacolinha").'); return 'guardado: ajuda'; }
+      const cs = L.sfAchar(await L.sfClientes(), arg);
+      if (!cs.length) throw `não achei "${arg}" na aba Clientes`;
+      if (cs.length > 1) throw `"${arg}" bate com ${cs.length} clientes: ${cs.slice(0, 6).map(c => c.apelido).join(', ')}.`;
+      const c = cs[0], A = W.__auto, ck = A && A.key ? A.key(c.zap) : null, lista = ck && A.CLIENTS[ck] ? A.CLIENTS[ck].s : null;
+      const g = await L.guardadoTexto(c.apelido, lista);
+      if (!g.itens.length) throw `não tem nada guardado pra ${c.apelido} na planilha (sacolinha/separado/reservado)`;
+      if (ver || !String(c.zap || '').replace(/\D/g, '')) { await L.pv(`🛍️ *Guardado do ${c.apelido}*${ver ? '' : ' (sem WhatsApp na aba Clientes, não mandei)'}\n\n` + g.txt.replace('🤖 _Mensagem automática da malori TCG_\n\n', '')); return 'guardado: ver'; }
+      const H = W.__hidetag; if (!H || !H.pvNumero) throw 'o envio pelo WhatsApp não está pronto (recarrega a página)';
+      const num = await H.pvNumero(c.zap, g.txt); L.ev({ tipo: 'GUARDADO enviado', cli: c.apelido });
+      await L.pv(`🤖 Mandei pro ${c.apelido} (${num || c.zap}) o que está guardado ✅\n` + g.itens.map(x => '• ' + x).join('\n') + (g.total ? '\nTotal: ' + sfBrl(g.total) : '')); return 'guardado: enviado';
+    } catch (x) { await L.pv('🤖 Guardado: ' + x); return 'guardado: erro'; } }); };
+// v3.15: /liga — lê a página da carta na Liga (HTML) e resume preço por idioma/estado
+const ligaJson = (h, nome) => {
+  const m = h.match(new RegExp('var\\s+' + nome + '\\s*=\\s*([\\[{])')); if (!m) return null;
+  let i = m.index + m[0].length - 1, d = 0, str = false, esc = false; const ini = i;
+  for (; i < h.length; i++) { const ch = h[i];
+    if (str) { if (esc) esc = false; else if (ch === '\\') esc = true; else if (ch === '"') str = false; continue; }
+    if (ch === '"') str = true; else if (ch === '[' || ch === '{') d++; else if (ch === ']' || ch === '}') { d--; if (!d) break; } }
+  try { return JSON.parse(h.slice(ini, i + 1)); } catch (e) { return null; }
+};
+const LIGA_IDI = { pt: [8, 11], portugues: [8, 11], br: [8, 11], en: [2], ing: [2], ingles: [2], jp: [6], ja: [6], jap: [6], japones: [6], cn: [10, 12], chi: [10, 12], chines: [10, 12], tw: [10], kr: [7], ko: [7], coreano: [7], es: [3], espanhol: [3], fr: [4], frances: [4], de: [1], alemao: [1], it: [5], italiano: [5] };
+const LIGA_EST = { m: 1, nm: 2, sp: 3, mp: 4, hp: 5, d: 6 };
+L.ligaParse = (h, cod, idis, est) => {
+  const eds = ligaJson(h, 'cards_editions'), stock = ligaJson(h, 'cards_stock') || [], langs = ligaJson(h, 'dataLanguage') || [], extras = ligaJson(h, 'dataExtras') || [], quals = ligaJson(h, 'dataQuality') || [];
+  if (!eds || !eds.length) return null;
+  const num = String(cod || '').split('/')[0].replace(/\D/g, '').replace(/^0+/, '');
+  const ed = eds.find(e => String(e.num || '').replace(/\D/g, '').replace(/^0+/, '') === num) || eds[0];
+  const lang = id => (langs.find(l => +l.id === +id) || {}).acron || '?', ext = id => +id === 0 ? 'Normal' : (extras.find(x => +x.id === +id) || {}).label || 'extra ' + id;
+  const qual = id => (quals.find(q => +q.id === +id) || {}).acron || '?';
+  const ent = t => { try { const x = document.createElement('textarea'); x.innerHTML = String(t || ''); return x.value; } catch (e) { return String(t || ''); } }; // v3.18: Her&oacute;is → Heróis
+  const doEd = stock.filter(s => String(s.idEdicao) === String(ed.id));
+  const noIdi = doEd.filter(s => idis.includes(+s.idioma)), noEst = noIdi.filter(s => +s.qualid > 0 && +s.qualid <= est);
+  // a lista vem do mais barato pro mais caro; a Liga esconde o preço de parte dos anúncios
+  const porExt = {};
+  const comum = /^(comum|incomum|rara)( holo\S*)?$/i.test(((ed.rarid || {}).label || '').trim()) || !(ed.rarid || {}).label, JUNTA = [0, 2, 3]; // v3.18: fora de carta comum, Normal/Foil/Reverse é tudo a mesma coisa
+  const chaveExt = x => !comum && JUNTA.includes(+x || 0) ? -1 : (+x || 0), ext0 = ext;
+  for (const s of noEst) { const k = chaveExt(s.extras), o = porExt[k] = porExt[k] || { n: 0, primeiroVisivel: null, menorVisivel: null };
+    o.n++; const v = s.precoFinal ? +s.precoFinal : null; if (o.n === 1) o.primeiroVisivel = v;
+    if (v != null && (o.menorVisivel == null || v < o.menorVisivel)) o.menorVisivel = v; }
+  let geral = Object.entries(ed.price || {}).map(([k, p]) => ({ k: chaveExt(k), tipo: ext0(k), menor: +p.p, medio: +p.m, maior: +p.g }));
+  if (!comum) { const js = geral.filter(g => g.k === -1); if (js.length) geral = [{ k: -1, tipo: 'Carta', menor: Math.min(...js.map(g => g.menor)), medio: Math.min(...js.map(g => g.medio)), maior: Math.max(...js.map(g => g.maior)) }, ...geral.filter(g => g.k !== -1)]; }
+  const outrosIdi = {}; for (const s of doEd) if (!idis.includes(+s.idioma)) outrosIdi[lang(s.idioma)] = (outrosIdi[lang(s.idioma)] || 0) + 1;
+  return { nome: ent((h.match(/<title>([^<|]*)/i) || [])[1].trim()), edicao: ent(ed.name), sigla: ed.code, raridade: (ed.rarid || {}).label || '',
+    img: ed.img ? (String(ed.img).startsWith('//') ? 'https:' + ed.img : ed.img) : null, nIdi: noIdi.length, nEst: noEst.length,
+    porExt: Object.entries(porExt).map(([k, o]) => ({ tipo: +k === -1 ? 'Carta' : ext0(k), ...o })), geral, comum, outrosIdi, estAcr: qual(est), varias: eds.length > 1 };
+};
+// v3.19: a resposta do /liga fica numa função só (seu PV e grupos). grupo = true → versão pro cliente (sem preço do site, com estoque da loja)
+const LIGA_AJ = '🤖 *Liga*\n• /liga nome código idioma [estado]\n• ex.: /liga Charizard ex 125/197 pt · /liga 125/197 · /liga Pikachu 001/024 en sp\n• idioma: pt (padrão), en, jp, chines, coreano, es, fr, de, it · estado: nm (padrão), m, sp, mp, hp, d';
+L.ligaResposta = async (argStr, grupo) => {
+  const nz = s => String(s || '').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '');
+  const toks = String(argStr || '').trim().split(/\s+/).filter(Boolean);
+  let idis = LIGA_IDI.pt, idiNome = 'PT', est = 2;
+  for (let k = 0; k < 2 && toks.length; k++) { const t = nz(toks[toks.length - 1]);
+    if (LIGA_EST[t] && toks.length > 2) { est = LIGA_EST[t]; toks.pop(); continue; }
+    if (LIGA_IDI[t]) { idis = LIGA_IDI[t]; idiNome = t.toUpperCase().slice(0, 7); toks.pop(); continue; } break; }
+  const ci = toks.map(t => /\d/.test(t)).lastIndexOf(true);
+  const AJ = grupo ? '🤖 _Mensagem automática da malori TCG_\n\nPra consultar uma carta na Liga: */liga nome código idioma*\nEx.: /liga Charizard ex 125/197 pt · /liga 125/197 en' : LIGA_AJ;
+  if (ci < 0) return { txt: AJ, ajuda: true };
+  const cod = toks[ci].replace(/[()]/g, ''), nome = toks.filter((t, i) => i !== ci).join(' ').replace(/\s*\([^)]*\)/g, '').trim();
+  const url = nome ? L.ligaPage(nome, cod) : 'https://www.ligapokemon.com.br/?view=cards/card&tipo=1&card=' + encodeURIComponent(cod); // v3.16: só código vale
+  const f2 = v => 'R$ ' + v.toFixed(2).replace('.', ','), site = v => f2(Math.floor(v * 0.9 * 100) / 100), cab = grupo ? ['🤖 _Mensagem automática da malori TCG_', ''] : [];
+  let h; try { h = await gmText(url); } catch (e) { return { txt: (grupo ? cab.join('\n') : '🤖 ') + 'A Liga não respondeu agora (' + e + '). Tenta de novo daqui a pouco.' }; }
+  const r = L.ligaParse(h, cod, idis, est);
+  if (!r) { const img = nome ? await L.ligaImgDe(nome, cod).catch(() => null) : null;
+    return { img, txt: [...cab, `${grupo ? '' : '🤖 '}*Liga · ${nome ? nome + ' ' : ''}${cod}*`, `Não achei a página exata dessa carta (a Liga mostrou uma lista: ${nome ? 'nome diferente ou ' : ''}o código existe em mais de uma edição${nome ? '' : '; manda com o nome também, ex.: /liga Pikachu ' + cod}). Confere aqui:`, url].join('\n') }; }
+  const L1 = [...cab, `🃏 *${r.nome}*`, `${r.edicao} (${r.sigla})${r.raridade ? ' · ' + r.raridade : ''}${r.varias ? ' · ⚠️ esse código tem mais de uma edição, peguei a do nº ' + cod : ''}`, ''];
+  const outros = Object.entries(r.outrosIdi).map(([k, n]) => `${k} ${n}`).join(' · ');
+  if (!r.nEst) {
+    L1.push(`❌ Nenhum anúncio em ${idiNome} ${r.estAcr} (ou melhor) na Liga${grupo ? '' : ' → *preço a combinar*'}${r.nIdi ? ` (em ${idiNome} tem ${r.nIdi} em estado pior)` : ''}`);
+    if (r.geral.length) L1.push('', 'Referência geral da Liga (menor · médio · maior):', ...r.geral.map(g => `• ${g.tipo}: ${f2(g.menor)} · ${f2(g.medio)} · ${f2(g.maior)}`));
+  } else {
+    L1.push(`🌐 ${idiNome} · ${r.estAcr} ou melhor: ${r.nEst} anúncio${r.nEst > 1 ? 's' : ''}`, '');
+    for (const e of r.porExt) { const g = r.geral.find(x => x.tipo === e.tipo), menor = e.primeiroVisivel != null ? e.primeiroVisivel : g ? g.menor : e.menorVisivel;
+      L1.push(`• *${e.tipo}* (${e.n}): menor ${menor != null ? '*' + f2(menor) + '*' : 'escondido pela Liga'}${e.primeiroVisivel == null && g ? ' (geral, todos os idiomas)' : ''}${menor != null && !grupo ? ' → site ' + site(menor) : ''}${g ? ` · médio ${f2(g.medio)}` : ''}`);
+      if (e.primeiroVisivel == null) L1.push(`   ${idiNome}: o mais barato está com preço escondido pela Liga${e.menorVisivel != null ? `; menor visível em ${idiNome}: ${f2(e.menorVisivel)}` : ''}`); }
+  }
+  if (outros) L1.push('', 'Outros idiomas: ' + outros);
+  if (grupo) { // tem na loja?
+    try { const cn = x => String(x || '').replace(/[()\s]/g, '').replace(/^0+/, '').toLowerCase(), ik = idiomaChave(idiNome === 'CHINES' || idiNome === 'CHI' || idiNome === 'CN' || idiNome === 'TW' ? 'CN' : idiNome === 'JAPONES' || idiNome === 'JAP' ? 'JP' : idiNome === 'INGLES' || idiNome === 'ING' ? 'EN' : idiNome === 'COREANO' ? 'KR' : idiNome);
+      const tem = (await L.candidatas()).filter(c => c.reservado !== 'sim' && cn(c.codigo) === cn(cod) && idiomaChave(c.idioma) === ik);
+      if (tem.length) L1.push('', `✅ *Tem na malori TCG* (${[...new Set(tem.map(c => c.estado || 'NM'))].join(', ')})! Chama no PV ou confere no site: https://tinyurl.com/maloritcg`); } catch (e) { L.ev({ tipo: 'liga grupo: estoque não lido', msg: String(e) }); } }
+  L1.push('', '🔗 ' + url, '_imagem ilustrativa (Liga)_');
+  return { txt: L1.join('\n'), img: r.img };
+};
+L.ligaMandar = async (res, dest) => { // dest: undefined = seu PV · {t, chk} = grupo
+  if (res.img) { try { const b = await gmBlob(res.img); await L.sendFoto(new File([b], 'liga.jpg', { type: b.type || 'image/jpeg' }), res.txt, dest || true); return true; } catch (e) { L.ev({ tipo: 'liga: foto falhou', msg: String(e) }); } }
+  if (!dest) return L.pv(res.txt);
+  await L.closePanel(); if (!await L.openChat(dest.t, dest.chk)) throw 'não abri ' + dest.t; return L.sendHere(res.txt, dest.chk);
+};
+L.ligaCmdTick = async () => {
+  const p = L.previaSelf ? L.previaSelf() : [], cmd = p.find(x => /^\s*\/liga\b/i.test(x)); if (!cmd) return null;
+  const sig = cmd + '@' + (p.find(x => /^\d{1,2}:\d{2}$/.test(x)) || ''); if (sig === localStorage.malori_liga_sig) return null; localStorage.malori_liga_sig = sig; L.ev({ tipo: 'COMANDO', cmd });
+  return L.lock(async () => { try { const res = await L.ligaResposta(cmd.replace(/^\s*\/liga\s*/i, ''), false); await L.ligaMandar(res); return 'liga: ok'; }
+    catch (x) { await L.pv('🤖 Liga: ' + x + '\n\n' + LIGA_AJ); return 'liga: erro'; } });
+};
+// v3.19: /liga nos grupos (qualquer pessoa manda e o script responde no grupo). Lê as mensagens pelos módulos do WhatsApp, sem abrir o grupo.
+const LIGA_GRUPOS = [{ nome: 'Trubby x Malori', chk: 'Trubby x Malori' }, { nome: 'MALORI TCG', chk: 'MALORI TCG' }];
+L.ligaGrupoTick = async () => {
+  if (W.__nucleo && W.__nucleo.parado && W.__nucleo.parado('liga')) return null;
+  const H = W.__hidetag; if (!H || !H.chat) return null;
+  let st = {}; try { st = JSON.parse(localStorage.malori_liga_grp || '{}'); } catch (e) {}
+  const agora = Date.now(); st.desde = st.desde || {}; st.quem = st.quem || {}; st.hora = (st.hora || []).filter(t => agora - t < 3600e3);
+  for (const g of LIGA_GRUPOS) {
+    let chat; try { chat = H.chat(g.nome); } catch (e) { continue; }
+    if (!st.desde[g.nome]) { st.desde[g.nome] = agora; localStorage.malori_liga_grp = JSON.stringify(st); continue; } // 1ª vez: não responde coisa antiga
+    const ms = (chat.msgs && chat.msgs.getModelsArray ? chat.msgs.getModelsArray() : []).filter(m => m.t * 1000 > st.desde[g.nome] && /^\s*\/liga\b/i.test(String(m.body || m.caption || '')));
+    if (!ms.length) continue;
+    const m = ms.sort((a, b) => a.t - b.t)[0]; st.desde[g.nome] = m.t * 1000; localStorage.malori_liga_grp = JSON.stringify(st);
+    const autorId = String((m.author && m.author._serialized) || (m.id && m.id.fromMe ? 'eu' : '?')), so = m.senderObj || {};
+    const primeiro = String(so.pushname || m.notifyName || so.verifiedName || '').replace(/^[~\s]+/, '').trim().split(/\s+/)[0] || 'alguém';
+    if (agora - (st.quem[autorId] || 0) < 30000 || st.hora.length >= 30) { L.ev({ tipo: 'liga grupo: ignorado (muitos pedidos)', grupo: g.nome, autor: primeiro }); continue; }
+    st.quem[autorId] = agora; st.hora.push(agora); localStorage.malori_liga_grp = JSON.stringify(st);
+    const arg = String(m.body || m.caption || '').replace(/^\s*\/liga\s*/i, ''); L.ev({ tipo: 'COMANDO no grupo', grupo: g.nome, autor: primeiro, cmd: '/liga ' + arg });
+    return L.lock(async () => {
+      try { const res = await L.ligaResposta(arg, true); if (!res.ajuda) res.txt = res.txt.replace('\n\n', `\n\n🔎 Pedido de *${primeiro}*\n\n`);
+        await L.ligaMandar(res, { t: chat.formattedTitle || g.nome, chk: g.chk }); return 'liga grupo: ok'; }
+      catch (x) { L.ev({ tipo: 'liga grupo: erro', msg: String(x) }); try { await H.responder(g.nome, q => q === m, '🤖 _Mensagem automática da malori TCG_\n\nNão consegui consultar a Liga agora 😕 Tenta de novo daqui a pouco.'); } catch (e) {} return 'liga grupo: erro'; } });
+  }
+  localStorage.malori_liga_grp = JSON.stringify(st); return null;
+};
+L.etiquetaTick = async () => {
+  if (W.__nucleo && W.__nucleo.parado && W.__nucleo.parado('etiqueta')) return null;
+  // v3.37: lê os comandos direto das suas mensagens (não perde se você mandar outra coisa depois nem se a lista estiver fora da tela); a prévia da lista fica de reserva
+  const RC = /^\s*\/(etiquetas?|fretes?|cotar)\b/i, nk = x => String(x).replace(/\s+/g, ' ').trim().toLowerCase(), nuc = W.__nucleo;
+  const feitos = jLS('malori_sf_feitos', []).filter(x => Date.now() - x.ts < 24 * 3600e3);
+  const p = L.previaSelf ? L.previaSelf() : [], pc = p.find(x => RC.test(x)), ph = p.find(x => /^\d{1,2}:\d{2}$/.test(x)) || '';
+  const cand = (nuc && nuc.selfMsgs ? nuc.selfMsgs(10) : []).filter(m => RC.test(m.txt)).map(m => ({ c: m.txt, h: nuc.hhmm(m.t) })); if (pc) cand.push({ c: pc, h: ph });
+  const ja = x => (x.c + '@' + x.h) === localStorage.malori_sf_sig || feitos.some(f => f.c === nk(x.c) && (f.h === x.h || ((!f.h || !x.h) && Date.now() - f.ts < 15 * 60000)));
+  const novo = cand.find(x => !ja(x)), cmd = novo && novo.c;
+  if (cmd) { feitos.push({ c: nk(cmd), h: novo.h, ts: Date.now() }); localStorage.malori_sf_feitos = JSON.stringify(feitos.slice(-30)); localStorage.malori_sf_sig = cmd + '@' + novo.h; L.ev({ tipo: 'COMANDO', cmd });
+    const arg = cmd.replace(/^\s*\/(etiquetas?|fretes?|cotar)\s*/i, '').trim();
+    return /^\s*\/(frete|cotar)/i.test(cmd) ? L.sfFrete(arg) : L.sfComando(arg); }
+  { const nv = await L.sfNovoTick(); if (nv) return nv; } // v3.35: resposta com os dados do cliente
+  // v3.00: cliente que recebeu a cotação responde "prefiro sedex" / "pac" / "mini" → aviso no seu PV com o comando pronto
+  { let ag = {}; try { ag = JSON.parse(localStorage.malori_sf_escolha || '{}'); } catch (x) {}
+    const tits = Object.keys(ag).filter(t => Date.now() - ag[t].ts < 3 * 864e5);
+    if (tits.length) for (const r of document.querySelectorAll('#pane-side [role=row]')) {
+      const ts = [...r.querySelectorAll('span[title]')].map(x => x.getAttribute('title')), t = ts[0]; if (!t || !tits.includes(t)) continue;
+      const prev = semAc((ts[1] || '').replace(/[\u200e\u200f\u202a-\u202e]/g, '')), mm = prev.match(/\b(sedex|pac|mini ?envios?|mini)\b/);
+      if (!mm) { const ou = prev.match(SF_OUTRAS); if (!ou || ag[t].outra === prev) continue; ag[t].outra = prev; localStorage.malori_sf_escolha = JSON.stringify(ag); // v3.12: só Correios
+        const msgO = ['🤖 _Mensagem automática da malori TCG_', '', `Por aqui a gente envia só pelos *Correios*: Mini Envios, PAC ou SEDEX 📦`, 'Qual desses você prefere?'].join('\n');
+        try { await L.lock(async () => { await W.__hidetag.pvTitulo(t, msgO); await L.pv(`🤖 *${ag[t].cli}* pediu ${ou[1]} ("${(ts[1] || '').slice(0, 100)}"). Avisei que é só Correios e perguntei qual dos três.`); }); } catch (x) { L.ev({ tipo: 'aviso só Correios falhou', msg: String(x) }); }
+        return 'etiqueta: so correios'; }
+      const id = /sedex/.test(mm[1]) ? 2 : /pac/.test(mm[1]) ? 1 : /mini/.test(mm[1]) ? 17 : null, e = ag[t];
+      const pr = id && (e.cot || []).find(o => o.id === id); delete ag[t]; localStorage.malori_sf_escolha = JSON.stringify(ag);
+      L.ev({ tipo: 'FRETE escolhido', cli: e.cli, serv: mm[1] });
+      const sv = id === 2 ? 'sedex' : id === 17 ? 'mini' : 'pac';
+      let sac = null; try { sac = await L.sfSacolinhaTotal(e.cli); } catch (x) { L.ev({ tipo: 'sacolinha: erro', msg: String(x) }); }
+      const auto = !!(id && sac && sac.total > 0);
+      await L.lock(() => L.pv([`🤖 *${e.cli}* escolheu *${id ? SF_NOME[id] : mm[1]}*${pr ? ' (' + sfBrl(pr.p) + ')' : ''}.`, `Respondeu: "${(ts[1] || '').slice(0, 120)}"`,
+        auto ? `Sacolinha: ${sfBrl(sac.total)} (${sac.itens.slice(0, 8).join(', ')}${sac.itens.length > 8 ? '…' : ''}) → criando a etiqueta com esse valor na declaração…` : `⚠️ ${id ? 'Não achei nada na sacolinha dele nas abas Vendas/Vendas Cartas' : 'Esse serviço eu não cotei'}. Cria na mão: /etiqueta ${e.cli} VALOR ${sv}`].join('\n')));
+      if (auto) return L.sfComando(`${e.cli} ${sac.total.toFixed(2)} ${sv}${e.cx ? ' ' + e.cx : ''}`);
+      return 'etiqueta: escolha'; } }
+  // acompanha as do carrinho: quando forem pagas, manda rastreio + PDF (confere a cada 5 min, por até 7 dias)
+  const pend = L.sfPend(), agora = Date.now();
+  const recente = pend.some(x => !x.fim && agora - x.ts < 3 * 3600e3); // v3.06: etiqueta criada há pouco → confere a cada 1 min
+  if (pend.some(x => !x.fim) && localStorage.malori_sf_token && agora - (L.sfUlt || 0) > (recente ? 60000 : 5 * 60000)) { L.sfUlt = agora;
+    for (const e of pend.filter(x => !x.fim)) {
+      if (agora - e.ts > 7 * 864e5) { e.fim = 'expirou'; continue; }
+      try { const i = await L.sf('GET', '/order/info/' + e.id); const st = String(i && i.status || '');
+        if (/cancel/i.test(st)) { e.fim = 'cancelada'; continue; }
+        if (/released|posted|delivered|paid/i.test(st)) { let url = i.print && i.print.url; if (!url) { try { url = (await L.sf('POST', '/tag/print', { orders: [e.id] })).url; } catch (x) {} } if (url) url = /format=/.test(url) ? url.replace(/format=A4/i, 'format=A6') : url + (url.includes('?') ? '&' : '?') + 'format=A6'; // v3.06: PDF pra impressora térmica (A6)
+          e.fim = st; e.rastreio = i.tracking || ''; L.ev({ tipo: 'ETIQUETA paga', cli: e.cli, rastreio: e.rastreio }); L.sfRastreioPlanilha(e);
+          await L.lock(() => L.pv([`🤖 *Etiqueta paga* · ${e.nome} (${e.cli})`, `${e.serv} · ${sfBrl(e.preco)}`, e.rastreio ? `Rastreio: ${e.rastreio}` : 'Rastreio: ainda não saiu (vem na postagem)', url ? `PDF (A6, térmica): ${url}\nA4: ${url.replace('format=A6', 'format=A4')}` : '', `Pra mandar o rastreio pro cliente: /etiqueta mandar ${e.cli} (com o valor do frete + Pix: /etiqueta mandar ${e.cli} cobrar)`].filter(Boolean).join('\n'))); }
+      } catch (x) { L.ev({ tipo: 'etiqueta: consulta', id: e.id, msg: String(x) }); }
+    }
+    L.sfSetPend(pend); }
+  return null;
+};
+L.cobrancaTick = async () => {
+  if (W.__nucleo && W.__nucleo.parado && W.__nucleo.parado('cobranca')) return null;
+  const agora = Date.now();
+  // v3.12: comando /cobrar no seu chat (prévia da mensagem de cobrança; /cobrar ok manda)
+  { const p = L.previaSelf ? L.previaSelf() : [], cmd = p.find(x => /^\s*\/cobrar\b/i.test(x));
+    const sig = cmd ? cmd + '@' + (p.find(x => /^\d{1,2}:\d{2}$/.test(x)) || '') : '';
+    if (cmd && sig !== localStorage.malori_cobrar_sig) { localStorage.malori_cobrar_sig = sig; L.ev({ tipo: 'COMANDO', cmd });
+      const arg = cmd.replace(/^\s*\/cobrar\s*/i, '').trim();
+      return L.lock(() => L.cobrarComando(arg)); } }
+  // comando /cobranca no seu chat
+  { const p = L.previaSelf ? L.previaSelf() : [], cmd = p.find(x => /^\s*\/cobran[cç]a\s*$/i.test(x));
+    const sig = cmd ? cmd + '@' + (p.find(x => /^\d{1,2}:\d{2}$/.test(x)) || '') : '';
+    if (cmd && sig !== L.cobSig) { L.cobSig = sig;
+      return L.lock(async () => { let ls; try { ls = (await L.cobrancaDados()).filter(x => x.aberto); } catch (e) { await L.pv('🤖 Cobrança: não consegui ler a planilha (' + e + ').'); return 'cobrança: erro'; }
+        if (!ls.length) { await L.pv('🤖 Cobrança: nenhum arremate em aberto na aba Leilões. ✅'); return 'cobrança: nada'; }
+        const dias = L.cfg().prazoDias || 7, venc = ls.filter(x => x.fim + dias * 864e5 < agora - 864e5 + 1);
+        await L.pv(L.cobrancaTexto(ls, `🤖 *Leilões · em aberto agora*` + (venc.length ? ` (${venc.length} já passou do prazo)` : ''))); return 'cobrança: lista enviada'; }); } }
+  if (new Date().getHours() < 10 || new Date().getHours() >= 22) return null;
+  if (agora - (L.cobUlt || 0) < 30 * 60000) return null; L.cobUlt = agora;
+  let ls; try { ls = await L.cobrancaDados(); } catch (e) { L.ev({ tipo: 'cobrança: planilha', msg: String(e) }); return null; }
+  const st = jL(COB_KEY, {}), dias = L.cfg().prazoDias || 7, hoje0 = new Date(); hoje0.setHours(0, 0, 0, 0);
+  const porN = {}; for (const x of ls) (porN[x.n] = porN[x.n] || []).push(x);
+  for (const [n, xs] of Object.entries(porN)) {
+    if (st[n]) continue;
+    const prazo = new Date(Math.max(...xs.map(x => x.fim)) + dias * 864e5); prazo.setHours(0, 0, 0, 0);
+    const atraso = Math.round((hoje0 - prazo) / 864e5); if (atraso < 0 || atraso > 3) continue;
+    const ab = xs.filter(x => x.aberto);
+    return L.lock(async () => {
+      const ok = ab.length ? await L.pv(L.cobrancaTexto(ab, `🤖 *Leilão #${n} · ${atraso ? 'prazo venceu ' + dm(prazo.getTime()) : 'HOJE é o último dia pra pagar'}* (${dm(prazo.getTime())})\nAinda não pagaram:`))
+        : await L.pv(`🤖 Leilão #${n}: prazo de pagamento ${atraso ? 'venceu' : 'termina hoje'} (${dm(prazo.getTime())}) e está tudo pago. ✅`);
+      if (ok !== false) { const s2 = jL(COB_KEY, {}); s2[n] = now(); localStorage[COB_KEY] = JSON.stringify(s2); }
+      L.ev({ tipo: 'COBRANÇA: lembrete no PV', leilao: n, abertos: ab.length }); return 'cobrança: lembrete #' + n; });
+  }
+  return null;
+};
+L.tick = async () => {
+  L.bloqueiaCaca();
+  if (!document.querySelector('#pane-side')) return 'whatsapp nao carregado';
+  if (L.busyOthers()) return 'ocupado';
+  const draft = document.querySelector('footer [contenteditable=true]');
+  if (draft && draft.innerText.trim()) return 'rascunho na caixa';
+  // v0.6: comandos /iniciarleilao e /cancelarleilao no seu chat
+  { const cm = await L.cmdTick(); if (cm) return cm; }
+  // v0.13: divulgação diária nos parceiros (só leilão valendo no grupo da loja)
+  { const pc = await L.parcCmdTick(); if (pc) return pc; }
+  { const lv = await L.liveCmdTick(); if (lv) return lv; }
+  { const dc = await L.divCmdTick(); if (dc) return dc; }
+  { const cb = await L.cobrancaTick(); if (cb) return cb; } // v0.16.0
+  { const et = await L.etiquetaTick(); if (et) return et; } // v0.18.0
+  { const gd = await L.guardadoTick(); if (gd) return gd; } // v3.07
+  { const vd = await L.vendaTick(); if (vd) return vd; } // v3.41
+  { const nm = await L.nomeTick(); if (nm) return nm; } // v3.29
+  { const px = await L.pixTick(); if (px) return px; } // v3.30
+  { const lg = await L.ligaCmdTick(); if (lg) return lg; } // v3.15
+  { const lgg = await L.ligaGrupoTick(); if (lgg) return lgg; } // v3.19
+  { const dv = await L.divTick(); if (dv) return dv; } // v3.37: divulgação por último — seus comandos passam na frente
+  // v0.5: leilão automático (sorteia o próximo quando não tem leilão em andamento)
+  if (L.auto().ligado) { const a = await L.autoTick(); if (a) return a; }
+  const c = L.cfg(), l0 = L.log(), fimT = new Date(c.fim).getTime();
+  if (l0.fech && l0.fech.ok) {
+    const f = l0.fech;
+    if (f.pagPedido && !f.pagAprovado && Date.now() - (f.pagPedidoTs || 0) < 3 * 864e5) {
+      let ok = L.achouEnvia(c.n);
+      if (!ok && Date.now() - (L.ultScanEnvia || 0) > 120000) { L.ultScanEnvia = Date.now(); ok = await L.lock(() => L.cmdNoChat(new RegExp(`^\\s*/envia\\s*#?${c.n}\\s*$`, 'i'), f.pagPedidoTs || 0)); }
+      if (!ok) return 'esperando /envia ' + c.n;
+      const l = L.log(); l.fech.pagAprovado = now(); L.save(l); L.ev({ tipo: 'PAGAMENTOS aprovados' });
+      return L.lock(() => L.mandarPagamentos());
+    }
+    return 'fechado';
+  }
+  if (l0.cancelado) return 'cancelado';
+  // v0.4: postagem (spoiler / aviso / abertura). Enquanto a abertura não termina, o vigia não lê.
+  if (c.postar && !l0.encerrado && Date.now() < fimT) { const a = await L.agenda(); if (a) return a; }
+  // encerrado: tenta fechar (se ainda dentro da janela) e não lê mais nada
+  if (l0.encerrado) {
+    if (Date.now() - fimT > JANELA_AUTO_H * 3600000) {
+      if (!l0.fechAviso) { ms.busy = true; L.running = true; try { const l = L.log(); l.fechAviso = now(); L.save(l); await L.pv(`🤖 Leilão #${c.n} terminou há mais de ${JANELA_AUTO_H} h (PC desligado?). Não fechei sozinho. Confira e rode __leilao.fechar() quando quiser.`); } finally { ms.busy = false; L.running = false; } }
+      return 'encerrado (fechamento pendente: __leilao.fechar())';
+    }
+    if (((l0.fech || {}).tentativas || 0) >= 3) return 'encerrado (fechamento incompleto depois de 3 tentativas: __leilao.fechar())';
+    ms.busy = true; L.running = true;
+    try { return await L.fecharCore(); } finally { await L.closePanel(); ms.busy = false; L.running = false; }
+  }
+  ms.busy = true; L.running = true;
+  const grupo = [], pv = [], t0 = Date.now();
+  try {
+    if (!await L.openChat(c.grupo, c.gchk)) return 'nao abriu o grupo';
+    await sleep(1200);
+    const lida = await L.readAll();
+    if (!c.teste) for (const k in lida) if (lida[k]) delete lida[k]['Você']; // v0.3: fora de teste, voto do Gabriel não existe
+    const l = L.log(); l.cards = l.cards || {}; l.parabens = l.parabens || []; l.arremates = l.arremates || {};
+    const base = !l.baseline, agora = Date.now(), depoisFim = t0 >= fimT;
+    for (const k of L.ks()) {
+      const cur = lida[k]; if (cur === undefined) continue;
+      const prev = l.cards[k] || {}, max = L.maxDe(k), cname = `Leilão #${c.n} · Carta ${k}`;
+      for (const [nome, p] of Object.entries(cur)) {
+        const o = prev[nome];
+        if (!o) L.ev({ tipo: base ? 'votou (já estava)' : 'votou', carta: k, nome, para: p.v, quando: p.quando });
+        else if (o.v !== p.v) {
+          L.ev({ tipo: 'TROCOU voto', carta: k, nome, de: o.v, para: p.v, quando: p.quando });
+          if (p.v < o.v) pv.push(`🔻 ${cname}: *${nome}* baixou o lance de ${brl(o.v)} para ${brl(p.v)} (${p.quando || now()}).`);
+        }
+      }
+      for (const [nome, o] of Object.entries(prev)) {
+        if (cur[nome]) continue;
+        const t = o.t || L.quando(o.quando), miss = t && (agora - t) <= c.missclickMin * 60000;
+        L.ev({ tipo: miss ? 'tirou em seguida (missclick)' : 'REMOVEU voto', carta: k, nome, de: o.v, quando: o.quando });
+        if (depoisFim) continue; // depois do fim não avisa no grupo; o fechamento usa o estado de antes do fim
+        if (miss) pv.push(`↩️ ${cname}: *${nome}* votou ${brl(o.v)} e tirou em seguida (${o.quando}). Sem aviso no grupo.`);
+        else { grupo.push(L.msgRetirado(k)); pv.push(`⚠️ ${cname}: *${nome}* retirou o voto de ${brl(o.v)} (votou ${o.quando}; vi às ${new Date().toLocaleTimeString('pt-BR').slice(0, 5)}). Aviso sem nome mandado no grupo.`); }
+      }
+      if (!l.parabens.includes(k)) {
+        const noMax = Object.entries(cur).filter(([, p]) => p.v >= max && (!p.t || p.t <= fimT)).sort((a, b) => ((a[1].t || L.quando(a[1].quando)) || 0) - ((b[1].t || L.quando(b[1].quando)) || 0));
+        if (noMax.length) {
+          const [nome, p] = noMax[0];
+          l.parabens.push(k); l.arremates[k] = { nome, v: p.v, quando: p.quando, t: p.t };
+          if (!depoisFim) grupo.push(L.msgArremate(k, p.v, nome));
+          L.ev({ tipo: 'ARREMATE', carta: k, nome, para: p.v, quando: p.quando }); pv.push(`🎉 ${cname} arrematada por *${nome}* (${brl(p.v)}).`);
+        }
+      }
+      l.cards[k] = cur;
+    }
+    const l2 = L.log(); l2.cards = l.cards; l2.parabens = l.parabens; l2.arremates = l.arremates; l2.baseline = true; l2.ultimaChecagem = now();
+    if (!depoisFim) l2.preFim = { hora: now(), cards: l.cards };
+    l2.snaps = (l2.snaps || []).slice(-40); l2.snaps.push({ hora: now(), dados: l.cards }); L.save(l2);
+    for (const m of grupo) { try { await L.sendGroupM(m); L.ev({ tipo: 'msg grupo', msg: m.split('\n')[0] }); } catch (e) { L.ev({ tipo: 'ERRO msg grupo', msg: String(e) }); pv.push('⚠️ Não consegui mandar no grupo: ' + m.split('\n').slice(0, 2).join(' ')); } }
+    // v0.11: todas as cartas arrematadas → encerra agora
+    // v0.11.1: só conta se quem arrematou ainda está votando no máximo; encerra depois de 2 min assim (tempo pra corrigir clique errado)
+    const espera = c.esperaTodasMin != null ? c.esperaTodasMin : 2;
+    const arrOk = k => { const a = (L.log().arremates || {})[k], v = a && (l.cards[k] || {})[a.nome]; return !!(v && v.v >= L.maxDe(k)); };
+    const todasAgora = !depoisFim && L.ks().length > 0 && L.ks().every(k => (L.log().parabens || []).includes(k) && arrOk(k));
+    let todasArr = false;
+    { const lx = L.log();
+      if (todasAgora) {
+        if (!lx.todasArrDesde) { lx.todasArrDesde = Date.now(); L.save(lx); pv.push(`⚡ Todas as cartas arrematadas. Se ninguém tirar o voto, encerro o leilão em ${espera} min.`); }
+        else if (Date.now() - lx.todasArrDesde >= espera * 60000) todasArr = true;
+      } else if (lx.todasArrDesde) { delete lx.todasArrDesde; L.save(lx); pv.push('↩️ Um arrematante tirou o voto: não vou encerrar antes da hora por enquanto.'); } }
+    if (c.postar && !depoisFim && !todasAgora) { const pp = L.log().post || {};
+      if (pp.ok && !pp.avisoFim && Date.now() >= fimT - L.avisoAntesMin() * 60000) {
+        let r2 = 'falhou'; try { r2 = await L.sendTodos(L.msgFaltaPouco()); } catch (e) { L.ev({ tipo: 'ERRO aviso de fim', msg: String(e) }); pv.push('⚠️ Não consegui mandar o aviso de fim no grupo: ' + e); }
+        setPost({ avisoFim: r2 }); }
+      // v2.63: na METADE do leilão, lembrete marcando todo mundo (marcação oculta)
+      const p2 = L.log().post || {}, iniT = T(c.inicio), meioT = iniT + (fimT - iniT) / 2;
+      if (p2.ok && !p2.meio && Date.now() >= meioT && Date.now() < fimT - 60 * 60000) {
+        let r3 = 'falhou'; try { r3 = await L.sendTodos(L.msgMetade()); } catch (e) { L.ev({ tipo: 'ERRO lembrete da metade', msg: String(e) }); pv.push('⚠️ Não consegui mandar o lembrete da metade: ' + e); }
+        setPost({ meio: r3 }); }
+      // v2.63: faltando 1 h, responde a foto de cada carta SEM LANCE (sem marcar todos): "Sem lance! Na Liga X e aqui Y"
+      const p3 = L.log().post || {};
+      if (p3.ok && !p3.semLanceAviso && Date.now() >= fimT - 60 * 60000) {
+        const cards = L.log().cards || {}, sem = L.ks().filter(k => cards[k] && !Object.keys(cards[k]).length), feitas = [];
+        setPost({ semLanceAviso: 'mandando' });
+        for (const k of sem) { try { await L.responderCarta(k, L.msgSemLance(k)); feitas.push(k); await sleep(2500); } catch (e) { L.ev({ tipo: 'ERRO aviso sem lance', carta: k, msg: String(e) }); } }
+        setPost({ semLanceAviso: feitas.length + '/' + sem.length });
+        if (sem.length) pv.push(`🃏 Avisei ${feitas.length} de ${sem.length} carta(s) sem lance (${feitas.map(k => 'carta ' + k).join(', ') || 'nenhuma'}).`); } }
+    if (pv.length) await L.pv(`🤖 Vigia do leilão #${c.n}\n` + pv.join('\n'));
+    if (todasArr) {
+      const c2 = L.cfg(); c2.fimOriginal = c2.fimOriginal || c2.fim; c2.fim = isoLocal(Date.now()); localStorage.malori_leilao_cfg = JSON.stringify(c2);
+      const l3 = L.log(); l3.encerrado = now(); l3.fimAntecipado = now(); L.save(l3);
+      L.ev({ tipo: 'TODAS AS CARTAS ARREMATADAS: encerrei antes do horário', fimOriginal: c2.fimOriginal });
+      return await L.fecharCore();
+    }
+    if (Date.now() >= fimT) {
+      const l3 = L.log(); l3.encerrado = now(); L.save(l3);
+      L.ev({ tipo: 'FIM do horário: vigia parado, fechando' });
+      return await L.fecharCore();
+    }
+    return 'ok';
+  } finally { await L.closePanel(); ms.busy = false; L.running = false; }
+};
+// v0.2: um loop só por vez (gen); chamada sem gen é ignorada
+L.gen = 0;
+L.loop = async (g) => {
+  if (g === undefined || g !== L.gen) return;
+  let r; try { r = await L.tick(); } catch (e) { r = 'erro ' + e; L.ev({ tipo: 'ERRO tick', msg: String(e) }); ms.busy = false; L.running = false; }
+  L.ultimo = now() + ' · ' + r;
+  const auto = L.auto().ligado;
+  if (g !== L.gen) return; // v0.14.3: não para mais sem leilão (divulgação, /live e /divulga moram aqui)
+  clearTimeout(L.timer);
+  const fp = (L.log().fech || {}); if (r === 'fechado' && fp.pagPedido && !fp.pagAprovado) r = 'esperando /envia';
+  const seg = r === 'ocupado' || r === 'rascunho na caixa' ? 15 : r === 'fechamento incompleto' ? 120 : r === 'prévia falhou' ? 180 : r === 'abertura incompleta' || r === 'spoiler falhou' ? 60 : /^esperando \/envia/.test(r) ? 30 : /^(aguardando|bloqueado|abertura atrasada|esperando)/.test(r) ? 60 : (r === 'fechado' || r === 'cancelado' || /^encerrado/.test(r)) ? 20 : L.cfg().intervaloSeg; // v0.14.3: 300 → 20 s (comandos respondiam em até 5 min)
+  L.timer = setTimeout(() => L.loop(g), seg * 1000);
+};
+L.start = () => { L.gen++; clearTimeout(L.timer); L.loop(L.gen); return 'rodando'; };
+L.stop = () => { L.gen++; clearTimeout(L.timer); L.timer = null; return 'parado'; };
+L.status = () => { const l = L.log(), c = L.cfg(); let fila = 0; try { fila = JSON.parse(localStorage.malori_leilao_fila || '[]').length; } catch (e) {} return { ver: L.VER, leilao: l.n, teste: !!c.teste, postar: !!c.postar, auto: L.auto().ligado, aprovado: L.aprovado(), cancelado: l.cancelado || false, inicio: c.inicio, fim: c.fim, ultimo: L.ultimo, postagem: l.post || null, ultimaChecagem: l.ultimaChecagem, parabens: l.parabens, falhas: l.falhas, encerrado: l.encerrado || false, fechamento: l.fech || null, filaPlanilha: fila, ultimosEventos: (l.eventos || []).slice(-5) }; };
+// espera o WhatsApp carregar e começa
+if (typeof document !== 'undefined' && !W.__leilaoNoAuto) (async () => { await wait(() => document.querySelector('#pane-side'), 120000); await sleep(20000); L.start(); })();
+})();
+});
+// ======== PARTE: Leilão no grupo da loja, 3x por dia (v1.3, 03/12/2026) ========
+// Regra (Gabriel): com leilão VALENDO no grupo da loja, do spoiler até a abertura, divulga o leilão 3x por dia
+// (manhã, tarde com @todos, noite), com HORAS de intervalo das ofertas. As ofertas continuam (10h, 15h, 19h).
+// Horários do leilão: ~12h, ~17h (@todos) e ~21h, com até 20 min sorteados. Ofertas: @todos só às 19h (v1.3).
+// Pula horário que passou de 1h30 (PC desligado). /pausa oferta também pausa isto.
+(function () {
+  'use strict';
+  const W = typeof unsafeWindow !== 'undefined' ? unsafeWindow : window;
+  const sleep = x => new Promise(r => setTimeout(r, x));
+  const nrm = s => String(s || '').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/[^\p{L}\p{N} ]/gu, '').replace(/\s+/g, ' ').trim();
+  const SLOTS = [{ id: 'manhã', h: 12, todos: false }, { id: 'tarde', h: 17, todos: true }, { id: 'noite', h: 21, todos: false }], JIT = 20, ATRASO = 90, KEY = 'malori_leilao_grupo3x';
+  const promo = () => { try { const L = W.__leilao; if (!L || !L.divAtiva || !L.cfg) return false; const c = L.cfg(), p = L.log().post || {};
+    if (nrm(c.grupo) !== 'malori tcg' || c.teste || !L.divAtiva()) return false;
+    if (!p.spoiler || /falhou|pulado/.test(String(p.spoiler)) || p.comecou) return false;
+    return Date.now() < new Date(c.inicio).getTime(); } catch (e) { return false; } };
+  const texto = () => { const t = W.__leilao.divTexto().split('\n'), i = t.findIndex(x => /entra no grupo/i.test(x));
+    if (i >= 0) t.splice(i, 2, '👀 As cartas estão na imagem. Ativa as notificações do grupo pra não perder a abertura!');
+    return t.join('\n'); };
+  const postar = async todos => { const L = W.__leilao, c = L.cfg();
+    await L.preparar(); await L.sendFoto(await L.grade('spoiler'), texto());
+    if (!todos) return 'com foto';
+    await sleep(2500); const r = await L.sendTodos(`🔨 Leilão #${c.n} chegando! Confere as cartas aí em cima 👆`);
+    return 'com foto + @todos' + (r === 'sem menção' ? ' (sem menção)' : ''); };
+  const jget = () => { try { return JSON.parse(localStorage[KEY] || '{}'); } catch (e) { return {}; } };
+  const hoje = () => new Date().toDateString();
+  const plano = () => { const l = jget(); if (l.dia !== hoje()) { l.dia = hoje(); l.jit = SLOTS.map(() => Math.floor(Math.random() * (JIT + 1))); l.st = {}; localStorage[KEY] = JSON.stringify(l); }
+    const b = new Date(); return SLOTS.map((x, i) => ({ ...x, t: new Date(b.getFullYear(), b.getMonth(), b.getDate(), x.h, l.jit[i]).getTime(), st: l.st[x.id] || {} })); };
+  const marca = (id, o) => { const l = jget(); if (l.dia !== hoje()) return; l.st[id] = { ...(l.st[id] || {}), ...o }; localStorage[KEY] = JSON.stringify(l); };
+  W.__leilaoGrupo3x = { plano, promo, texto, postar };
+  let rodando = false;
+  const tick = async () => { const nu = W.__nucleo; if (rodando || !nu || !W.__leilao || nu.pausado() || (nu.parado && nu.parado('oferta')) || !promo()) return;
+    const ag = Date.now();
+    for (const s of plano()) { if (s.st.ok || s.st.pulado || ag < s.t) continue;
+      if (ag - s.t > ATRASO * 60000) { marca(s.id, { pulado: 'atrasado' }); continue; }
+      rodando = true;
+      try { const L = W.__leilao, r = await nu.com('oferta', 2, () => postar(s.todos), { esperar: true, timeout: 10 * 60000 });
+        if (r === nu.OCUPADO) return;
+        marca(s.id, { ok: new Date().toLocaleTimeString('pt-BR').slice(0, 5), como: r }); L.ev({ tipo: 'LEILÃO no grupo (' + s.id + ')', msg: r }); }
+      catch (e) { const n = (s.st.erros || 0) + 1; marca(s.id, { erros: n }); if (n >= 3) { marca(s.id, { pulado: 'erro' });
+        try { await nu.com('oferta', 2, () => nu.pv(`🤖 Divulgação do leilão no grupo (${s.id}) não saiu: ${e}. Pulei esse horário.`), { esperar: true, timeout: 5 * 60000 }); } catch (x) {} } }
+      finally { rodando = false; }
+      return; } };
+  W.__leilao3x = { v: '1.3', promo }; // v2.69: aparece no /status
+  (async () => {
+    for (let i = 0; i < 600 && !(W.__nucleo && W.__leilao); i++) await sleep(1000);
+    setInterval(() => tick().catch(() => {}), 60000);
+    // v1.3: ofertas com @todos só à noite (19h), todo dia. Manhã e tarde sem @todos.
+    for (let i = 0; i < 600 && !(W.__ofertas && W.__ofertas.CFG); i++) await sleep(1000);
+    const O = W.__ofertas; if (!O || !O.CFG || O.__todosNoite) return; O.__todosNoite = true;
+    for (const h of O.CFG.HORARIOS) h.todos = /noite/.test(h.id);
+  })();
+})();
+
+// ======== PARTE: Boas-vindas no grupo da loja (v1.0, 03/12/2026) ========
+// Quem entra no MALORI TCG (link de convite, adicionado ou aprovado) recebe uma mensagem curta, pelo primeiro nome.
+// Várias entradas em até 30 s viram uma mensagem só. Pedido pra entrar ("pediu para entrar") não conta.
+// Como acha: olha a prévia do grupo na lista de conversas e, quando o grupo está aberto, as mensagens de sistema da conversa.
+(function () {
+  'use strict';
+  const W = typeof unsafeWindow !== 'undefined' ? unsafeWindow : window;
+  const sleep = x => new Promise(r => setTimeout(r, x));
+  const GRUPO = 'MALORI TCG', KEY = 'malori_boasvindas', JUNTA_MS = 30000;
+  const ENTROU = /\bentrou\b|adicionou|foi adicionad|aprovou|joined|added/i, NAO = /pediu para entrar|requested to join|saiu|removeu|left|removed/i;
+  const jget = () => { try { return JSON.parse(localStorage[KEY] || '{}'); } catch (e) { return {}; } };
+  const jset = o => { localStorage[KEY] = JSON.stringify(o); };
+  const limpa = t => String(t || '').replace(/[‎‏‪-‮]/g, '').replace(/\s+/g, ' ').trim();
+  const primeiro = n => { n = limpa(n).replace(/^~\s*/, ''); if (!n || /^\+?\d[\d\s()-]+$/.test(n) || /^voc[eê]$/i.test(n)) return null; const w = n.split(' ')[0]; return w.charAt(0).toUpperCase() + w.slice(1); };
+  // nomes de quem entrou numa mensagem de sistema
+  const nomesDe = t => { t = limpa(t); if (!ENTROU.test(t) || NAO.test(t)) return [];
+    let m;
+    if ((m = t.match(/^(.+?) entrou/i))) return [m[1]];
+    if ((m = t.match(/adicionou (.+)$/i))) return m[1].split(/,| e /).map(x => x.trim()).filter(Boolean);
+    if ((m = t.match(/aprovou (?:o pedido de |a entrada de )?(.+?)(?: para entrar| no grupo|$)/i))) return [m[1]];
+    if ((m = t.match(/(.+?) foi adicionad/i))) return [m[1]];
+    return []; };
+  const noGrupo = () => { const h = limpa((document.querySelector('#main header') || {}).innerText || '').split(' ')[0] && limpa(((document.querySelector('#main header') || {}).innerText || '').split('\n')[0]); return !!h && h.toUpperCase().startsWith(GRUPO); };
+  // mensagens de sistema visíveis na conversa aberta (não têm autor nem horário)
+  const sistemas = () => [...document.querySelectorAll('#main [role=row]')].map(r => limpa(r.innerText)).filter(t => t && t.length < 200 && ENTROU.test(t) && !NAO.test(t));
+  const rowGrupo = () => [...document.querySelectorAll('#pane-side [role=row], #pane-side [role=listitem]')].find(r => { const t = r.querySelector('span[title]')?.getAttribute('title') || ''; return limpa(t).toUpperCase() === GRUPO; });
+  const anota = textos => { const o = jget(); o.vistos = o.vistos || []; o.fila = o.fila || []; let novos = 0;
+    for (const t of textos) { if (o.vistos.includes(t)) continue; o.vistos.push(t); if (o.ini) for (const n of nomesDe(t)) { const p = primeiro(n) || '?'; if (p === '?' || !o.fila.includes(p)) { o.fila.push(p); novos++; } } }
+    o.vistos = o.vistos.slice(-300); if (novos && !o.desde) o.desde = Date.now(); o.ini = true; jset(o); return novos; };
+  const texto = (todos) => { const nomes = [...new Set(todos.filter(n => n !== '?'))], ns = nomes.length > 1 ? nomes.slice(0, -1).join(', ') + ' e ' + nomes[nomes.length - 1] : nomes[0] || '';
+    return ['🤖 _Mensagem automática da malori TCG_', '', `👋 Bem-vindo${todos.length > 1 ? 's' : '(a)'} à *malori TCG*${ns ? ', ' + ns : ''}!`, '📌 Lê as regras na descrição do grupo', '🛒 Desconto exclusivo pra membros no nosso site, com cartas e lacrados abaixo da Liga: tinyurl.com/maloritcg', '🔴 Lives no TikTok 2x por mês, aos sábados'].join('\n'); };
+  let rodando = false;
+  // v2.66: entradas lidas pelos módulos do WhatsApp (eventos do grupo), sem depender da tela. Antes só via quando o grupo estava
+  // aberto ou pela prévia da lista, e perdia gente (ex.: Eduardo, 07/12 16:34). Se os módulos não responderem, volta pro jeito da tela.
+  const ENTRADA = /^(invite|add|linked_group_join|v4_add_invite_join|membership_approval_request_approved|approve)$/;
+  const pelosModulos = () => { try {
+      const C = typeof W.require === 'function' && W.require('WAWebCollections'); if (!C || !C.Chat) return false;
+      const g = C.Chat.getModelsArray().find(c => /@g\.us$/.test((c.id && c.id._serialized) || '') && limpa(c.formattedTitle || c.name).toUpperCase() === GRUPO); if (!g || !g.msgs) return false;
+      const o = jget(); if (!o.gp2Ult) { o.gp2Ult = Date.now() / 1000; o.ini = true; jset(o); return true; }
+      const ev = g.msgs.getModelsArray().filter(m => m.type === 'gp2' && ENTRADA.test(m.subtype || '') && m.t > o.gp2Ult).sort((a, b) => a.t - b.t);
+      if (!ev.length) return true;
+      o.fila = o.fila || []; let novos = 0;
+      for (const m of ev) { for (const w of (m.recipients || [])) { let n = null; try { const c = C.Contact.get(w); n = c && (c.name || c.pushname || c.notifyName || c.verifiedName); } catch (e) {}
+          const p = primeiro(n) || '?'; if (p === '?' || !o.fila.includes(p)) { o.fila.push(p); novos++; } }
+        o.gp2Ult = Math.max(o.gp2Ult, m.t); }
+      if (novos && !o.desde) o.desde = Date.now(); jset(o); return true;
+    } catch (e) { return false; } };
+  const tick = async () => { const nu = W.__nucleo; if (rodando || !nu || !document.querySelector('#pane-side')) return;
+    // 0) v2.66: pelos módulos; se funcionou, pula a leitura pela tela (evita boas-vindas em dobro)
+    if (pelosModulos()) {}
+    // 1) grupo aberto: lê as mensagens de sistema
+    else if (noGrupo()) anota(sistemas());
+    else { const o = jget(); if (!o.ini && !rowGrupo()) return;
+      // 2) prévia da lista: alguém entrou e a gente ainda não viu → abre o grupo pra ler
+      const r = rowGrupo(), pv = r ? limpa(r.innerText.split('\n').slice(1).join(' ')) : '';
+      const precisa = !o.ini || (pv && ENTROU.test(pv) && !NAO.test(pv) && !(o.vistos || []).some(v => pv.includes(v) || v.includes(pv.replace(/^\d{1,2}:\d{2}\s*/, ''))));
+      if (precisa && !nu.pausado() && Date.now() - (o.ultAbre || 0) > 60000) { const o2 = jget(); o2.ultAbre = Date.now(); jset(o2); rodando = true;
+        try { await nu.com('boasvindas', 3, async () => { if (await nu.abrir(GRUPO, GRUPO)) { await sleep(1500); anota(sistemas()); } }, { esperar: true, timeout: 60000 }); } catch (e) {} finally { rodando = false; } } }
+    // 3) manda quando a fila tem gente há 3 min (junta quem entrar perto)
+    const o = jget();
+    if (o.fila && o.fila.length && o.desde && Date.now() - o.desde >= JUNTA_MS && !nu.pausado()) { rodando = true;
+      try { const nomes = o.fila.slice(0, 8);
+        // v2.69: manda pelos módulos (não abre o grupo nem disputa a tela); se não der, vai pela tela como antes
+        let r = null; const H = W.__hidetag;
+        if (H && H.ok()) { try { const M = W.require('WAWebSendTextMsgChatAction'), x = await M.sendTextMsgToChat(H.chat(GRUPO), H.fim(texto(nomes))); if (x && x.messageSendResult === 'OK') r = 'ok'; } catch (e) { nu.ev && nu.ev('Boas-vindas pelos módulos falhou: ' + e); } }
+        if (r !== 'ok') r = await nu.com('boasvindas', 3, async () => { if (!await nu.abrir(GRUPO, GRUPO)) throw 'não abri o grupo'; await sleep(1000); await nu.colarEnviar(texto(nomes), { check: GRUPO, limparRobo: true }); return 'ok'; }, { esperar: true, timeout: 5 * 60000 });
+        if (r === 'ok') { const o3 = jget(); o3.fila = (o3.fila || []).filter(n => !nomes.includes(n)); o3.desde = o3.fila.length ? Date.now() : 0; o3.ult = { ts: Date.now(), nomes }; jset(o3); nu.ev && nu.ev('Boas-vindas: ' + nomes.join(', ')); } }
+      catch (e) { nu.ev && nu.ev('Boas-vindas falhou: ' + e); const o3 = jget(); o3.desde = Date.now(); jset(o3); }
+      finally { rodando = false; } } };
+  // /boasvindas Victor (ou /boasvindas Victor, Ana) no seu chat → manda já no grupo
+  const cmdTick = async () => { const nu = W.__nucleo; if (rodando || !nu || !nu.previaSelf) return;
+    const ls = nu.previaSelf(), cmd = ls.find(t => /^\/boas-?vindas\b/i.test(t)); if (!cmd) return;
+    const sig = cmd + ' @' + (ls.find(t => /^\d{1,2}:\d{2}$/.test(t)) || ''); if (sig === localStorage.malori_bv_cmdult) return; localStorage.malori_bv_cmdult = sig;
+    const nomes = cmd.replace(/^\/boas-?vindas\s*/i, '').split(/,| e /).map(primeiro).filter(Boolean); rodando = true;
+    try { const r = await nu.com('boasvindas', 3, async () => { if (!await nu.abrir(GRUPO, GRUPO)) throw 'não abri o grupo'; await sleep(1000); await nu.colarEnviar(texto(nomes.length ? nomes : ['?']), { check: GRUPO, limparRobo: true }); return 'ok'; }, { esperar: true, timeout: 5 * 60000 });
+      await nu.com('boasvindas', 3, () => nu.pv('🤖 Boas-vindas no grupo: ' + (r === 'ok' ? 'mandei' + (nomes.length ? ' (' + nomes.join(', ') + ')' : '') : 'não consegui (' + r + ')')), { esperar: true, timeout: 60000 }); }
+    catch (e) { nu.ev && nu.ev('Boas-vindas (comando) falhou: ' + e); } finally { rodando = false; } };
+  W.__boasvindas = { texto, nomesDe, estado: jget, tick, cmdTick };
+  (async () => { for (let i = 0; i < 600 && !W.__nucleo; i++) await sleep(1000); await sleep(20000); setInterval(() => tick().catch(() => {}), 20000); setInterval(() => cmdTick().catch(() => {}), 6000); })();
+})();
+
+// ======== PARTE: Ofertas do grupo (v1.3, 05/12/2026) ========
+// Era o script separado "malori TCG · Ofertas do grupo (3x por dia)" (v1.2); entrou no script único na v2.50 pra não se perder em reinstalação.
+// v1.3: /pausa oferta · /volta oferta; aparece no /status e na planilha de status; @todos só à noite (igual à regra da v2.39).
+// Lacrados: aba "Ofertas zap" da planilha (fórmula, publicada na web em CSV). Cartas: aba "Leilão candidatas" (já publicada).
+// Horários: 10h, 15h e 19h (@todos), cada um com até 25 min a mais sorteados por dia. Se o PC estava desligado
+//   e passou 1h30 do horário, pula aquele. Durante leilão no mesmo grupo, não posta.
+// Comandos no seu chat (você): /oferta (prévia da próxima) · /oferta agora (posta já, sem @todos) · /oferta todos (posta já, com @todos)
+// Log: localStorage.malori_ofertas_log · Console: __ofertas.texto(0) · __ofertas.postar(false) · __ofertas.plano()
+// v1.4: só entra produto com foto. Fotos dos lacrados: parte "Fotos dos lacrados" deste script (window.__maloriFotos).
+parte('Ofertas do grupo',()=>{
+(function(){
+'use strict';
+const W=typeof unsafeWindow!=='undefined'?unsafeWindow:window;
+if(W.__ofertas)return;
+const O=W.__ofertas={v:'1.4'};
+const PUB='https://docs.google.com/spreadsheets/d/e/2PACX-1vT4gw0G6BFki1o1M77xIMkXc3N6-ozP2y1bYqkEdIqLe6c8aOUQSTtcZtdMYBrOJb09hJpekU9CgLpH/pub';
+const CFG=O.CFG={
+  GRUPO:'malori tcg',  // nome do grupo (maiúscula/emoji não importam)
+  SITE:'https://tinyurl.com/maloritcg',
+  LINK_GRUPO:'https://chat.whatsapp.com/G8LPWU0n7kE1zrQeWkbdkf',
+  PV:'(11) 95297-7978',
+  HORARIOS:[{id:'manhã',h:10,m:0,todos:false},{id:'tarde',h:15,m:0,todos:false},{id:'noite',h:19,m:0,todos:true}],
+  JITTER_MIN:25,       // até X min a mais, sorteado por dia
+  ATRASO_MAX_MIN:90,   // passou disso do horário (PC desligado), pula
+  N_LACRADOS:4, N_CARTAS:4, N_CARTAS_CARAS:1, CARTA_CARA:50,
+  PRECO_MIN_LACRADO:25,
+  FORA:/sleeve|toploader|chaveirinho/i,   // não entram nas ofertas
+  FORA_ORIGEM:/walsh|consignad/i,
+  CSV_LACRADOS:PUB+'?gid=1712012026&single=true&output=csv',
+  CSV_CARTAS:PUB+'?gid=1067859891&single=true&output=csv',
+};
+const sleep=x=>new Promise(r=>setTimeout(r,x));
+const wait=async(fn,t=8000)=>{const s=Date.now();while(Date.now()-s<t){const v=fn();if(v)return v;await sleep(300);}return null;};
+const jget=(k,d)=>{try{const v=JSON.parse(localStorage.getItem(k)||'null');return v==null?d:v}catch(e){return d}};
+const jset=(k,v)=>{try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}};
+const KEY='malori_ofertas_log';
+const ev=m=>{const l=jget(KEY,{});l.eventos=(l.eventos||[]).slice(-100);l.eventos.push(new Date().toLocaleString('pt-BR')+' · '+m);jset(KEY,l);};
+const nrm=s=>String(s||'').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/[^\p{L}\p{N} ]/gu,'').replace(/\s+/g,' ').trim();
+const click=el=>{const r=el.getBoundingClientRect();const o={bubbles:true,cancelable:true,view:W,clientX:r.x+r.width/2,clientY:r.y+r.height/2,button:0};['pointerdown','mousedown','pointerup','mouseup','click'].forEach(t=>el.dispatchEvent(new (t.startsWith('pointer')?PointerEvent:MouseEvent)(t,{...o,pointerId:1,isPrimary:true})));};
+const brl=v=>'R$ '+v.toLocaleString('pt-BR',{minimumFractionDigits:v%1?2:0,maximumFractionDigits:2});
+const dinheiro=s=>{s=String(s||'').replace(/[R$\s]/g,'');if(!s)return null;if(s.includes(','))s=s.replace(/\./g,'').replace(',','.');const v=parseFloat(s);return isNaN(v)?null:v;};
+const csv=t=>{const rows=[];let row=[],f='',q=false;
+ for(let i=0;i<t.length;i++){const c=t[i];
+  if(q){if(c==='"'){if(t[i+1]==='"'){f+='"';i++;}else q=false;}else f+=c;}
+  else if(c==='"')q=true;else if(c===','){row.push(f);f='';}
+  else if(c==='\n'||c==='\r'){if(c==='\r'&&t[i+1]==='\n')i++;row.push(f);rows.push(row);row=[];f='';}
+  else f+=c;}
+ if(f||row.length){row.push(f);rows.push(row);}return rows;};
+const baixar=url=>new Promise((res,rej)=>GM_xmlhttpRequest({method:'GET',url:url+'&t='+Date.now(),timeout:30000,
+ onload:r=>r.status===200&&!/<html/i.test(r.responseText.slice(0,200))?res(r.responseText):rej('http '+r.status+' (aba publicada em CSV?)'),onerror:()=>rej('rede'),ontimeout:()=>rej('timeout')}));
+
+// ---------- nomes bonitos (planilha → mensagem) ----------
+const PALAVRA={etb:'ETB',bb:'BB',ptbr:'PT-BR',ingles:'inglês',chines:'chinês',chinesa:'chinesa',chn:'chinês',coreana:'coreana',escuridao:'Escuridão',
+ equilibrio:'Equilíbrio',prfto:'Perfeito',caos:'Caos',megaevolucao:'Megaevolução',prismatica:'Prismática',unitario:'unitário',pelucia:'pelúcia',
+ fichario:'fichário',celebracoes:'Celebrações',fantasmagorico:'Fantasmagórico',herois:'Heróis',me1:'ME1',ex:'ex',de:'de',do:'do',da:'da',e:'e',
+ x:'X',v:'V',vol2:'vol. 2',vol3:'vol. 3',vol4:'vol. 4',vol5:'vol. 5',vol6:'vol. 6',gempack:'Gem Pack',bra:'BRA',quad:'Quad',triplo:'Triplo',
+ mini:'Mini',box:'Box',case:'Case',serie:'Série',boneco:'Boneco',lata:'Lata',tin:'Tin',baralho:'Baralho',deck:'Deck',batalha:'Batalha'};
+O.bonito=n=>String(n||'').trim().split(/\s+/).map((w,i)=>{const k=nrm(w);if(PALAVRA[k]!=null)return i===0?PALAVRA[k].replace(/^\p{Ll}/u,c=>c.toUpperCase()):PALAVRA[k];return w[0].toUpperCase()+w.slice(1);}).join(' ').replace(/ (inglês|chinês|chinesa|coreana|PT-BR)$/,' ($1)');
+
+// ---------- dados ----------
+O.dados=async()=>{
+ try{
+  const [tl,tc]=await Promise.all([baixar(CFG.CSV_LACRADOS),baixar(CFG.CSV_CARTAS)]);
+  const rl=csv(tl),hl=(rl[0]||[]).map(x=>nrm(x)),il=n=>hl.indexOf(n);
+  if(il('produto')<0)throw 'aba Ofertas zap com cabeçalho inesperado';
+  const lac=rl.slice(1).map(r=>({nome:(r[il('produto')]||'').trim(),q:parseInt(r[il('qtde')])||0,p:dinheiro(r[il('preco')]),d:parseInt(r[il('dias')])||0,liga:il('liga')<0?null:dinheiro(r[il('liga')])}))
+   .filter(x=>x.nome&&x.q>0&&x.p>=CFG.PRECO_MIN_LACRADO&&!CFG.FORA.test(x.nome)).sort((a,b)=>b.d-a.d);
+  const rc=csv(tc),hc=(rc[0]||[]).map(x=>nrm(x)),ic=n=>hc.indexOf(n);
+  if(ic('codigo')<0||ic('liga')<0)throw 'aba Leilão candidatas com cabeçalho inesperado';
+  const vistos=new Set(),car=[];
+  for(const r of rc.slice(1)){
+   const c={carta:(r[ic('carta')]||'').trim(),cod:(r[ic('codigo')]||'').trim(),estado:(r[ic('estado')]||'NM').trim().toUpperCase()||'NM',idioma:(r[ic('idioma')]||'PT').trim().toUpperCase()||'PT',
+    custo:dinheiro(r[ic('custo')]),liga:dinheiro(r[ic('liga')]),res:nrm(r[ic('reservado')]),origem:r[ic('origem')]||''};
+   if(!c.carta||!(c.liga>0)||c.res==='sim'||CFG.FORA_ORIGEM.test(c.origem))continue;
+   c.p=Math.floor(c.liga*0.9);if(c.p<3||(c.custo!=null&&c.p<=c.custo))continue; // 10% abaixo da Liga (preço do site), só com lucro
+   const ch=c.cod+'|'+c.estado+'|'+c.idioma;if(vistos.has(ch))continue;vistos.add(ch);car.push(c);}
+  car.sort((a,b)=>b.p-a.p);
+  const d={ts:Date.now(),lac,car};jset('malori_ofertas_dados',d);return d;
+ }catch(e){const c=jget('malori_ofertas_dados',null);ev('planilha: '+e+(c?' · usei a cópia de '+new Date(c.ts).toLocaleString('pt-BR'):''));
+  if(c&&Date.now()-c.ts<36*3600000)return c;throw e;}
+};
+
+// ---------- texto (rodízio por dia e horário) ----------
+const diaN=()=>Math.floor((Date.now()-new Date().getTimezoneOffset()*60000)/864e5);
+const pega=(arr,n,seq)=>{if(!arr.length)return[];const out=[],st=(seq*n)%arr.length;for(let i=0;i<Math.min(n,arr.length);i++)out.push(arr[(st+i)%arr.length]);return out;};
+O.selecao=async(slot,d)=>{
+ try{await Promise.race([W.__maloriFotosPronto||0,new Promise(r=>setTimeout(r,90000))]);}catch(e){} // v2.69: fotos vêm do GitHub/navegador
+ d=d||await O.dados();const seq=diaN()*CFG.HORARIOS.length+slot;
+ // v1.4 (05/12): só entra o que tem foto. Lacrado: foto do site (parte "Fotos dos lacrados"). Carta: imagem achada na Liga.
+ const lac=pega(d.lac.filter(l=>O.fotoKey(l.nome)),CFG.N_LACRADOS,seq);
+ const roda=(arr,n)=>{if(!arr.length)return[];const st=(seq*n)%arr.length;return arr.slice(st).concat(arr.slice(0,st));};
+ const comFoto=async(arr,n)=>{const out=[];if(n<=0)return out;for(const c of roda(arr,n).slice(0,n+8)){if(out.length>=n)break;if(await O.imgCarta(c))out.push(c);}return out;};
+ const caras=d.car.filter(c=>c.p>=CFG.CARTA_CARA),baratas=d.car.filter(c=>c.p<CFG.CARTA_CARA);
+ const cc=await comFoto(caras,CFG.N_CARTAS_CARAS),car=[...cc,...await comFoto(baratas,CFG.N_CARTAS-cc.length)];
+ if(!lac.length&&!car.length)throw 'nada com foto pra oferecer (planilha vazia ou Liga fora do ar?)';
+ return {lac,car};};
+O.texto=async(slot,sel)=>{
+ const {lac,car}=sel||await O.selecao(slot);
+ const ls=['🔥 *OFERTAS DO DIA – malori TCG* 🔥',''];
+ if(lac.length){ls.push('📦 *Lacrados*');for(const x of lac)ls.push(`• ${O.bonito(x.nome)} – *${brl(x.p)}*${x.q>1?` (${x.q} un.)`:' (última!)'}`);ls.push('');}
+ if(car.length){const e0=car[0].estado,i0=car[0].idioma,igual=car.every(c=>c.estado===e0&&c.idioma===i0);
+  ls.push('🃏 *Cartas avulsas'+(igual?` (${e0}, ${i0})`:'')+'*');
+  for(const c of car)ls.push(`• ${c.carta} ${c.cod} – *${brl(c.p)}*${igual?'':` (${c.estado}, ${c.idioma})`}`);ls.push('');}
+ ls.push(`🛒 *Compre pelo site:* ${CFG.SITE}`,
+  '🎟️ Cupom *ZAP5* = 5% off na 1ª compra pelo site! (nas próximas, vale pra quem avaliar com foto aqui no grupo)',
+  '🛍️ Pode deixar na *sacolinha* e mandar tudo junto depois',
+  `💬 Dúvidas? Chama no PV: ${CFG.PV}`,
+  `👥 Ajude a divulgar o grupo: ${CFG.LINK_GRUPO}`,'',
+  '_🤖 mensagem automática_');
+ return ls.join('\n');
+};
+
+// ---------- imagem ----------
+const slug=s=>nrm(s).replace(/\s+/g,'-');
+const ALIAS={'box-festival-do-barco':'box-festival-barco-dragao-2026','box-ano-novo-chines':'box-ano-novo-chines-2026','coinpack-rivais-chines':'coin-pack-rivais',
+ 'case-quad-mega-ptbr':'case-quad-mega-ptbr','triple-pack-megaevo':'triple-pack-megaevo','box-mega-forcas':'box-mega-forcas-darkrai'};
+O.fotoKey=nome=>{const F=(W.__maloriFotos||{}).fotos||{},k=slug(nome);if(F[k])return k;if(ALIAS[k]&&F[ALIAS[k]])return ALIAS[k];
+ const tk=k.split('-');let best=null,bs=0;for(const x of Object.keys(F)){const xs=x.split('-').filter(t=>!/^20\d\d$/.test(t));const c=xs.filter(t=>tk.includes(t)).length;
+  if(c===xs.length&&c>=2&&c>bs){bs=c;best=x;}}return best;};
+const bmpB64=b64=>fetch('data:image/jpeg;base64,'+b64).then(r=>r.blob()).then(createImageBitmap);
+const gmTxt=url=>new Promise((res,rej)=>GM_xmlhttpRequest({method:'GET',url,timeout:30000,onload:r=>r.status===200?res(r.responseText):rej('http '+r.status),onerror:()=>rej('rede'),ontimeout:()=>rej('timeout')}));
+const gmBlob=url=>new Promise((res,rej)=>GM_xmlhttpRequest({method:'GET',url,responseType:'blob',timeout:25000,onload:r=>(r.status===200&&r.response&&r.response.size>1000)?res(r.response):rej('http '+r.status),onerror:()=>rej('rede'),ontimeout:()=>rej('timeout')}));
+const cacheCarta={};
+// imagem da carta pela página dela na Liga (mesmo jeito do leilão)
+O.imgCarta=async c=>{const k=c.carta+'|'+c.cod;if(k in cacheCarta)return cacheCarta[k];let bmp=null;
+ try{const h=await gmTxt('https://www.ligapokemon.com.br/?view=cards/card&tipo=1&card='+encodeURIComponent(`${c.carta} (${c.cod})`));
+  const m=h.match(/id="container-zoom"[^>]*background-image:\s*url\(\s*['"]?([^'")]+)/)||h.match(/(\/\/repositorio\.sbrauble\.com\/arquivos\/in\/[^'")\s]+\.(?:jpg|png|webp))/i);
+  if(m)bmp=await createImageBitmap(await gmBlob(m[1].startsWith('//')?'https:'+m[1]:m[1]));}catch(e){ev('imagem da carta '+c.carta+': '+e);}
+ return cacheCarta[k]=bmp;};
+const F=(w,s)=>`${w} ${s}px Arial, Helvetica, sans-serif`;
+const rr=(x,X,Y,w,h,r)=>{x.beginPath();x.moveTo(X+r,Y);x.arcTo(X+w,Y,X+w,Y+h,r);x.arcTo(X+w,Y+h,X,Y+h,r);x.arcTo(X,Y+h,X,Y,r);x.arcTo(X,Y,X+w,Y,r);x.closePath();};
+const caber=(x,t,maxW,maxL,sizes,peso)=>{for(const s of sizes){x.font=F(peso,s);const ls=quebra(x,t,maxW);if(ls.length<=maxL)return {s,ls};}
+ const s=sizes[sizes.length-1];x.font=F(peso,s);const ls=quebra(x,t,maxW).slice(0,maxL);let l=ls[maxL-1];while(l.length>1&&x.measureText(l+'…').width>maxW)l=l.slice(0,-1);ls[maxL-1]=l+'…';return {s,ls};};
+const quebra=(x,t,maxW)=>{const ws=String(t).split(/\s+/),ls=[];let cur='';for(const w of ws){const s=cur?cur+' '+w:w;if(x.measureText(s).width<=maxW)cur=s;else{if(cur)ls.push(cur);cur=w;}}if(cur)ls.push(cur);return ls;};
+const sombra=(x,f)=>{x.save();x.shadowColor='rgba(0,0,0,.55)';x.shadowBlur=28;x.shadowOffsetY=10;f();x.restore();};
+// carta: igual ao spoiler do leilão (cantos arredondados, sombra; sem imagem = verso escuro com 🃏)
+const desenhaCarta=(x,img,bx,by,bw,bh,raio)=>{let w=bw,h=bh;
+ if(img){const s=Math.min(bw/img.width,bh/img.height);w=img.width*s;h=img.height*s;}else{const s=Math.min(bw/5,bh/7);w=5*s;h=7*s;}
+ const dx=bx+(bw-w)/2,dy=by+(bh-h)/2;
+ sombra(x,()=>{rr(x,dx,dy,w,h,raio);x.fillStyle='#1f2937';x.fill();});
+ x.save();rr(x,dx,dy,w,h,raio);x.clip();
+ if(img)x.drawImage(img,dx,dy,w,h);else{const g=x.createLinearGradient(dx,dy,dx+w,dy+h);g.addColorStop(0,'#334155');g.addColorStop(1,'#0f172a');x.fillStyle=g;x.fillRect(dx,dy,w,h);
+  x.font=F(400,Math.round(w/3));x.textAlign='center';x.textBaseline='middle';x.fillStyle='#fff';x.fillText('🃏',dx+w/2,dy+h/2);x.textBaseline='alphabetic';}
+ x.restore();};
+// lacrado: foto num "cartão" branco com sombra (as fotos do site têm fundo branco)
+const desenhaLacrado=(x,img,bx,by,bw,bh)=>{sombra(x,()=>{rr(x,bx,by,bw,bh,16);x.fillStyle='#fff';x.fill();});
+ if(img){x.save();rr(x,bx,by,bw,bh,16);x.clip();const p=14,s=Math.min((bw-2*p)/img.width,(bh-2*p)/img.height),w=img.width*s,h=img.height*s;x.drawImage(img,bx+(bw-w)/2,by+(bh-h)/2,w,h);x.restore();}
+ else{x.font=F(400,Math.round(bw/3.2));x.textAlign='center';x.textBaseline='middle';x.fillText('📦',bx+bw/2,by+bh/2);x.textBaseline='alphabetic';}};
+const diaCurto=t=>{const d=new Date(t),w=d.toLocaleDateString('pt-BR',{weekday:'long'}).replace('-feira','');return w[0].toUpperCase()+w.slice(1)+' '+d.toLocaleDateString('pt-BR',{day:'2-digit',month:'2-digit'});};
+// mesmo visual do spoiler do leilão: fundo azul, selo amarelo + data grande, fileira de produtos com nome, código e preço em verde
+O.imagem=async sel=>{
+ const FT=W.__maloriFotos||{fotos:{}},lacI=[],carI=[];
+ for(const l of sel.lac){const k=O.fotoKey(l.nome);lacI.push(k?await bmpB64(FT.fotos[k]).catch(()=>null):null);}
+ for(const c of sel.car)carI.push(await O.imgCarta(c));
+ const Wd=1600,pad=40,gap=26,top=168;
+ const fila=n=>{const cw=Math.min(330,(Wd-2*pad-(n-1)*gap)/n);return {cw,x0:(Wd-(n*cw+(n-1)*gap))/2};};
+ const nl=sel.lac.length,nc=sel.car.length,fL=fila(Math.max(nl,1)),fC=fila(Math.max(nc,1));
+ const fs=24,txtH=Math.round(fs*5.4),hL=Math.round(fL.cw*1.08),hC=Math.round(fC.cw*1.4),rot=58;
+ const H=top+(nl?rot+hL+txtH:0)+(nl&&nc?26:0)+(nc?rot+hC+txtH:0)+130;
+ const cv=document.createElement('canvas');cv.width=Wd;cv.height=H;const x=cv.getContext('2d');
+ const g=x.createRadialGradient(Wd/2,H*0.25,0,Wd/2,H*0.25,Wd*0.75);g.addColorStop(0,'#1e3a8a');g.addColorStop(1,'#0b1020');x.fillStyle=g;x.fillRect(0,0,Wd,H);
+ // brilhos discretos
+ for(const [cx,cy,r,a] of [[Wd*0.12,H*0.18,260,.10],[Wd*0.9,H*0.55,320,.08],[Wd*0.3,H*0.9,240,.06]]){const rg=x.createRadialGradient(cx,cy,0,cx,cy,r);rg.addColorStop(0,`rgba(250,204,21,${a})`);rg.addColorStop(1,'rgba(250,204,21,0)');x.fillStyle=rg;x.fillRect(0,0,Wd,H);}
+ // topo: selo amarelo + data, logo à direita
+ x.textBaseline='middle';x.textAlign='left';
+ const tag='🔥 OFERTAS DO DIA · malori TCG';x.font=F(900,30);const tw=x.measureText(tag).width+48;
+ rr(x,pad,30,tw,58,29);x.fillStyle='#facc15';x.fill();x.fillStyle='#111';x.fillText(tag,pad+24,60);
+ x.font=F(700,42);x.fillStyle='#fff';x.fillText(diaCurto(Date.now()),pad+tw+24,60);
+ if(FT.logo)try{const lg=await bmpB64(FT.logo),R=58;x.save();x.beginPath();x.arc(Wd-pad-R,64,R,0,Math.PI*2);x.closePath();x.clip();const s=Math.max(2*R/lg.width,2*R/lg.height);x.drawImage(lg,Wd-pad-R-lg.width*s/2,64-lg.height*s/2,lg.width*s,lg.height*s);x.restore();
+  x.beginPath();x.arc(Wd-pad-R,64,R,0,Math.PI*2);x.lineWidth=4;x.strokeStyle='#facc15';x.stroke();}catch(e){}
+ x.font=F(400,24);x.fillStyle='rgba(255,255,255,.88)';x.fillText('Compre pelo site · cupom ZAP5 = 5% off na 1ª compra · pode deixar na sacolinha',pad,124);
+ x.textBaseline='alphabetic';
+ let y=top;
+ const rotulo=t=>{x.textAlign='left';x.font=F(900,26);x.fillStyle='#facc15';x.fillText(t,pad,y+34);const w=x.measureText(t).width;
+  x.fillStyle='rgba(250,204,21,.35)';x.fillRect(pad+w+18,y+24,Wd-2*pad-w-18,3);y+=rot;};
+ const legenda=(cx,cw,nome,sub,preco,liga,yy)=>{x.textAlign='center';
+  const t=caber(x,nome,cw-6,2,[fs,fs-2,fs-4],700);x.font=F(700,t.s);x.fillStyle='#fff';let ly=yy+fs*1.35;
+  if(t.ls.length===1)ly+=fs*0.5;t.ls.forEach((l,i)=>x.fillText(l,cx,ly+i*fs*1.1));ly+=(t.ls.length-1)*fs*1.1;
+  if(sub){ly+=fs*1.05;x.font=F(400,Math.round(fs*0.8));x.fillStyle='rgba(255,255,255,.72)';x.fillText(sub,cx,ly);}else ly+=fs*1.05;
+  ly+=fs*1.5;x.font=F(800,Math.round(fs*1.3));const pt=brl(preco);
+  if(liga&&liga>preco*1.02){x.font=F(400,Math.round(fs*0.85));const lt='Liga '+brl(liga),lw=x.measureText(lt).width;x.font=F(800,Math.round(fs*1.3));const pw=x.measureText(pt).width,tot=lw+16+pw,x1=cx-tot/2;
+   x.textAlign='left';x.font=F(400,Math.round(fs*0.85));x.fillStyle='rgba(255,255,255,.6)';x.fillText(lt,x1,ly-2);x.fillRect(x1,ly-9,lw,2);
+   x.font=F(800,Math.round(fs*1.3));x.fillStyle='#4ade80';x.fillText(pt,x1+lw+16,ly);x.textAlign='center';}
+  else{x.fillStyle='#4ade80';x.fillText(pt,cx,ly);}};
+ if(nl){rotulo('📦 LACRADOS');sel.lac.forEach((l,i)=>{const X=fL.x0+i*(fL.cw+gap);desenhaLacrado(x,lacI[i],X,y,fL.cw,hL);
+   legenda(X+fL.cw/2,fL.cw,O.bonito(l.nome),l.q>1?l.q+' unidades':'última unidade!',l.p,l.liga,y+hL);});y+=hL+txtH;}
+ if(nl&&nc)y+=26;
+ if(nc){rotulo('🃏 CARTAS AVULSAS');sel.car.forEach((c,i)=>{const X=fC.x0+i*(fC.cw+gap);desenhaCarta(x,carI[i],X,y,fC.cw,hC,12);
+   legenda(X+fC.cw/2,fC.cw,c.carta,[c.cod,c.estado,c.idioma].filter(Boolean).join(' · '),c.p,c.liga,y+hC);});y+=hC+txtH;}
+ // rodapé
+ x.fillStyle='rgba(0,0,0,.35)';x.fillRect(0,H-104,Wd,104);x.textAlign='center';x.textBaseline='middle';
+ x.font=F(900,40);x.fillStyle='#facc15';x.fillText('🛒 tinyurl.com/maloritcg',Wd/2,H-60);
+ x.font=F(400,22);x.fillStyle='rgba(255,255,255,.8)';x.fillText('Finalize pelo WhatsApp · frete calculado na hora',Wd/2,H-24);x.textBaseline='alphabetic';
+ return new Promise(res=>cv.toBlob(b=>res(new File([b],'ofertas-malori.jpg',{type:'image/jpeg'})),'image/jpeg',0.9));
+};
+O.verImagem=async(slot=0)=>{const f=await O.imagem(await O.selecao(slot));W.open(URL.createObjectURL(f));return 'ok';};
+
+// ---------- WhatsApp ----------
+const N=()=>W.__nucleo;
+// seletor de arquivo do WhatsApp: só marca o input (mesmo esquema do leilão/Caça; normalmente já instalado por outra parte)
+if(!W.__oc){W.__oc=W.HTMLInputElement.prototype.click;W.HTMLInputElement.prototype.click=function(){if(this.type==='file'&&this.id!=='malori-store'){this.setAttribute('data-claude','fi');if(!this.isConnected){this.style.display='none';document.body.appendChild(this);}return;}return W.__oc.call(this);};}
+const capBox=()=>[...document.querySelectorAll('[contenteditable=true]')].filter(e=>!e.closest('footer')&&!e.closest('#side')&&e.offsetParent).pop();
+const fecharEditor=async()=>{const x=[...document.querySelectorAll('[role=dialog] button')].find(b=>b.innerText.trim()==='Descartar');
+ if(!x){[...document.querySelectorAll('[aria-label="Fechar"]')].filter(e=>e.offsetParent).pop()?.click();await sleep(800);[...document.querySelectorAll('[role=dialog] button')].find(b=>b.innerText.trim()==='Descartar')?.click();}else x.click();await sleep(800);};
+const achaTodos=()=>[...document.querySelectorAll('button,[role=button],[role=option],[role=listitem]')].find(e=>e.offsetParent&&!e.closest('#main [role=row]')&&!e.closest('#pane-side')&&/Mencione todos os membros|Mencionar todos|Mention everyone/i.test(e.innerText||''));
+// manda a foto com a legenda; todos=true tenta pôr @todos no começo da legenda. Devolve se a menção entrou.
+O.enviarFoto=async(file,cap,tit,todos)=>{const nu=N();
+ const plus=document.querySelector('footer [aria-label="Anexar"], footer button[title="Anexar"], footer [data-icon="plus-rounded"], footer [data-icon="plus"]');if(!plus)throw 'sem botão +';
+ document.querySelectorAll('input[data-claude]').forEach(e=>e.removeAttribute('data-claude'));
+ (plus.closest('button,[role=button]')||plus).click();
+ const it=await wait(()=>{const a=[...document.querySelectorAll('*')].filter(e=>e.children.length<4&&/^Fotos e vídeos$/.test((e.innerText||'').trim()));return a[a.length-1];},5000);
+ if(!it){document.body.click();throw 'menu sem Fotos e vídeos';}
+ (it.closest('li,[role=button],[role=menuitem],button,div[tabindex]')||it).click();
+ let mencao=false;
+ try{const fi=await wait(()=>document.querySelector('input[data-claude]'),5000);if(!fi)throw 'sem input de foto';
+  const dt=new DataTransfer();dt.items.add(file);fi.files=dt.files;fi.dispatchEvent(new Event('change',{bubbles:true}));
+  const box=await wait(capBox,15000);if(!box)throw 'editor da foto não abriu';await sleep(900);box.focus();
+  if(todos){document.execCommand('insertText',false,'@');const op=await wait(achaTodos,4000);
+   if(op){click(op);await sleep(900);mencao=/@(all|todos|everyone)/i.test(capBox()?.innerText||'');}
+   if(!mencao){for(let i=0;i<3&&(capBox()?.innerText||'').trim();i++){capBox().focus();document.execCommand('delete',false);await sleep(150);}}}
+  const b2=capBox();b2.focus();const s=getSelection(),r=document.createRange();r.selectNodeContents(b2);r.collapse(false);s.removeAllRanges();s.addRange(r);
+  const d2=new DataTransfer();d2.setData('text/plain',(mencao?' ':'')+cap);b2.dispatchEvent(new ClipboardEvent('paste',{clipboardData:d2,bubbles:true,cancelable:true}));await sleep(1200);
+  if(!nrm(capBox()?.innerText||'').includes('ofertas do dia'))throw 'legenda não entrou';
+  if(!(typeof tit==='function'?tit():nu.noChat(tit)))throw 'chat mudou';
+  const b=[...document.querySelectorAll('[aria-label^="Enviar"]')].filter(e=>e.offsetParent&&!e.closest('footer')).pop();if(!b)throw 'sem botão enviar (foto)';
+  (b.closest('button,[role=button]')||b).click();await sleep(3000);
+ }catch(e){await fecharEditor();throw e;}
+ return mencao;};
+// acha o título exato do grupo na lista (maiúscula/emoji não importam)
+O.titulo=async()=>{const alvo=nrm(CFG.GRUPO);
+ const acha=sel=>[...document.querySelectorAll(sel)].map(s=>s.getAttribute('title')||'').find(t=>nrm(t)===alvo);
+ let t=acha('#pane-side span[title]');
+ if(!t&&W.__ms&&W.__ms.setSearch){W.__ms.setSearch(CFG.GRUPO);t=await wait(()=>acha('#side span[title]'),8000);W.__ms.setSearch('');await sleep(600);}
+ if(t)localStorage.malori_ofertas_titulo=t;return t||localStorage.malori_ofertas_titulo||null;};
+const caixa=()=>document.querySelector('footer [contenteditable=true]');
+// @todos: digita "@" e clica em "Mencione todos os membros do grupo" (igual ao leilão); se não aparecer, devolve false
+const mencionarTodos=async()=>{const b=caixa();if(!b)return false;b.focus();document.execCommand('insertText',false,'@');
+ const op=await wait(achaTodos,4000);if(!op)return false;click(op);await sleep(900);
+ return /^@(all|todos|everyone)\b/i.test((caixa()?.innerText||'').trim())&&!achaTodos();};
+O.postar=async todos=>{
+ const nu=N();if(!nu)throw 'sem Núcleo';
+ const sel=await O.selecao(O.slotAtual()),txt=await O.texto(0,sel);
+ let foto=null;try{foto=await O.imagem(sel);}catch(e){ev('imagem não montou: '+e);}
+ const tit=await O.titulo();if(!tit)throw 'não achei o grupo "'+CFG.GRUPO+'"';
+ if(!await nu.abrir(tit,tit))throw 'não abri o grupo';
+ await sleep(1200);
+ const b=caixa();if(!b)throw 'sem caixa de texto';if(b.innerText.trim())throw 'caixa com rascunho';
+ if(foto){
+  try{const ht=todos&&U.__hidetag&&U.__hidetag.ok();const m=await O.enviarFoto(foto,txt,tit,todos&&!ht);
+   if(ht){await sleep(1500);try{await U.__hidetag.enviar(tit,'👆 Saíram as ofertas do dia! Confere aí 🔥\n\n🤖 _Mensagem automática da malori TCG_');return 'com foto + marcação oculta';}catch(e){ev('marcação oculta falhou: '+e);}}
+   if(!todos||m)return 'com foto'+(todos?' e @todos':'');
+   // a menção não entrou na legenda: manda um @todos curto logo depois
+   await sleep(2000);
+   if(await mencionarTodos()){const b2=caixa();b2.focus();const s=getSelection(),r=document.createRange();r.selectNodeContents(b2);r.collapse(false);s.removeAllRanges();s.addRange(r);
+    const dt=new DataTransfer();dt.setData('text/plain',' 👆 Saíram as ofertas do dia! Confere aí 🔥');b2.dispatchEvent(new ClipboardEvent('paste',{clipboardData:dt,bubbles:true,cancelable:true}));await sleep(900);
+    const s2=document.querySelector('footer [aria-label="Enviar"]');if(s2){(s2.closest('button,[role=button]')||s2).click();await sleep(1500);return 'com foto + @todos em mensagem separada';}}
+   await nu.limparCaixa(false);return 'com foto (sem @todos: o WhatsApp não ofereceu a menção)';
+  }catch(e){ev('foto falhou ('+e+'), vou mandar só o texto');await sleep(1000);if(!nu.noChat(tit))await nu.abrir(tit,tit);
+   const b3=caixa();if(b3&&b3.innerText.trim())await nu.limparCaixa(false);}
+ }
+ if(todos&&U.__hidetag&&U.__hidetag.ok()){try{await U.__hidetag.enviar(tit,txt);return 'só texto, com marcação oculta';}catch(e){ev('marcação oculta falhou: '+e);}}
+ let como='só texto, sem @todos';
+ if(todos){
+  if(await mencionarTodos()){
+   const b2=caixa();b2.focus();const sel=getSelection(),r=document.createRange();r.selectNodeContents(b2);r.collapse(false);sel.removeAllRanges();sel.addRange(r);
+   const dt=new DataTransfer();dt.setData('text/plain',' '+txt);b2.dispatchEvent(new ClipboardEvent('paste',{clipboardData:dt,bubbles:true,cancelable:true}));await sleep(1200);
+   if(!nu.noChat(tit))throw 'chat mudou';
+   if(!nrm(b2.innerText).includes('ofertas do dia')){await nu.limparCaixa(false);throw 'colagem falhou depois do @todos';}
+   const s=document.querySelector('footer [aria-label="Enviar"]');if(!s)throw 'sem botão enviar';(s.closest('button,[role=button]')||s).click();await sleep(1500);
+   return 'com @todos';}
+  await nu.limparCaixa(false);como='sem @todos (o WhatsApp não ofereceu a menção)';}
+ await nu.colarEnviar(txt,{check:tit});
+ return como;};
+
+// ---------- agenda ----------
+const hoje=()=>{const d=new Date();return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');};
+O.plano=()=>{const l=jget(KEY,{}),k=hoje();l.dias=l.dias||{};
+ if(!l.dias[k]){l.dias[k]={jit:CFG.HORARIOS.map(()=>Math.floor(Math.random()*(CFG.JITTER_MIN+1))),slots:{}};
+  const ks=Object.keys(l.dias).sort();while(ks.length>7)delete l.dias[ks.shift()];jset(KEY,l);}
+ const d=l.dias[k],b=new Date();
+ return CFG.HORARIOS.map((h,i)=>({i,id:h.id,todos:h.todos,t:new Date(b.getFullYear(),b.getMonth(),b.getDate(),h.h,h.m+d.jit[i]).getTime(),st:d.slots[h.id]||{}}));};
+// v1.3: resumo de hoje pro /status e a planilha de status
+O.resumo=()=>{try{return O.plano().map(x=>`${x.id} ${x.st.ok?'✅ '+x.st.ok:x.st.pulado?'⏭️ '+x.st.pulado:x.st.erros?'⚠️ '+x.st.erros+' erro(s)':'⏳ '+new Date(x.t).toLocaleTimeString('pt-BR').slice(0,5)}`).join(' · ');}catch(e){return 'erro: '+e;}};
+O.slotAtual=()=>{const p=O.plano(),agora=Date.now();let s=0;for(const x of p)if(agora>=x.t-30*60000)s=x.i;return s;};
+const marca=(id,o)=>{const l=jget(KEY,{}),k=hoje();if(!l.dias||!l.dias[k])return;l.dias[k].slots[id]={...(l.dias[k].slots[id]||{}),...o};jset(KEY,l);};
+const leilaoNoGrupo=()=>{try{const nu=N();if(!nu||!nu.leilaoRodando())return false;const g=W.__leilao&&W.__leilao.cfg&&W.__leilao.cfg().grupo;return nrm(g)===nrm(CFG.GRUPO);}catch(e){return false}};
+O.tick=async()=>{const nu=N();if(!nu||O.rodando||!document.querySelector('#pane-side')||nu.pausado()||(nu.parado&&nu.parado('oferta')))return;
+ const agora=Date.now();
+ for(const s of O.plano()){
+  if(s.st.ok||s.st.pulado||agora<s.t)continue;
+  if(agora-s.t>CFG.ATRASO_MAX_MIN*60000){marca(s.id,{pulado:'atrasado'});ev('PULOU '+s.id+' (passou de 1h30 do horário)');continue;}
+  if(leilaoNoGrupo()){marca(s.id,{pulado:'leilão'});ev('PULOU '+s.id+' (leilão rodando no grupo)');continue;}
+  O.rodando=true;
+  try{const r=await nu.com('oferta',2,()=>O.postar(s.todos),{esperar:true,timeout:10*60000});
+   if(r===nu.OCUPADO){ev(s.id+': tela ocupada, tento de novo');return;}
+   marca(s.id,{ok:new Date().toLocaleTimeString('pt-BR').slice(0,5),como:r});ev('POSTADO '+s.id+' ('+r+')');
+  }catch(e){const n=(s.st.erros||0)+1;marca(s.id,{erros:n,erro:String(e)});ev('ERRO '+s.id+' tentativa '+n+': '+e);
+   if(n>=3){marca(s.id,{pulado:'erro'});try{await nu.com('oferta',2,()=>nu.pv('🤖 Ofertas do grupo ('+s.id+') não saíram: '+e+'. Pulei esse horário.'),{esperar:true,timeout:5*60000});}catch(x){}}}
+  finally{O.rodando=false;}
+  return;}
+};
+
+// ---------- comandos no seu chat ----------
+O.cmdTick=async()=>{const nu=N();if(!nu||O.rodando)return;
+ const pv=nu.previaSelf(),cmd=pv.find(t=>/^\/oferta\b/i.test(t)),ult=localStorage.getItem('malori_ofertas_cmdult')||'';
+ if(!cmd){if(ult)localStorage.removeItem('malori_ofertas_cmdult');return;}
+ const sig=cmd+' @'+(pv.find(t=>/^\d{1,2}:\d{2}$/.test(t))||'');if(sig===ult)return;
+ localStorage.setItem('malori_ofertas_cmdult',sig);ev('COMANDO '+cmd);O.rodando=true;
+ try{const c=nrm(cmd);
+  if(/agora|todos/.test(c)){const todos=/todos/.test(c);let r;
+   try{r=await nu.com('oferta',2,()=>O.postar(todos),{esperar:true,timeout:10*60000});}catch(e){r='erro: '+e;}
+   await nu.com('oferta',2,()=>nu.pv('🤖 Ofertas no grupo: '+(r===nu.OCUPADO?'tela ocupada, manda de novo daqui a pouco':r==='erro'?r:/^erro/.test(r)?r:'postado ('+r+')')),{esperar:true,timeout:5*60000});}
+  else{let t,f=null;try{const sel=await O.selecao(O.slotAtual());t=await O.texto(0,sel);try{f=await O.imagem(sel);}catch(e){ev('prévia sem imagem: '+e);}}catch(e){t='(erro: '+e+')';}
+   const p=O.plano().map(x=>`${x.id} ${new Date(x.t).toLocaleTimeString('pt-BR').slice(0,5)}${x.todos?' (@todos)':''}: ${x.st.ok?'✅ '+x.st.ok:x.st.pulado?'⏭️ '+x.st.pulado:'⏳'}`).join('\n');
+   const cab='🤖 *Prévia das ofertas* (não foi pro grupo)\nHoje: '+p.split('\n').join(' · ')+'\nPra postar já: /oferta agora · com @todos: /oferta todos\n— — —\n\n';
+   await nu.com('oferta',2,async()=>{let ok=false;
+    if(f)try{if(await nu.abrirSelf()){await sleep(1000);await O.enviarFoto(f,cab+t,()=>nu.noSelf(),false);ok=true;}}catch(e){ev('prévia com foto falhou: '+e);}
+    if(!ok)await nu.pv(cab+t);
+    try{await nu.abrir((W.__ms&&W.__ms.GROUP)||nu.GRUPO,(W.__ms&&W.__ms.GCHK)||nu.GCHK);}catch(e){}},{esperar:true,timeout:5*60000});}
+ }catch(e){ev('ERRO comando: '+e);}finally{O.rodando=false;}};
+
+// ---------- liga ----------
+(async()=>{
+ if(!await wait(()=>W.__nucleo&&document.querySelector('#pane-side'),10*60000)){ev('sem Núcleo depois de 10 min: ofertas não ligaram');return;}
+ ev('script carregado v'+O.v+' (dentro do script único)');
+ await sleep(30000);
+ setInterval(()=>{O.tick().catch(e=>ev('tick erro '+e));},60000);
+ setInterval(()=>{O.cmdTick().catch(e=>ev('cmd erro '+e));},6000);
+ O.tick().catch(e=>ev('tick erro '+e));
+})();
+})();
+});
+
+
+// ======== PARTE: Avisos da apostila (v0.1.0, 19/12/2026) ========
+// Avisos da Apostila Revans (Krav Maga) pelo WhatsApp. A apostila grava cada aviso na planilha "Apostila Revans - Avisos WhatsApp"
+// (aba Fila); esta parte lê a aba Pendentes a cada 1 min (com o login do Google do Chrome, a aba não é pública) e manda um por vez,
+// 20 a 40 s entre eles, com a trava do Núcleo. Abre a conversa recarregando em /send?phone=. Registra enviado/erro no formulário de status.
+// Para tudo se o WhatsApp pedir login (QR) ou mostrar bloqueio. Comandos no seu chat: /avisos · /avisos volta. Console: __avisos.status()
+quandoPronto(()=>parte('Avisos da apostila',()=>{
+const W=U;
+if(W.__avisos)return;
+
+// ===================== CONFIGURAÇÃO =====================
+const CFG={
+ // Os números vêm da apostila (WhatsApp salvo no cadastro do aluno). Se quiser travar numa lista, ponha aqui (só dígitos, com 55);
+ // vazio = aceita qualquer número que a apostila mandar.
+ TURMA:[],
+ LIMITE_DIA:30,                 // máximo de avisos enviados por dia
+ INTERVALO:[20,40],             // segundos sorteados entre um envio e outro
+ CADA_MS:60*1000,               // olha a planilha a cada 1 min
+ RODAPE:'\n\n🤖 _Mensagem automática da apostila Revans_',
+ CSV:'https://docs.google.com/spreadsheets/d/1nKdIys8bCcpVRQrxB5mDYjRFc-Fnfc1VQFJdYEQcaa4/gviz/tq?tqx=out:csv&sheet=Pendentes',
+ FORM:'https://docs.google.com/forms/d/e/1FAIpQLScEF6eczxIQTiN85b9vh0LUSdS77eB23ZOoGbscxv0TryJpzA/formResponse',
+ ENTRY:'entry.611922',
+ DONO_TRAVA:'apostila', PRIO:3, MAX_MIN:4,
+};
+// ========================================================
+
+const A=W.__avisos={VER:'0.1.0',CFG};
+const agora=()=>Date.now();
+const sleep=x=>new Promise(r=>setTimeout(r,x));
+const hora=t=>new Date(t).toLocaleString('pt-BR');
+const hoje=()=>new Date().toLocaleDateString('pt-BR');
+const jget=(k,d)=>{try{const v=JSON.parse(localStorage.getItem(k)||'null');return v==null?d:v}catch(e){return d}};
+const jset=(k,v)=>{try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}};
+const K={estado:'malori_apostila_estado',feitos:'malori_apostila_feitos',dia:'malori_apostila_dia',parado:'malori_apostila_parado',
+ regs:'malori_apostila_registros',log:'malori_apostila_log',prox:'malori_apostila_proximo',cmd:'malori_apostila_cmdult'};
+const log=m=>{const l=jget(K.log,[]).slice(-200);l.push(hora(agora())+' · '+m);jset(K.log,l);try{console.log('[avisos] '+m)}catch(e){}};
+const dig=s=>String(s||'').replace(/\D/g,'');
+const N=()=>W.__nucleo||null;
+
+// ---------- registros (formulário de status), com fila para tentar de novo ----------
+const mandarRegistros=()=>{const fila=jget(K.regs,[]);if(!fila.length||A.enviandoRegs)return;A.enviandoRegs=true;
+ const r=fila[0];
+ GM_xmlhttpRequest({method:'POST',url:CFG.FORM,anonymous:true,timeout:20000,
+  headers:{'Content-Type':'application/x-www-form-urlencoded'},
+  data:CFG.ENTRY+'='+encodeURIComponent(r),
+  onload:x=>{A.enviandoRegs=false;if(x.status===200){jset(K.regs,jget(K.regs,[]).filter(v=>v!==r));setTimeout(mandarRegistros,1500);}else log('form http '+x.status);},
+  onerror:()=>{A.enviandoRegs=false;log('form: rede');},ontimeout:()=>{A.enviandoRegs=false;log('form: timeout');}});};
+const registrar=(id,st,info)=>{const linha=[id,st,String(info||'').replace(/[|\n]/g,' ').slice(0,300)].join('|');
+ jset(K.regs,[...jget(K.regs,[]),linha]);log('registro '+linha);mandarRegistros();};
+
+// ---------- controle ----------
+const feitos=()=>jget(K.feitos,{});
+const marcarFeito=(id,st)=>{const f=feitos();f[id]={st,ts:agora()};const ks=Object.keys(f);if(ks.length>800)ks.sort((a,b)=>f[a].ts-f[b].ts).slice(0,ks.length-800).forEach(k=>delete f[k]);jset(K.feitos,f);};
+const contDia=()=>{const d=jget(K.dia,{});return d.dia===hoje()?d.n:0;};
+const somaDia=()=>{jset(K.dia,{dia:hoje(),n:contDia()+1});};
+A.parado=()=>jget(K.parado,null);
+A.parar=(motivo)=>{if(A.parado())return;jset(K.parado,{motivo,ts:agora()});log('PAROU: '+motivo);registrar('SISTEMA','parado',motivo);
+ A.avisarDono('🤖 ⛔ *Avisos da apostila parados.*\nMotivo: '+motivo+'\nPra religar, manda: /avisos volta');};
+A.voltar=()=>{const t=!!A.parado();localStorage.removeItem(K.parado);log('VOLTOU');return t;};
+
+// ---------- WhatsApp: login, bloqueio ----------
+const txtPagina=()=>(document.body&&document.body.innerText||'').slice(0,4000);
+A.precisaLogin=()=>!!document.querySelector('canvas[aria-label*="QR" i],canvas[aria-label*="scan" i],[data-ref] canvas')||
+ /escaneie o c[oó]digo|scan the qr|use o whatsapp no seu celular|entrar com n[uú]mero de telefone|log in with phone number/i.test(txtPagina())&&!document.querySelector('#pane-side');
+A.bloqueado=()=>/(banid|conta (foi |est[aá] )?(bloquead|suspens|restrit)|n[aã]o tem (autoriza|permiss)[aã]o para usar o whatsapp|not allowed to use whatsapp|temporarily banned|account (is|has been) (banned|restricted|suspended))/i.test(
+ [...document.querySelectorAll('[role=dialog],[data-animate-modal-popup],div[data-testid*=popup]')].map(e=>e.innerText).join(' '));
+const checarConta=()=>{if(A.precisaLogin()){A.parar('o WhatsApp Web pediu login (QR code)');return false;}
+ if(A.bloqueado()){A.parar('o WhatsApp Web mostrou aviso de bloqueio/restrição');return false;}return true;};
+A.avisarDono=async(txt)=>{const n=N();if(!n||A.precisaLogin())return false;
+ try{const r=await n.com('nucleo',0,()=>n.pv(txt),{esperar:true,timeout:5*60000});return r===true;}catch(e){log('aviso PV falhou '+e);return false;}};
+
+// ---------- planilha ----------
+const csv=t=>{const rows=[];let row=[],f='',q=false;
+ for(let i=0;i<t.length;i++){const c=t[i];
+  if(q){if(c==='"'){if(t[i+1]==='"'){f+='"';i++;}else q=false;}else f+=c;}
+  else if(c==='"')q=true;else if(c===','){row.push(f);f='';}
+  else if(c==='\n'||c==='\r'){if(c==='\r'&&t[i+1]==='\n')i++;row.push(f);rows.push(row);row=[];f='';}
+  else f+=c;}
+ if(f||row.length){row.push(f);rows.push(row);}return rows;};
+const baixar=()=>new Promise((ok,ruim)=>GM_xmlhttpRequest({method:'GET',url:CFG.CSV+'&t='+agora(),timeout:30000,
+ onload:r=>{try{
+  if(r.status!==200)throw 'http '+r.status;
+  if(/^\s*</.test(r.responseText))throw 'resposta não é CSV (login do Google? confira se o Chrome está logado na conta gabmaloristore)';
+  const rows=csv(r.responseText),h=(rows[0]||[]).map(x=>x.trim().toLowerCase());
+  const I=k=>h.indexOf(k);if(I('id')<0||I('zap')<0||I('texto')<0)throw 'cabeçalho inesperado: '+rows[0];
+  ok(rows.slice(1).map(x=>({id:(x[I('id')]||'').trim(),nome:(x[I('nome')]||'').trim(),zap:dig(x[I('zap')]),texto:(x[I('texto')]||'').trim(),tipo:(x[I('tipo')]||'').trim()})).filter(x=>x.id));
+ }catch(e){ruim(e);}},onerror:()=>ruim('rede'),ontimeout:()=>ruim('timeout')}));
+
+// ---------- ciclo ----------
+A.ultimo='';A.ultimoErro='';
+A.motivo='ainda não olhou';
+const why=m=>{A.motivo=m+' ('+new Date().toLocaleTimeString('pt-BR').slice(0,5)+')';};
+A.tick=async()=>{if(A.rodando){if(agora()-(A.rodandoDesde||0)>3*60000){A.rodando=false;log('tick preso, destravei');}else return;}A.rodando=true;A.rodandoDesde=agora();
+ try{
+  mandarRegistros();
+  {const es=jget(K.estado,null);if(es){why('envio em andamento: '+es.id);if(agora()-es.ts>6*60000)await A.continuar();return;}}
+  if(A.parado())return why('parado');
+  if(!document.querySelector('#pane-side'))return why('WhatsApp carregando');
+  if(!checarConta())return why('conta: login ou bloqueio');
+  const n=N();if(!n){A.ultimoErro='sem Núcleo';return why('sem Núcleo');}
+  if(n.pausado())return why('scripts em /pausa');
+  if(agora()<+(localStorage.getItem(K.prox)||0))return why('esperando o intervalo entre mensagens');
+  let lista;try{lista=await Promise.race([baixar(),sleep(45000).then(()=>{throw 'planilha não respondeu em 45 s';})]);A.ultimoErro='';}catch(e){A.ultimoErro=String(e);log('planilha: '+e);return why('erro ao ler a planilha');}
+  A.vistos=lista.length;
+  const f=feitos();
+  const turma=new Set(CFG.TURMA.map(dig));
+  const novos=lista.filter(it=>!f[it.id]);
+  if(!novos.length)return why('planilha lida: '+lista.length+' pendente(s), nenhum novo'+(lista.length?' (já tentados: '+lista.map(x=>x.id.slice(-8)+'='+(f[x.id]||{}).st).join(', ')+')':''));
+  for(const it of novos){
+   let erro='';
+   if(!/^\d{12,13}$/.test(it.zap))erro='número inválido ('+it.zap+')';
+   else if(turma.size&&!turma.has(it.zap))erro='número fora da lista da turma';
+   else if(!it.texto)erro='texto vazio';
+   else if(it.texto.length>3500)erro='texto longo demais';
+   if(erro){marcarFeito(it.id,'erro');registrar(it.id,'erro',erro);continue;}
+   if(contDia()>=CFG.LIMITE_DIA){if(localStorage.getItem('malori_apostila_limav')!==hoje()){localStorage.setItem('malori_apostila_limav',hoje());log('limite do dia');A.avisarDono('🤖 Avisos da apostila: chegou no limite de '+CFG.LIMITE_DIA+' por hoje. O resto sai amanhã.');}return why('limite do dia');}
+   // v3.28: jeito principal = módulos do WhatsApp (o mesmo pvNumero das cobranças do leilão): não mexe na tela nem recarrega
+   const H=W.__hidetag;
+   if(H&&H.pvNumero&&H.ok&&H.ok()){
+    marcarFeito(it.id,'tentando');why('enviando para '+it.zap);
+    try{await H.pvNumero(it.zap,it.texto+CFG.RODAPE);somaDia();marcarFeito(it.id,'enviado');registrar(it.id,'enviado',hora(agora()));log('ENVIADO '+it.id+' → '+it.zap+' (sem recarregar)');why('enviado para '+it.zap);}
+    catch(x){marcarFeito(it.id,'erro');registrar(it.id,'erro','falhou ao enviar: '+x);log('ERRO '+it.id+': '+x);why('erro ao enviar: '+x);}
+    const [ia,ib]=CFG.INTERVALO;localStorage.setItem(K.prox,String(agora()+(ia+Math.random()*(ib-ia))*1000));
+    return;}
+   // reserva: abrir pelo link (recarrega a página)
+   if(n.leilaoRodando&&n.leilaoRodando())return why('leilão rodando (não recarrego no meio)');
+   if(!n.pegar(CFG.DONO_TRAVA,CFG.PRIO,{maxMin:CFG.MAX_MIN}))return why('tela ocupada'+(n.trava?' por '+n.nome(n.trava.dono):''));
+   // marca ANTES de abrir: se algo der errado daqui pra frente, vira erro e nunca é reenviado
+   marcarFeito(it.id,'tentando');
+   jset(K.estado,{fase:'abrindo',ts:agora(),id:it.id,zap:it.zap,nome:it.nome,texto:it.texto});
+   log('abrindo conversa '+it.id+' → '+it.zap);why('abrindo conversa '+it.zap);
+   await sleep(300);
+   location.href='https://web.whatsapp.com/send?phone='+it.zap;  // recarrega e abre a conversa do número
+   return;
+  }
+  why('planilha lida: só tinha erro de validação');
+ }catch(e){log('tick erro '+e);why('erro: '+e);}finally{A.rodando=false;}};
+
+// depois de recarregar em /send?phone=...: confere a conversa, envia e registra
+A.continuar=async()=>{const e=jget(K.estado,null);if(!e)return;
+ const fim=(st,info)=>{localStorage.removeItem(K.estado);marcarFeito(e.id,st);registrar(e.id,st,info);
+  const [a,b]=CFG.INTERVALO;localStorage.setItem(K.prox,String(agora()+(a+Math.random()*(b-a))*1000));
+  try{N()&&N().soltar(CFG.DONO_TRAVA);}catch(x){}};
+ if(agora()-e.ts>5*60000){fim('erro','não terminou de abrir a conversa (página recarregada no meio?)');return;}
+ if(!A.urlCerta){fim('erro','a página não abriu pelo link do número (recarregou por outro motivo); não enviei');return;}
+ // pega a trava ANTES de o WhatsApp terminar de carregar (os outros scripts só mexem depois do #pane-side)
+ const n=N();
+ if(!n){fim('erro','sem Núcleo depois de recarregar');return;}
+ if(!await n.esperar(CFG.DONO_TRAVA,CFG.PRIO,{maxMin:CFG.MAX_MIN,timeout:20000})){fim('erro','outro script pegou a tela antes; não enviei');return;}
+ // espera carregar (ou pedir login)
+ const t0=agora();while(agora()-t0<90000){if(document.querySelector('#pane-side')||A.precisaLogin())break;await sleep(500);}
+ if(A.precisaLogin()){fim('erro','WhatsApp pediu login');A.parar('o WhatsApp Web pediu login (QR code)');return;}
+ if(A.bloqueado()){fim('erro','aviso de bloqueio');A.parar('o WhatsApp Web mostrou aviso de bloqueio/restrição');return;}
+ // a conversa do número abre sozinha; se o número não tem WhatsApp aparece um aviso
+ let res=null;const t1=agora();
+ while(agora()-t1<45000){
+  const dlg=[...document.querySelectorAll('[role=dialog],[data-animate-modal-popup]')].map(x=>x.innerText).join(' ');
+  if(/inv[aá]lid|n[aã]o est[aá] no whatsapp|isn.t on whatsapp|invalid/i.test(dlg)){res='semzap';break;}
+  if(document.querySelector('#main footer [contenteditable=true]')){res='aberta';break;}
+  await sleep(500);}
+ if(res==='semzap'){try{const b=[...document.querySelectorAll('[role=dialog] button')].pop();b&&b.click();}catch(x){}
+  fim('erro','número sem WhatsApp ou inválido');return;}
+ if(res!=='aberta'){fim('erro','a conversa não abriu em 45 s');return;}
+ try{
+  await sleep(1500);
+  // guarda o nome da conversa que abriu pelo número; o colarEnviar confere que ainda é ela na hora de enviar
+  const cab=(document.querySelector('#main header')?.innerText||'').split('\n')[0].trim();
+  if(!cab)throw 'sem cabeçalho da conversa';
+  const texto=e.texto+CFG.RODAPE;
+  await n.colarEnviar(texto,{check:cab,limparRobo:true});
+  // confere se a mensagem saiu (última mensagem minha com o começo do texto)
+  await sleep(2500);
+  const ini=e.texto.slice(0,25);
+  const saiu=[...document.querySelectorAll('#main [role=row]')].slice(-3).some(r=>r.innerText.includes(ini));
+  somaDia();
+  fim('enviado',hora(agora())+(saiu?'':' (não consegui conferir na tela)'));
+  log('ENVIADO '+e.id+' → '+e.zap);
+ }catch(x){fim('erro','falhou ao enviar: '+x);}};
+
+// ---------- /avisos no seu chat ----------
+A.textoStatus=()=>{const p=A.parado(),e=jget(K.estado,null),prox=+(localStorage.getItem(K.prox)||0);
+ return ['🤖 *Avisos da apostila* v'+A.VER,
+  p?'⛔ Parado desde '+hora(p.ts)+': '+p.motivo+'\nPra religar: /avisos volta':'▶️ Rodando (olha a planilha a cada 1 min)',
+  'Enviados hoje: '+contDia()+' de '+CFG.LIMITE_DIA,
+  'Último ciclo: '+A.motivo,
+  (jget(K.log,[]).slice(-3).length?'Log:\n'+jget(K.log,[]).slice(-3).join('\n'):''),
+  CFG.TURMA.length?'Números na lista: '+CFG.TURMA.length:'Números: os da apostila',
+  e?'Enviando agora: '+e.id:'',
+  prox>agora()?'Próximo envio liberado às '+new Date(prox).toLocaleTimeString('pt-BR'):'',
+  A.ultimoErro?'⚠️ Último erro ao ler a planilha: '+A.ultimoErro:'',
+  jget(K.regs,[]).length?'⏳ '+jget(K.regs,[]).length+' registro(s) esperando ir pro formulário':''].filter(Boolean).join('\n');};
+A.cmdTick=async()=>{const n=N();if(!n||!n.previaSelf||A.cmdRodando)return;
+ const pv=n.previaSelf(),cmd=pv.find(t=>/^\/avisos\b/i.test(t));const ult=localStorage.getItem(K.cmd)||'';
+ if(!cmd){if(ult)localStorage.removeItem(K.cmd);return;}
+ const sig=cmd+' @'+(pv.find(t=>/^\d{1,2}:\d{2}$/.test(t))||'');if(sig===ult)return;localStorage.setItem(K.cmd,sig);
+ A.cmdRodando=true;
+ try{let resp;if(/^\/avisos\s+volta/i.test(cmd))resp=A.voltar()?'🤖 ▶️ Avisos da apostila religados.':'🤖 Os avisos já estavam rodando.';
+  else resp=A.textoStatus();
+  await n.com('nucleo',0,()=>n.pv(resp),{esperar:true,timeout:5*60000});}
+ catch(e){log('cmd erro '+e);}finally{A.cmdRodando=false;}};
+
+A.status=()=>({ver:A.VER,parado:A.parado(),hoje:contDia(),estado:jget(K.estado,null),registrosPendentes:jget(K.regs,[]).length,ultimoErro:A.ultimoErro,log:jget(K.log,[]).slice(-10)});
+
+// ---------- liga ----------
+(async()=>{
+ A.urlCerta=(()=>{const e=jget(K.estado,null);if(!e)return false;let u=location.href;try{const nv=performance.getEntriesByType('navigation')[0];if(nv&&nv.name)u=nv.name;}catch(x){}/* a URL original da carga (o WhatsApp troca a barra de endereço depois) */try{return new URL(u).searchParams.get('phone')===e.zap||new URL(location.href).searchParams.get('phone')===e.zap;}catch(x){return false;}})();
+ if(jget(K.estado,null))await A.continuar().catch(x=>{log('continuar erro '+x);try{const e=jget(K.estado,null);if(e){localStorage.removeItem(K.estado);marcarFeito(e.id,'erro');registrar(e.id,'erro','falha inesperada: '+x);}}catch(y){}try{N()&&N().soltar(CFG.DONO_TRAVA);}catch(y){}});
+ setInterval(()=>{A.tick();},CFG.CADA_MS);
+ setInterval(()=>{A.cmdTick().catch(()=>{});},6000);
+ setInterval(()=>{if(!A.parado()&&document.querySelector('#app'))checarConta();},30000);
+ setTimeout(()=>A.tick(),15000);
+ log('avisos v'+A.VER+' carregado');
+})();
+}));
+
+// ======== PARTE: Pedido do site (v1.0, 21/12/2026) ========
+// O cliente fecha o carrinho no site e manda "Olá! Pedido na malori TCG: ..." no privado. Esta parte só LÊ essa mensagem (não responde nada)
+// e põe na fila da planilha: "Pedido;id|conversa|telefone|perfil|data|nome|entrega|pagamento|frete|cupom|total|cpf|cep|endereço|itens".
+// O Apps Script (v2.4) cria a reserva na aba Reservas e a mesa de Separação puxa de lá. Só pedidos que chegarem depois da instalação.
+parte('Pedido do site',()=>{
+if(U.__pedidoSite)return;const PS=U.__pedidoSite={v:'1.0',lidos:0,erro:''};
+const jg=(k,d)=>{try{return JSON.parse(localStorage[k]||'null')||d;}catch(e){return d;}},js=(k,v)=>{localStorage[k]=JSON.stringify(v);};
+if(!localStorage.malori_ped_desde)localStorage.malori_ped_desde=String(Date.now());
+const NOMES='https://raw.githubusercontent.com/gabmaloristore-ops/malori-whatsapp/main/nomes-site.json';
+const limpo=v=>String(v||'').replace(/[|¦\n\r]+/g,' ').replace(/\s+/g,' ').trim();
+const num=s=>{const m=String(s||'').match(/([\d.]+,\d{2}|\d+)/);return m?Number(m[1].replace(/\./g,'').replace(',','.')):0;};
+PS.ler=t=>{t=String(t||'').replace(/\r/g,'').replace(/\*/g,'').replace(/\u00a0/g,' ');
+ if(!/^\s*(ol[aá]!?\s*)?pedido na malori tcg\s*:/i.test(t))return null;
+ const topo=t.split(/\n\s*🛍️?\s*Enviar junto|\n\s*Produtos:/)[0],it=[];
+ for(const l of topo.split('\n')){const m=l.match(/^\s*(?:•|-)?\s*(\d+)x\s+(.+?)\s+—\s+R\$\s*([\d.]+,\d{2})/);if(m)it.push({q:+m[1],n:m[2].trim(),tot:num(m[3])});}
+ if(!it.length)return null;
+ const c=re=>{const m=t.match(re);return m?m[1].trim():'';};
+ return {itens:it,entrega:c(/^\s*Entrega:\s*(.+)$/mi),pag:c(/^\s*Pagamento:\s*(.+)$/mi),nome:c(/^\s*Nome:\s*(.+)$/mi),frete:/^\s*Frete:.*R\$/mi.test(t)?num(c(/^\s*Frete:.*?R\$\s*([\d.,]+)/mi)):0,
+  cupom:c(/^\s*Cupom\s+(\S+)/mi),total:num(c(/^\s*TOTAL:\s*R\$\s*([\d.,]+)/mi)),cpf:c(/^\s*CPF:\s*(.+)$/mi),cep:c(/^\s*CEP:\s*(.+)$/mi),
+  end:[c(/^\s*Endere[cç]o:\s*(.+)$/mi),c(/^\s*Bairro:\s*(.+)$/mi).replace(/\s+—\s+[A-Z]{2}$/,'')].filter(Boolean).join(', ')};};
+let nomes=null,nomesTs=0;
+const pegaNomes=()=>new Promise(r=>{if(nomes&&Date.now()-nomesTs<6*36e5)return r(nomes);
+ GM_xmlhttpRequest({method:'GET',url:NOMES+'?t='+Date.now(),timeout:15000,onload:x=>{try{if(x.status===200){nomes=JSON.parse(x.responseText);nomesTs=Date.now();}}catch(e){}r(nomes||{});},onerror:()=>r(nomes||{}),ontimeout:()=>r(nomes||{})});});
+PS.linha=(id,titulo,tel,push,t,p,mapa)=>'Pedido;'+[id,titulo,tel?'+'+tel:'',push,new Date(t).toLocaleDateString('pt-BR',{timeZone:'America/Sao_Paulo'}),p.nome,p.entrega,p.pag,p.frete||'',p.cupom,p.total||'',p.cpf,p.cep,p.end].map(limpo).join('|')
+ +'|'+p.itens.map(x=>[x.q,x.n,mapa[x.n]||'',x.tot].map(limpo).join('~')).join('¦');
+let ocup=false;
+PS.tick=async()=>{if(ocup)return;ocup=true;try{
+ let C=null;try{C=U.require&&U.require('WAWebCollections');}catch(e){}if(!C||!C.Chat)return;
+ const desde=Math.max(Number(localStorage.malori_ped_desde)||Date.now(),Date.now()-3*864e5),vistos=jg('malori_ped_vistos',{});
+ for(const ch of C.Chat.getModelsArray()){if(!ch.id||ch.id.server==='g.us'||ch.id.server==='newsletter'||ch.id.server==='broadcast'||!ch.msgs)continue;
+  for(const m of ch.msgs.getModelsArray()){if(!m.id||m.id.fromMe||m.type!=='chat'||m.t*1000<desde)continue;
+   const id=String(m.id.id||m.id._serialized||'').slice(-12);if(!id||vistos[id])continue;const p=PS.ler(m.body);if(!p)continue;
+   const c=ch.contact||{},pn=c.phoneNumber,tel=String((pn&&(pn.user||String(pn._serialized||pn).replace(/@.*/,'')))||(ch.id.server==='c.us'?ch.id.user:'')||'').replace(/\D/g,'');
+   const l=PS.linha(id,ch.formattedTitle||c.name||'',tel,c.pushname||c.notifyName||'',m.t*1000,p,await pegaNomes());
+   const f=jg('malori_leilao_fila',[]);f.push({ts:Date.now()+f.length,txt:l});js('malori_leilao_fila',f);
+   vistos[id]=Date.now();const ks=Object.keys(vistos);if(ks.length>400)delete vistos[ks[0]];js('malori_ped_vistos',vistos);PS.lidos++;PS.ultimo=l.slice(0,120);}}
+ }catch(e){PS.erro=String(e);}finally{ocup=false;}};
+setInterval(PS.tick,20000);
+});
+// ======== PARTE: Atualização (v1.0, 05/12/2026) ========
+// O Tampermonkey baixa a versão nova do GitHub sozinho (@updateURL). Esta parte:
+//  - a cada 30 min lê a versão publicada no GitHub; se for mais nova que a que está rodando, recarrega o WhatsApp quando a tela
+//    estiver livre (sem trava do Núcleo, sem leilão), a cada 30 min até 4 vezes por versão (o Tampermonkey pode ainda não ter instalado);
+//  - quando a página abre numa versão nova, avisa no seu chat "(você)".
+//  - /versao no seu chat: mostra a versão rodando e a publicada.
+quandoPronto(()=>parte('Atualização',()=>{
+const W=U,RAW='https://raw.githubusercontent.com/gabmaloristore-ops/malori-whatsapp/main/malori-whatsapp-codigo.js',K='malori_atualiza';
+// v2.90: a versão "rodando" vem do próprio cabeçalho (@version) que o carregador 4.0 leu; o número fixo abaixo é só reserva.
+// (10/12: a v2.89 subiu o @version mas esqueceu este número → achava que estava velha e recarregava sem parar.)
+let AQUI='3.43';{const cc=(U.__maloriCarregador||{}).codigo;if(cc&&cc!=='?')AQUI=cc;}
+const sleep=x=>new Promise(r=>setTimeout(r,x));
+const jg=()=>{try{return JSON.parse(localStorage[K]||'{}')}catch(e){return {}}},js=o=>{try{localStorage[K]=JSON.stringify(o)}catch(e){}};
+const num=v=>String(v||'0').split('.').map(x=>parseInt(x)||0),maior=(a,b)=>{const x=num(a),y=num(b);for(let i=0;i<Math.max(x.length,y.length);i++){if((x[i]||0)!==(y[i]||0))return (x[i]||0)>(y[i]||0);}return false;};
+const remota=()=>new Promise((res,rej)=>GM_xmlhttpRequest({method:'GET',url:RAW+'?t='+Date.now(),headers:{Range:'bytes=0-600'},timeout:30000,
+ onload:r=>{const m=String(r.responseText||'').match(/@version\s+(\S+)/);(r.status===200||r.status===206)&&m?res(m[1]):rej('http '+r.status);},onerror:()=>rej('rede'),ontimeout:()=>rej('timeout')}));
+const pv=async m=>{for(let i=0;i<120&&!(W.__nucleo&&W.__nucleo.pv&&document.querySelector('#pane-side'));i++)await sleep(5000);const nu=W.__nucleo;if(!nu)return;
+ try{await nu.com('atualiza',4,()=>nu.pv(m),{esperar:true,timeout:10*60000});}catch(e){}};
+const A=W.__atualiza={v:AQUI,ultima:null};
+// avisa quando abriu numa versão nova
+(async()=>{const o=jg();if(o.rodando&&o.rodando!==AQUI){await sleep(60000);await pv('🤖 Script atualizado: v'+o.rodando+' → v'+AQUI+' (atualização automática).');}o.rodando=AQUI;js(o);})();
+// v2.56: só segura a recarga perto do leilão (45 min antes de abrir até fechar). Antes segurava desde o spoiler (o dia todo).
+// v3.14: tira o aviso "Quer atualizar o site?" antes de recarregar
+const recarregar=()=>{try{W.onbeforeunload=null;window.onbeforeunload=null;const f=e=>{e.stopImmediatePropagation();try{delete e.returnValue;}catch(x){}};W.addEventListener('beforeunload',f,true);window.addEventListener('beforeunload',f,true);}catch(e){}location.reload();};
+const leilaoCritico=()=>{try{const L=W.__leilao;if(!L||!L.cfg||!L.status)return false;const c=L.cfg(),s=L.status();
+ if(!s||!(s.postagem&&s.postagem.comecou)||s.cancelado||(s.fechamento&&s.fechamento.ok))return false;
+ const ini=new Date(c.inicio).getTime(),fim=new Date(c.fim).getTime(),t=Date.now();return t>=ini-45*60000&&t<=fim+6*3600000;}catch(e){return false;}};
+A.leilaoCritico=leilaoCritico;
+let esperando=false;
+const checar=async()=>{let r;try{r=await remota();}catch(e){A.erro=String(e);return 'não consegui ver o GitHub ('+e+')';}
+ A.ultima={v:r,ts:Date.now()};if(!maior(r,AQUI))return 'já estou na mais nova (v'+AQUI+')';
+ // v2.57: se recarregou e o Tampermonkey ainda não tinha instalado, tenta de novo a cada 30 min, até 4 vezes por versão
+ // v2.71: as 4 recargas contam pela versão que está RODANDO (antes zerava a cada versão nova no GitHub e recarregava sem parar); depois avisa no PV 1x
+ const o=jg(),tt=o.tentou&&(o.tentou.de||o.tentou.v)===(o.tentou.de?AQUI:r)?o.tentou:null,hm=t=>new Date(t).toLocaleTimeString('pt-BR').slice(0,5);
+ if(tt&&(tt.n||1)>=4){if(o.avisou!==AQUI&&W.__nucleo&&W.__nucleo.pv){o.avisou=AQUI;js(o);W.__nucleo.pv('⚠️ O Tampermonkey não está instalando as atualizações do script (rodando v'+AQUI+', GitHub tem v'+r+'). No PC: abre o link do script no GitHub e clica em Atualizar. Parei de recarregar até lá.').catch(()=>{});}return 'v'+r+' publicada, mas o Tampermonkey não instalou depois de 4 recargas (última às '+hm(tt.ts)+'). Com você no PC: /atualizar';}
+ if(tt&&Date.now()-tt.ts<10*60000)return 'v'+r+' publicada; esperando o Tampermonkey instalar (recarreguei às '+hm(tt.ts)+', tento de novo às '+hm(tt.ts+10*60000)+')';
+ if(!esperando){esperando=true;(async()=>{while(true){const nu=W.__nucleo;if(!nu||(!nu.trava&&!leilaoCritico()&&!nu.pausado())){const x=jg(),n0=x.tentou&&x.tentou.de===AQUI?(x.tentou.n||1):0;x.tentou={v:r,de:AQUI,ts:Date.now(),n:n0+1};js(x);await sleep(2000);recarregar();return;}await sleep(30000);}})();}
+ return 'v'+r+' publicada; recarrego quando a tela ficar livre'+(leilaoCritico()?' (leilão perto de abrir/rodando: espero ele fechar)':'');};
+A.checar=checar;
+// /versao no seu chat
+let ult='';
+const cmd=async()=>{const nu=W.__nucleo;if(!nu||!nu.previaSelf)return;const p=nu.previaSelf(),c=p.find(t=>/^\/(versao|atualizar?)\b/i.test(t));if(!c){ult='';return;}
+ const sig=c+'@'+(p.find(t=>/^\d{1,2}:\d{2}$/.test(t))||'');if(sig===ult)return;ult=sig;
+ // v2.55: /atualizar abre a tela do Tampermonkey com a versão do GitHub (você clica em Atualizar e recarrega)
+ // v2.80: com o carregador (@require), recarregar já traz o código novo → /atualiza recarrega na hora (espera só a tela ficar livre)
+ if(/^\/atualiza/i.test(c)){let r='?';try{r=await remota();}catch(e){}
+  await pv('🤖 Rodando v'+AQUI+(r!=='?'?' · GitHub v'+r:'')+'. '+(r!=='?'&&!maior(r,AQUI)?'Já está na mais nova, mas recarrego mesmo assim.':'Recarregando pra pegar a versão nova…')+' Depois manda /versao pra conferir.');
+  const o=jg();delete o.tentou;delete o.avisou;js(o);
+  for(let i=0;i<120;i++){const nu=W.__nucleo;if(!nu||(!nu.trava&&!leilaoCritico()))break;await sleep(5000);}
+  await sleep(1500);recarregar();return;}
+ const r=await checar();await pv('🤖 Rodando v'+AQUI+' · '+r);};
+setTimeout(()=>{checar().catch(()=>{});setInterval(()=>checar().catch(()=>{}),5*60000);},60000);
+setInterval(()=>cmd().catch(()=>{}),8000);
+}));
+// ======== PARTE: Caça Pokémon (v0.7) ========
+parte('Caça Pokémon',()=>{
+// Usa a mesma lista de Pokémon do jogo /kdpkm (localStorage.malori_kdpkm_lista, baixada pelo script "Status na planilha").
+// As capturas vão para a mesma fila de envio (localStorage.malori_kdpkm_fila) com o Pokémon no formato
+// "CAÇA · Nome · raridade · sim/não(shiny)". Reset da Pokédex manda "ZERADEX|0|CAÇA · <jogador ou todos> · - · -". Na planilha "malori - Jogo Quem é esse Pokémon" elas aparecem na aba Caça
+// e ficam FORA do ranking do /kdpkm.
+// v0.7 (30/11): tempo de fuga sorteado entre 60 e 180 s a cada aparição, sem dizer o tempo no grupo.
+// v0.6 (30/11): usa o script Núcleo. Só aparece quando pega a tela (jogos têm a menor prioridade; espera até 90 s e, se não der,
+//       tenta de novo em 10 min — antes tomava a tela à força). Só abre o grupo ou o chat "Você" com a tela livre. Respeita a /pausa.
+// v0.5 (26/11): comando do dono mandado pelo celular — acha o chat "Você" mesmo se o título vier "Gabriel Malanzuk (você)" ou "Mensagens para mim".
+// v0.4: comando do dono funciona mesmo se o chat "Você" não estava visível ao carregar; nome do Pokémon aceita erro de digitação.
+// v0.3: comandos do dono no chat "Você" (/spawnpkm [nome] [shiny] [raridade], /resetdex, /cacainfo); tempo de fuga só começa quando a foto aparece no grupo.
+(function(){
+const W=typeof unsafeWindow!=='undefined'?unsafeWindow:window;
+if(W.__cacaBoot)return;W.__cacaBoot=true;
+
+// ================== CONFIG ==================
+const CFG={
+  GRUPO:'Trubby x Malori 🧬',  // nome EXATO do grupo
+  CMD_DEX:'/dex',              // mostra a Pokédex de quem mandou
+  CMD_TOP:'/topcaca',          // ranking da semana (segunda 00h a domingo 23h59)
+  DONO:'Gabriel Malanzuk',     // seu chat "(você)" (Mensagens para mim): os comandos do dono vão lá e ninguém vê
+  CMD_FORCAR:'/spawnpkm',      // dono: força uma aparição. Ex.: /spawnpkm · /spawnpkm charizard shiny · /spawnpkm lendario
+  CMD_RESETDEX:'/resetdex',    // dono: /resetdex todos · /resetdex bruna (apaga a Pokédex de alguém)
+  CMD_INFO:'/cacainfo',        // dono: próxima aparição, contador de mensagens, capturas
+  HORAS_MIN:2, HORAS_MAX:5,    // aparição por horário: sorteia entre 2 e 5 h depois da última (24 h por dia, madrugada inclusa)
+  MSGS:30,                     // aparição por movimento: depois de 30 mensagens no grupo...
+  MIN_ENTRE:40,                // ...mas nunca menos de 40 min depois da última aparição
+  MAX_DIA:12,                  // no máximo 12 aparições em 24 h
+  FUGA_MIN:60, FUGA_MAX:180,   // v0.7: segundos até o Pokémon fugir, sorteado a cada aparição (o grupo não vê o tempo)
+  AVISO_LENDARIO:30,           // segundos de aviso antes de um lendário aparecer
+  SHINY:200,                   // 1 chance em 200 de vir shiny
+  SEM_REPETIR:25,              // não repete os últimos N Pokémon
+  PESO:{comum:55,incomum:28,raro:14,lendario:3},   // chance de cada raridade (%)
+  PTS:{comum:1,incomum:2,raro:4,lendario:10},      // pontos por captura
+  MULT_SHINY:3,                // shiny vale 3x
+  ADIA_MIN:10,                 // v0.6: tela ocupada/pausa na hora de aparecer → tenta de novo em 10 min
+};
+const NOME_RAR={comum:'Comum',incomum:'Incomum',raro:'Raro',lendario:'Lendário'};
+const ICO_RAR={comum:'⚪',incomum:'🟢',raro:'🔵',lendario:'🟣'};
+const RESERVA=[{n:94,nome:'Gengar',aceita:['gengar'],tipos:['Fantasma','Venenoso'],de:'Haunter',para:'',especial:''}];
+// ============================================
+
+const S=x=>new Promise(r=>setTimeout(r,x));
+const rnd=a=>a[Math.floor(Math.random()*a.length)];
+const norm=s=>(s||'').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g,'').replace(/[‎‏‪-‮]/g,'');
+const limpa=s=>(s||'').replace(/[^\p{L}\p{N} ]/gu,'').replace(/\s+/g,' ').trim();
+const header=()=>document.querySelector('#main header')?.innerText||'';
+const noGrupo=()=>{const h=limpa(header().split('\n')[0]);return !!h&&h===limpa(CFG.GRUPO);};
+const click=el=>{const r=el.getBoundingClientRect();const o={bubbles:true,cancelable:true,view:W,clientX:r.x+r.width/2,clientY:r.y+r.height/2,button:0};['pointerdown','mousedown','pointerup','mouseup','click'].forEach(t=>el.dispatchEvent(new (t.startsWith('pointer')?PointerEvent:MouseEvent)(t,{...o,pointerId:1,isPrimary:true})));};
+const wait=async(fn,t=10000)=>{const s=Date.now();while(Date.now()-s<t){const v=fn();if(v)return v;await S(300);}return null};
+const setSearch=v=>{const inp=document.querySelector('#side input');if(!inp)return;const set=Object.getOwnPropertyDescriptor(HTMLInputElement.prototype,'value').set;set.call(inp,v);inp.dispatchEvent(new Event('input',{bubbles:true}));};
+// v0.6: com o Núcleo, abre pelo abrir compartilhado
+const abrir=async()=>{if(noGrupo())return true;
+ if(W.__nucleo){await W.__nucleo.abrir(CFG.GRUPO);return noGrupo();}
+ for(let i=0;i<3;i++){if(noGrupo())return true;
+  let s=[...document.querySelectorAll('#pane-side span[title]')].find(x=>x.title===CFG.GRUPO);
+  if(!s){setSearch(CFG.GRUPO);s=await wait(()=>[...document.querySelectorAll('#side span[title]')].find(x=>x.title===CFG.GRUPO),8000);}
+  if(s){click(s.closest('[role=gridcell],[role=listitem],[role=row]')||s);await wait(noGrupo,6000);}
+  setSearch('');await S(800);if(noGrupo())return true;await S(1500);}
+ return noGrupo();};
+
+// ---------- v0.6: trava do Núcleo (sem o Núcleo, volta pro window.__ms.busy antigo) ----------
+const NU=()=>W.__nucleo;
+const livre=()=>NU()?NU().livrePara('caca'):!W.__ms?.busy;
+const pegar=()=>{const N=NU();if(N)return N.pegar('caca');const m=W.__ms||(W.__ms={});if(m.busy)return false;m.busy=true;return true;};
+const soltar=()=>{const N=NU();if(N)N.soltar('caca');else if(W.__ms)W.__ms.busy=false;};
+const comTrava=async fn=>{if(!pegar())return false;try{await fn();}finally{soltar();}return true;};
+
+// ---------- armazenamento ----------
+const LOG='malori_caca_log',CAP='malori_caca_capturas',EST='malori_caca_estado',DONE='malori_caca_done',REC='malori_caca_recentes',
+      LISTA='malori_kdpkm_lista',FILA='malori_kdpkm_fila';
+const jget=k=>{try{return JSON.parse(localStorage[k]||'null')}catch(e){return null}};
+const jset=(k,v)=>{try{localStorage[k]=JSON.stringify(v)}catch(e){}};
+const ev=m=>{const l=jget(LOG)||{};l.eventos=(l.eventos||[]).slice(-80);l.eventos.push(new Date().toLocaleString('pt-BR')+' · '+m);jset(LOG,l);};
+const done=new Set(jget(DONE)||[]);
+const marcar=id=>{done.add(id);jset(DONE,[...done].slice(-400));};
+const lista=()=>{const l=jget(LISTA);return (l&&Array.isArray(l.itens)&&l.itens.length)?l.itens:RESERVA;};
+// estado: proximo (hora da próxima aparição por horário), ultima, msgs (contador de movimento), vistas (ids contados), hist (horários das aparições), adiado (v0.6)
+const est=()=>{const e=jget(EST)||{};e.msgs=e.msgs||0;e.vistas=e.vistas||[];e.hist=(e.hist||[]).filter(t=>Date.now()-t<86400000);return e;};
+const salvarEst=e=>{e.vistas=e.vistas.slice(-300);jset(EST,e);};
+const sortearHora=()=>Date.now()+(CFG.HORAS_MIN+Math.random()*(CFG.HORAS_MAX-CFG.HORAS_MIN))*3600000;
+
+// ---------- raridade e sorteio ----------
+const rar=pk=>{const e=norm(pk.especial);
+ if(/lendar|mitic/.test(e))return 'lendario';
+ if(/bebe/.test(e))return 'incomum';
+ if(!pk.de&&pk.para)return 'comum';     // primeira forma de uma linha evolutiva
+ if(pk.de&&pk.para)return 'incomum';    // forma do meio
+ if(pk.de&&!pk.para)return 'raro';      // forma final
+ return 'incomum';};                     // sem evolução
+// f (opcional, só pelo dono): {pk} Pokémon escolhido, {r} raridade escolhida, {shiny:true}
+const sortear=(f={})=>{const L=lista(),rec=jget(REC)||[];
+ if(f.pk)return {pk:f.pk,r:rar(f.pk),shiny:f.shiny||Math.random()<1/CFG.SHINY};
+ let r=Math.random()*100,alvo='comum';for(const [k,p] of Object.entries(CFG.PESO)){if(r<p){alvo=k;break;}r-=p;}
+ if(f.r)alvo=f.r;
+ let pool=L.filter(p=>rar(p)===alvo&&!rec.includes(p.n));if(!pool.length)pool=L.filter(p=>!rec.includes(p.n));if(!pool.length)pool=L;
+ const pk=rnd(pool);jset(REC,[...rec,pk.n].slice(-CFG.SEM_REPETIR));
+ return {pk,r:rar(pk),shiny:f.shiny||Math.random()<1/CFG.SHINY};};
+
+// ---------- ler e mandar mensagens ----------
+const rowTime=p=>{const m=p.match(/\[(\d{2}):(\d{2}), (\d{2})\/(\d{2})\/(\d{4})\]/);return m?new Date(`${m[5]}-${m[4]}-${m[3]}T${m[1]}:${m[2]}:00-03:00`).getTime():null};
+const msgs=()=>[...document.querySelectorAll('#main [role=row]')].map(r=>{
+ const id=r.querySelector('[data-id]')?.getAttribute('data-id')||'';
+ const p=r.querySelector('[data-pre-plain-text]')?.getAttribute('data-pre-plain-text')||'';
+ const autor=(p.match(/\]\s*(.*?):\s*$/)||[])[1]?.trim()||'?';
+ const txt=[...r.querySelectorAll('span.selectable-text')].map(s=>s.innerText).join(' ').trim();
+ // mensagem minha: o WhatsApp tirou a classe .message-out; agora só as minhas têm o "Você:" e o ícone de status (Enviada/Entregue/Lida)
+ const meu=!!r.querySelector('.message-out')||[...r.querySelectorAll('[aria-label]')].some(e=>/^\s*(Você:|Enviada|Entregue|Lida|Pendente)\s*$/.test(e.getAttribute('aria-label')));
+ return {id,autor,txt,t:rowTime(p),meu};}).filter(x=>x.id&&x.txt);
+const novas=desde=>msgs().filter(m=>!done.has(m.id)&&(m.t===null||m.t>=desde-60000));
+const limparRascunho=async()=>{for(let i=0;i<6;i++){const b=document.querySelector('footer [contenteditable=true]');if(!b||!b.innerText.trim())return true;
+  if(!b.innerText.includes('🤖'))return false;
+  b.focus();const sel=getSelection();const r=document.createRange();r.selectNodeContents(b);sel.removeAllRanges();sel.addRange(r);
+  b.dispatchEvent(new InputEvent('beforeinput',{inputType:'deleteContentBackward',bubbles:true,cancelable:true}));await S(700);}
+ return !document.querySelector('footer [contenteditable=true]')?.innerText.trim();};
+const send1=async txt=>{
+ if(!noGrupo())throw 'grupo errado';
+ if(W.__nucleo){await W.__nucleo.colarEnviar(txt,{check:CFG.GRUPO,limparRobo:true});return;} // v0.6: envio compartilhado
+ const box=document.querySelector('footer [contenteditable=true]');if(!box)throw 'sem caixa de texto';
+ if(box.innerText.trim()&&!await limparRascunho())throw 'caixa com rascunho';
+ box.focus();const dt=new DataTransfer();dt.setData('text/plain',txt);
+ box.dispatchEvent(new ClipboardEvent('paste',{clipboardData:dt,bubbles:true,cancelable:true}));await S(800);
+ const b=document.querySelector('footer [aria-label="Enviar"]');if(!b)throw 'sem botao enviar';
+ (b.closest('button,[role=button]')||b).click();await S(1500);};
+const send=async txt=>{let err;for(let t=0;t<3;t++){try{await send1(txt);return;}catch(e){err=e;ev('envio falhou ('+e+'), tentativa '+(t+1));
+  if(document.querySelector('[role=dialog]')||[...document.querySelectorAll('[contenteditable=true]')].some(e=>!e.closest('footer')&&!e.closest('#side')&&e.offsetParent))await fecharEditor();
+  await abrir();await S(1000);}}throw err;};
+
+// ---------- imagem ----------
+if(!W.__oc){W.__oc=W.HTMLInputElement.prototype.click;W.HTMLInputElement.prototype.click=function(){if(this.type==='file'&&this.id!=='malori-store'){this.setAttribute('data-claude','fi');if(!this.isConnected){this.style.display='none';document.body.appendChild(this);}return;}return W.__oc.call(this);}}
+const arte={};
+const baixar=url=>new Promise((res,rej)=>GM_xmlhttpRequest({method:'GET',url,responseType:'blob',timeout:20000,
+ onload:r=>r.status===200?res(r.response):rej('http '+r.status),onerror:()=>rej('rede'),ontimeout:()=>rej('timeout')}));
+const pegarArte=async(num,shiny)=>{const k=num+(shiny?'s':'');if(!arte[k]){const b=await baixar(`https://raw.githubusercontent.com/PokeAPI/sprites/master/sprites/pokemon/other/official-artwork/${shiny?'shiny/':''}${num}.png`);arte[k]=await createImageBitmap(b);}return arte[k];};
+const FUNDO={comum:['#f4fff0','#8fd16a','#2e7d32'],incomum:['#effff6','#4fd18b','#00695c'],raro:['#eef6ff','#5aa9ff','#1a3f9e'],lendario:['#fbf0ff','#b36bff','#3d1470']};
+const montar=async(sp,revelar)=>{
+ const {pk,r,shiny}=sp;const img=await pegarArte(pk.n,revelar&&shiny),T=900,c=document.createElement('canvas');c.width=c.height=T;const x=c.getContext('2d');
+ const f=FUNDO[r]||FUNDO.comum;const g=x.createRadialGradient(T/2,T/2,60,T/2,T/2,T*0.72);g.addColorStop(0,f[0]);g.addColorStop(0.45,f[1]);g.addColorStop(1,f[2]);
+ x.fillStyle=g;x.fillRect(0,0,T,T);
+ // grama embaixo
+ x.fillStyle='rgba(20,90,30,0.35)';x.beginPath();x.ellipse(T/2,770,330,60,0,0,Math.PI*2);x.fill();
+ const L=580,o=document.createElement('canvas');o.width=o.height=L;const ox=o.getContext('2d');ox.drawImage(img,0,0,L,L);
+ if(!revelar){ox.globalCompositeOperation='source-in';ox.fillStyle='#141414';ox.fillRect(0,0,L,L);}
+ x.drawImage(o,(T-L)/2,190);
+ const tx=(t,y,size)=>{x.font=`900 ${size}px Arial Black, Arial, sans-serif`;x.textAlign='center';x.lineJoin='round';x.lineWidth=size/5;x.strokeStyle='#123a1a';x.strokeText(t,T/2,y);x.fillStyle='#ffd400';x.fillText(t,T/2,y);};
+ if(revelar){tx('CAPTURADO!',95,70);tx((shiny?'✨ ':'')+pk.nome.toUpperCase()+(shiny?' ✨':''),860,64);}
+ else{tx('UM POKÉMON SELVAGEM',85,50);tx('APARECEU!',150,58);x.font='600 28px Arial, sans-serif';x.textAlign='center';x.fillStyle='#ffffff';x.fillText('malori TCG',T/2,870);}
+ const blob=await new Promise(res=>c.toBlob(res,'image/jpeg',0.9));
+ return new File([blob],(revelar?'capturado':'selvagem')+'.jpg',{type:'image/jpeg'});};
+const fecharEditor=async()=>{const x=[...document.querySelectorAll('[role=dialog] button')].find(b=>b.innerText.trim()==='Descartar');
+ if(!x){[...document.querySelectorAll('[aria-label="Fechar"]')].filter(e=>e.offsetParent).pop()?.click();await S(800);[...document.querySelectorAll('[role=dialog] button')].find(b=>b.innerText.trim()==='Descartar')?.click();}else x.click();await S(800);};
+const sendFoto=async(file,cap)=>{
+ if(!noGrupo())throw 'grupo errado';
+ if(!await limparRascunho())throw 'caixa com rascunho';
+ document.querySelectorAll('input[data-claude]').forEach(e=>e.removeAttribute('data-claude'));
+ const plus=document.querySelector('footer [aria-label="Anexar"], footer button[title="Anexar"], footer [data-icon="plus-rounded"], footer [data-icon="plus"]');if(!plus)throw 'sem botao +';
+ (plus.closest('button,[role=button]')||plus).click();
+ try{
+  const it=await wait(()=>{const a=[...document.querySelectorAll('*')].filter(e=>e.children.length<4&&/^Fotos e vídeos$/.test(e.innerText?.trim()));return a[a.length-1]},5000);if(!it)throw 'menu sem Fotos e vídeos';
+  (it.closest('li,[role=button],[role=menuitem],button,div[tabindex]')||it).click();
+  const fi=await wait(()=>document.querySelector('input[data-claude]'),5000);if(!fi)throw 'sem input de foto';
+  const dt=new DataTransfer();dt.items.add(file);fi.files=dt.files;fi.dispatchEvent(new Event('change',{bubbles:true}));
+  const box=await wait(()=>[...document.querySelectorAll('[contenteditable=true]')].filter(e=>!e.closest('footer')&&!e.closest('#side')&&e.offsetParent).pop(),12000);if(!box)throw 'editor nao abriu';
+  await S(800);box.focus();const d2=new DataTransfer();d2.setData('text/plain',cap);box.dispatchEvent(new ClipboardEvent('paste',{clipboardData:d2,bubbles:true,cancelable:true}));await S(800);
+  if(!noGrupo())throw 'grupo errado';
+  const b=[...document.querySelectorAll('[aria-label^="Enviar"]')].filter(e=>e.offsetParent&&!e.closest('footer')).pop();if(!b)throw 'sem botao enviar';
+  (b.closest('button,[role=button]')||b).click();await S(3000);
+ }catch(e){document.body.dispatchEvent(new KeyboardEvent('keydown',{key:'Escape',bubbles:true}));await fecharEditor();throw e;}};
+
+// ---------- acerto (mesma regra do /kdpkm) ----------
+const lev=(a,b)=>{const d=[...Array(b.length+1).keys()];for(let i=1;i<=a.length;i++){let p=d[0];d[0]=i;for(let j=1;j<=b.length;j++){const t=d[j];d[j]=Math.min(d[j]+1,d[j-1]+1,p+(a[i-1]===b[j-1]?0:1));p=t;}}return d[b.length];};
+const acertou=(txt,pk)=>{const tk=norm(txt).split(/[^a-z0-9]+/).filter(Boolean);const cand=[];
+ for(let i=0;i<tk.length;i++)for(let k=1;k<=3&&i+k<=tk.length;k++)cand.push(tk.slice(i,i+k).join(''));
+ return (pk.aceita||[]).some(a=>a&&(cand.includes(a)||(a.length>=6&&cand.some(t=>Math.abs(t.length-a.length)<=1&&lev(t,a)<=1))));};
+
+// ---------- coleção e ranking ----------
+const capturas=()=>jget(CAP)||[];
+const doJogador=a=>capturas().filter(c=>c.a===a);
+const inicioSemana=()=>{const d=new Date();d.setHours(0,0,0,0);d.setDate(d.getDate()-((d.getDay()+6)%7));return d.getTime();};
+const CAB='🤖 _Mensagem automática da malori TCG_\n\n';
+const textoDex=a=>{const c=doJogador(a);const total=lista().length;
+ if(!c.length)return CAB+`📘 *${pNome(a,'Treinador')}*, sua Pokédex ainda está vazia.\nFica de olho no grupo: quando um Pokémon selvagem aparecer, manda o nome dele pra capturar!`;
+ const esp=new Set(c.map(x=>x.n)).size,sh=c.filter(x=>x.s),le=new Set(c.filter(x=>x.r==='lendario').map(x=>x.n)).size;
+ const pts=c.reduce((s,x)=>s+x.p,0),ult=c.slice(-5).reverse().map(x=>(x.s?'✨':'')+x.nome).join(', ');
+ return CAB+`📘 *POKÉDEX DE ${pNome(a,'Treinador').toUpperCase()}*\n\n`+
+  `🔢 ${esp}/${total} espécies (${(esp/total*100).toFixed(1).replace('.',',')}%)\n`+
+  `🎯 ${c.length} ${c.length===1?'captura':'capturas'} · ${pts} pts no total\n`+
+  `🟣 ${le} ${le===1?'lendário':'lendários'} · ✨ ${sh.length} shiny${sh.length?' ('+[...new Set(sh.map(x=>x.nome))].join(', ')+')':''}\n\n`+
+  `🕘 Últimos: ${ult}\n\nManda *${CFG.CMD_DEX} completo* pra ver todos 📋`;};
+// v2.16: /dex completo → todas as espécies capturadas, na ordem da Pokédex (com quantas vezes e shiny)
+const textoDexCompleto=a=>{const c=doJogador(a),nm=pNome(a,'Treinador');
+ if(!c.length)return CAB+`📘 *${nm}*, sua Pokédex ainda está vazia.`;
+ const por={};for(const x of c){const e=por[x.n]||(por[x.n]={n:x.n,nome:x.nome,q:0,s:0});e.q++;if(x.s)e.s++;}
+ const ls=Object.values(por).sort((x,y)=>x.n-y.n).map(e=>`${String(e.n).padStart(4,'0')} ${e.nome}`+(e.q>1?` ×${e.q}`:'')+(e.s?' ✨':''));
+ return CAB+`📘 *POKÉDEX COMPLETA DE ${nm.toUpperCase()}*\n${ls.length}/${lista().length} espécies · ${c.length} ${c.length===1?'captura':'capturas'}\n\n`+ls.join('\n');};
+const textoTop=()=>{const ini=inicioSemana(),r={};
+ for(const c of capturas().filter(x=>x.ts>=ini)){const x=r[c.a]||(r[c.a]={pts:0,cap:0,sh:0});x.pts+=c.p;x.cap++;if(c.s)x.sh++;}
+ const top=Object.entries(r).sort((a,b)=>b[1].pts-a[1].pts).slice(0,10);
+ if(!top.length)return CAB+'🏆 Ninguém capturou nada nesta semana ainda. O próximo Pokémon selvagem pode ser seu!';
+ const med=['🥇','🥈','🥉'];
+ return CAB+'🏆 *RANKING DA CAÇA · SEMANA*\n_(zera toda segunda às 00h)_\n\n'+top.map(([n,x],i)=>`${med[i]||(i+1)+'.'} ${pNome(n)} · *${x.pts} pts* (${x.cap} ${x.cap===1?'captura':'capturas'}${x.sh?' · ✨'+x.sh:''})`).join('\n');};
+
+// ---------- a aparição ----------
+const C=W.__caca={on:false,v:'0.8',CFG,sortear,montar,rar,est,textoDex,textoTop};
+const ocupado=()=>C.on||W.__kdpkm?.on||!livre();
+const cacar=async(motivo,f)=>{
+ C.on=true;
+ // v2.70: /spawnpkm malori → esta aparição roda no MALORI TCG, só de teste (não salva captura, não manda pontos, não mexe no horário da próxima)
+ const TESTE=!!(f&&f.teste),G0=CFG.GRUPO;
+ // v0.6: espera a tela (até 90 s) pelo Núcleo; se não der, adia (antes tomava a tela à força)
+ let pegou=false;
+ if(NU())pegou=await NU().esperar('caca',4,{timeout:90000});
+ else{const ms=W.__ms;for(let i=0;i<90&&(ms?.busy||W.__kdpkm?.on);i++)await S(1000);if(ms)ms.busy=true;pegou=true;}
+ if(!pegou){const e=est();e.adiado=Date.now()+CFG.ADIA_MIN*60000;salvarEst(e);C.on=false;
+  ev('não apareceu ('+motivo+'): tela ocupada ou scripts pausados; tento de novo em '+CFG.ADIA_MIN+' min');return;}
+ let sp=null,vencedor=null;
+ if(TESTE)CFG.GRUPO=f.teste;
+ try{
+  sp=sortear(f||{});const {pk,r,shiny}=sp;
+  ev('APARECEU ('+motivo+') · '+pk.nome+' · '+r+(shiny?' · SHINY':'')+' (lista: '+lista().length+')');
+  let foto=!!pk.n;
+  if(foto)try{await pegarArte(pk.n,false);if(shiny)await pegarArte(pk.n,true).catch(()=>{});}catch(e){foto=false;ev('nao baixou a imagem: '+e);}
+  if(!await abrir())throw 'nao abriu o grupo';
+  if(r==='lendario'){
+   await send(CAB+`⚠️ *ALGO GRANDE ESTÁ SE APROXIMANDO...*\nO chão está tremendo 🌋 Em ${CFG.AVISO_LENDARIO}s aparece um Pokémon *LENDÁRIO*. Fiquem de olho!`);
+   await S(CFG.AVISO_LENDARIO*1000);await abrir();
+  }
+  for(const m of msgs())marcar(m.id); // o que foi dito antes da aparição não vale
+  const ini=Date.now();
+  const cap=CAB+`🌿 *UM POKÉMON SELVAGEM APARECEU!*\n${ICO_RAR[r]} Raridade: *${NOME_RAR[r]}*`+(shiny?'\n✨✨ *E ELE ESTÁ BRILHANDO! É SHINY!* ✨✨':'')+
+   `\n\nManda o *nome* dele aqui pra capturar!\n⏳ Corre, ele pode fugir a qualquer momento!`;
+  let saiu=false;
+  const antes=new Set(msgs().map(m=>m.id));
+  // v0.8: a imagem colorida da captura já começa a ser montada agora (antes só depois do acerto, e demorava)
+  const revelaP=foto?montar(sp,true).catch(e=>{ev('imagem da captura falhou: '+e);return null;}):null;
+  if(foto)try{await sendFoto(await montar(sp,false),cap);saiu=true;}catch(e){ev('foto falhou ('+e+'), mandei so texto');await abrir();}
+  if(!saiu){const L=norm(pk.nome).replace(/[^a-z]/g,'');
+   await send(cap+`\n\n🔎 Pista: ${(pk.tipos||[]).length?'tipo '+pk.tipos.join('/')+', ':''}começa com "${L[0].toUpperCase()}" e tem ${L.length} letras.`);}
+  // o tempo de fuga só começa quando a mensagem aparece de verdade no grupo (foto pode demorar pra subir)
+  const t0=Date.now();
+  const chegou=()=>[...document.querySelectorAll('#main [role=row]')].some(r=>{const id=r.querySelector('[data-id]')?.getAttribute('data-id');
+   return id&&!antes.has(id)&&/SELVAGEM APARECEU/.test(r.innerText)&&![...r.querySelectorAll('[aria-label]')].some(e=>/pendente/i.test(e.getAttribute('aria-label')));});
+  // v0.8: espera no máximo 30 s (antes 180 s) e NÃO descarta mais os palpites: vale tudo que aparece DEPOIS da mensagem da aparição
+  while(!chegou()&&Date.now()-t0<30000){await S(1000);if(!noGrupo())await abrir();}
+  ev('mensagem no grupo depois de '+Math.round((Date.now()-t0)/1000)+'s'+(chegou()?'':' (não confirmei o envio, sigo assim mesmo)'));
+  const fuga=Math.round(CFG.FUGA_MIN+Math.random()*(CFG.FUGA_MAX-CFG.FUGA_MIN));ev('tempo de fuga desta aparição: '+fuga+'s');
+  const fim=Date.now()+fuga*1000;
+  // só valem as mensagens que estão DEPOIS da aparição na conversa (a ordem da tela é a ordem em que chegaram)
+  const depois=()=>{const rows=[...document.querySelectorAll('#main [role=row]')];let i=-1;rows.forEach((x,j)=>{if(/SELVAGEM APARECEU/.test(x.innerText)&&!antes.has(x.querySelector('[data-id]')?.getAttribute('data-id')))i=j;});
+   return i<0?null:new Set(rows.slice(i+1).map(x=>x.querySelector('[data-id]')?.getAttribute('data-id')).filter(Boolean));};
+  const ler=()=>{const ok=depois();for(const m of novas(ini)){if(ok&&!ok.has(m.id))continue;marcar(m.id);if(m.txt.includes('🤖'))continue;if(acertou(m.txt,pk)){vencedor=m.autor==='?'?'Alguém':m.autor;return;}}};
+  while(Date.now()<fim&&!vencedor){await S(1500);if(!noGrupo()){await abrir();continue;}ler();}
+  if(!vencedor){await S(3000);if(noGrupo())ler();}
+  await abrir();
+  if(vencedor){
+   const p=CFG.PTS[r]*(shiny?CFG.MULT_SHINY:1);
+   const novo=!doJogador(vencedor).some(x=>x.n===pk.n);
+   if(!TESTE){const lst=capturas();lst.push({a:vencedor,n:pk.n,nome:pk.nome,r,s:shiny,p,ts:Date.now()});jset(CAP,lst);}
+   if(!TESTE){const fila=jget(FILA)||[];fila.push({autor:vencedor,pts:p,pk:`CAÇA · ${pk.nome} · ${NOME_RAR[r]} · ${shiny?'sim':'não'}`,ts:Date.now()});jset(FILA,fila);}
+   const esp=new Set(doJogador(vencedor).map(x=>x.n)).size;
+   const txt=CAB+`🎉 *${pNome(vencedor)} CAPTUROU ${shiny?'UM ✨'+pk.nome.toUpperCase()+' SHINY✨':'o '+pk.nome.toUpperCase()}!*\n`+
+    `${ICO_RAR[r]} ${NOME_RAR[r]} · +${p} ${p===1?'pt':'pts'}`+(novo?'\n🆕 Novo na Pokédex!':'')+
+    `\n📘 Pokédex: ${esp}/${lista().length}\n\nManda *${CFG.CMD_DEX}* pra ver sua coleção e *${CFG.CMD_TOP}* pro ranking 🏆`;
+   let ok=false;
+   const rev=revelaP&&await revelaP;
+   if(rev)try{await sendFoto(rev,txt);ok=true;}catch(e){ev('imagem da captura falhou: '+e);await abrir();}
+   if(!ok)await send(txt);
+   ev('CAPTURADO por '+vencedor+' · '+pk.nome+' +'+p);
+  }else{
+   await send(CAB+`💨 O Pokémon selvagem *fugiu*! Ninguém conseguiu capturar.\nFica pra próxima aparição 👀`);
+   ev('FUGIU · '+pk.nome);
+  }
+ }catch(e){ev('ERRO caça: '+e);}
+ finally{
+  if(TESTE){CFG.GRUPO=G0;soltar();C.on=false;ev('teste no '+f.teste+' terminou');return;}
+  const e=est();e.ultima=Date.now();e.msgs=0;e.proximo=sortearHora();e.hist.push(Date.now());delete e.adiado;
+  for(const m of msgs()){marcar(m.id);if(!e.vistas.includes(m.id))e.vistas.push(m.id);}
+  salvarEst(e);soltar();C.on=false;
+  ev('próxima por horário: '+new Date(e.proximo).toLocaleString('pt-BR'));
+ }
+};
+
+// ---------- comandos do dono (no chat "Você", ninguém vê) ----------
+const ehSelfRow=r=>{if(W.__nucleo)return W.__nucleo.ehSelfRow(r);const t=r.querySelector('span[title]')?.getAttribute('title')||'';const nt=norm(t).trim();
+ // v0.5: o título pode vir "Gabriel Malanzuk", "Gabriel Malanzuk (você)", "Mensagens para mim" ou "Você"
+ if(/^(mensagens para mim|message yourself|voce|voce \(voce\))$/.test(nt))return true;
+ return (t===CFG.DONO||t.startsWith(CFG.DONO+' '))&&(/\(voc[eê]\)/i.test(t)||/\(voc[eê]\)/i.test(r.innerText));};
+const noSelf=()=>{if(W.__nucleo)return W.__nucleo.noSelf();const h=header();return (/\(voc[eê]\)/i.test(h)&&h.includes(CFG.DONO))||/^mensagens para mim/im.test(h);};
+const abrirSelf=async()=>{if(W.__nucleo)return W.__nucleo.abrirSelf();
+ for(let i=0;i<2;i++){if(noSelf())return true;
+  let row=[...document.querySelectorAll('#pane-side [role=row]')].find(ehSelfRow);
+  if(!row){setSearch(CFG.DONO);row=await wait(()=>[...document.querySelectorAll('#side [role=row]')].find(ehSelfRow),8000);}
+  if(row){click(row.querySelector('[role=gridcell]')||row);await wait(noSelf,6000);}
+  setSearch('');await S(800);if(noSelf())return true;}
+ return noSelf();};
+const sendSelf=async txt=>{if(!noSelf())throw 'nao esta no chat Voce';
+ if(W.__nucleo){await W.__nucleo.colarEnviar(txt,{self:true});return;}
+ const box=document.querySelector('footer [contenteditable=true]');if(!box)throw 'sem caixa';if(box.innerText.trim())throw 'caixa com rascunho';
+ box.focus();const dt=new DataTransfer();dt.setData('text/plain',txt);box.dispatchEvent(new ClipboardEvent('paste',{clipboardData:dt,bubbles:true,cancelable:true}));await S(800);
+ const b=document.querySelector('footer [aria-label="Enviar"]');if(!b)throw 'sem botao enviar';(b.closest('button,[role=button]')||b).click();await S(1500);};
+const achaPk=q=>{const L=lista(),k=norm(q).replace(/[^a-z0-9]/g,'');if(!k)return null;
+ const nk=p=>norm(p.nome).replace(/[^a-z0-9]/g,'');
+ const exato=L.find(p=>(p.aceita||[]).includes(k)||nk(p)===k)||L.find(p=>nk(p).startsWith(k));if(exato)return exato;
+ // erro de digitação: o nome mais parecido (até 2 letras diferentes)
+ let best=null,bd=3;for(const p of L){const d=lev(k,nk(p));if(d<bd){bd=d;best=p;}}return best;};
+const RARS={comum:'comum',incomum:'incomum',raro:'raro',lendario:'lendario',lendaria:'lendario',mitico:'lendario'};
+const admin=async m=>{const t=norm(m.txt).trim();const arg=t.split(/\s+/).slice(1);
+ if(t.startsWith(CFG.CMD_FORCAR)){
+  const f={};const resto=[];
+  for(const a of arg){if(a==='shiny'||a==='brilhante')f.shiny=true;else if(RARS[a])f.r=RARS[a];else if(a==='malori')f.teste='MALORI TCG';else resto.push(a);} // v2.70: 'malori' = teste no MALORI TCG
+  if(resto.length){f.pk=achaPk(resto.join(' '));if(!f.pk){await sendSelf('🤖 Não achei o Pokémon "'+resto.join(' ')+'" na lista.');return;}}
+  if(C.on||W.__kdpkm?.on){await sendSelf('🤖 Já tem um jogo rodando no grupo. Manda de novo daqui a pouco.');return;}
+  await sendSelf('🤖 Soltando no '+(f.teste?'MALORI TCG (teste, não conta pontos)':'grupo')+': '+(f.pk?f.pk.nome:(f.r?'um '+NOME_RAR[f.r]:'um aleatório'))+(f.shiny?' ✨shiny':''));
+  ev('dono pediu spawn: '+m.txt);cacar('dono',f);return;}
+ if(t.startsWith(CFG.CMD_RESETDEX)){
+  const q=arg.join(' ');const caps=capturas();
+  if(!q){await sendSelf('🤖 Use: /resetdex todos  ou  /resetdex <nome>');return;}
+  let alvo;
+  if(q==='todos'||q==='tudo'){alvo='todos';jset(CAP,[]);}
+  else{const nomes=[...new Set(caps.map(c=>c.a))].filter(n=>norm(n).includes(q));
+   if(!nomes.length){await sendSelf('🤖 Ninguém com "'+q+'" na Pokédex. Jogadores: '+([...new Set(caps.map(c=>c.a))].join(', ')||'nenhum'));return;}
+   if(nomes.length>1){await sendSelf('🤖 Achei mais de um: '+nomes.join(', ')+'. Escreve um pedaço maior do nome.');return;}
+   alvo=nomes[0];jset(CAP,caps.filter(c=>c.a!==alvo));}
+  const fila=jget(FILA)||[];fila.push({autor:'ZERADEX',pts:0,pk:`CAÇA · ${alvo} · - · -`,ts:Date.now()});jset(FILA,fila);
+  ev('RESETDEX '+alvo);await sendSelf('🤖 Pokédex zerada: '+(alvo==='todos'?'de todo mundo':alvo)+'. (A planilha também desconsidera as capturas antigas.)');return;}
+ if(t.startsWith(CFG.CMD_INFO)){const e=est(),caps=capturas();
+  await sendSelf(`🤖 *Caça Pokémon v${C.v}*\nPróxima por horário: ${new Date(e.proximo).toLocaleString('pt-BR')}`+(e.adiado>Date.now()?`\nAdiada (tela ocupada/pausa) até ${new Date(e.adiado).toLocaleTimeString('pt-BR').slice(0,5)}`:'')+`\nMensagens no grupo desde a última: ${e.msgs}/${CFG.MSGS}\nAparições nas últimas 24 h: ${e.hist.length}/${CFG.MAX_DIA}\nCapturas guardadas: ${caps.length} (${new Set(caps.map(c=>c.a)).size} jogadores)`);return;}
+};
+const ehCmdDono=t=>[CFG.CMD_FORCAR,CFG.CMD_RESETDEX,CFG.CMD_INFO].some(c=>t.startsWith(c));
+let prevSelf='';
+// executa os comandos do dono que estão no chat "Você" aberto. Devolve true se começou uma aparição (aí a tela fica com ela).
+const rodarCmds=async lista_=>{for(const m of lista_){try{await admin(m);}catch(x){ev('ERRO comando do dono: '+x);}if(C.on)return true;}return false;};
+
+// ---------- vigia ----------
+const boot=Date.now();let prevSig='';
+for(const m of msgs())marcar(m.id);
+{const e=est();
+ // sem horário marcado, ou PC ficou desligado por mais de 1 h depois do horário: sorteia um novo
+ if(!e.proximo||Date.now()-e.proximo>3600000)e.proximo=sortearHora();
+ if(!e.ultima)e.ultima=Date.now();
+ salvarEst(e);}
+const naoLidas=row=>{const b=[...row.querySelectorAll('span[aria-label]')].find(s=>/n[aã]o lida/i.test(s.getAttribute('aria-label')));return b?(parseInt(b.innerText)||1):0;};
+const tick=async()=>{
+ if(ocupado()||!document.querySelector('#pane-side'))return; // v0.6: ocupado inclui tela em uso, alguém mais importante esperando e /pausa
+ // chat "Você": comandos do dono
+ if(noSelf()){
+  const cmds=novas(boot).filter(m=>{marcar(m.id);return ehCmdDono(norm(m.txt).trim());});
+  if(cmds.length){
+   const ok=await comTrava(async()=>{if(await rodarCmds(cmds))return;for(const y of msgs())marcar(y.id);await abrir();});
+   if(!ok)for(const m of cmds)done.delete(m.id); // tela ocupada: tenta de novo no próximo tick
+   return;}
+ }else{const sr=[...document.querySelectorAll('#pane-side [role=row]')].find(ehSelfRow);
+  if(sr){const pv=norm(sr.innerText),sig=pv.slice(-80);if(sig!==prevSelf){
+   if([CFG.CMD_FORCAR,CFG.CMD_RESETDEX,CFG.CMD_INFO].some(c=>pv.includes(c))){
+    // abre o chat "Você", executa o que for novo e volta pro grupo (comando antigo, de antes de carregar, é ignorado)
+    const ok=await comTrava(async()=>{
+     if(await abrirSelf()){await S(1500);
+      const cmds=novas(boot).filter(m=>{marcar(m.id);return ehCmdDono(norm(m.txt).trim());});
+      if(await rodarCmds(cmds))return;
+      for(const y of msgs())marcar(y.id);}
+     else ev('comando do dono na prévia, mas não consegui abrir o chat Você');
+     await abrir();});
+    if(ok)prevSelf=sig; // tela ocupada: tenta de novo no próximo tick
+    return;}
+   prevSelf=sig;}}
+  else if(!C.avisouSelf){C.avisouSelf=true;ev('chat Você não encontrado na lista (comandos pelo celular só funcionam se ele aparecer)');}}
+ const e=est();
+ if(noGrupo()){
+  // conta o movimento do grupo (mensagens de gente, não do robô)
+  for(const m of msgs()){if(e.vistas.includes(m.id))continue;e.vistas.push(m.id);
+   if(!m.txt.includes('🤖')&&(m.t===null||m.t>=(e.ultima||boot)-60000))e.msgs++;}
+  salvarEst(e);
+  // comandos
+  for(const m of novas(boot)){
+   marcar(m.id);const t=norm(m.txt).trim();const quem=m.autor==='?'?'Alguém':m.autor;
+   if(t.startsWith(CFG.CMD_FORCAR)){if(!m.meu){ev('spawn forçado ignorado (nao foi o dono): '+m.autor);continue;}cacar('forçado');return;}
+   if(t.startsWith(CFG.CMD_DEX)||t.startsWith(CFG.CMD_TOP)){const dex=t.startsWith(CFG.CMD_DEX);
+    const completo=dex&&/\b(completo|completa|tudo|todos)\b/.test(t);
+    const ok=await comTrava(async()=>{try{await send(dex?(completo?textoDexCompleto(quem):textoDex(quem)):textoTop());ev(dex?'DEX de '+quem:'TOP enviado');}catch(x){ev('ERRO '+(dex?'dex':'top')+': '+x);}for(const y of msgs())marcar(y.id);});
+    if(!ok)done.delete(m.id); // tela ocupada: responde no próximo tick
+    return;}
+  }
+ }
+ // hora de aparecer? (v0.6: se adiou por tela ocupada/pausa, espera o adiamento)
+ const agora=Date.now();
+ if(agora>=(e.adiado||0)){
+  if(e.hist.length<CFG.MAX_DIA){
+   if(agora>=e.proximo){cacar('horário');return;}
+   if(e.msgs>=CFG.MSGS&&agora-(e.ultima||0)>=CFG.MIN_ENTRE*60000){cacar('movimento ('+e.msgs+' msgs)');return;}
+  }else if(agora>=e.proximo){e.proximo=sortearHora();salvarEst(e);ev('limite diário atingido, adiei');}
+ }
+ if(noGrupo())return;
+ // grupo fechado: comando na prévia, ou muitas mensagens não lidas → abre o grupo pra ler/contar (só com a tela livre)
+ const row=[...document.querySelectorAll('#pane-side [role=row]')].find(r=>r.querySelector('span[title]')?.getAttribute('title')===CFG.GRUPO);
+ if(!row)return;
+ const prev=norm(row.innerText);const sig=prev.slice(-80)+'|'+naoLidas(row);
+ if(sig===prevSig)return;prevSig=sig;
+ if(prev.includes(CFG.CMD_DEX)||prev.includes(CFG.CMD_TOP)||prev.includes(CFG.CMD_FORCAR)||(e.msgs+naoLidas(row)>=CFG.MSGS&&agora-(e.ultima||0)>=CFG.MIN_ENTRE*60000&&e.hist.length<CFG.MAX_DIA)){
+  if(!await comTrava(abrir))prevSig='';}
+};
+C.timer=setInterval(()=>tick().catch(x=>ev('tick erro '+x)),4000);
+ev('script carregado (v0.7 · lista com '+lista().length+' Pokémon · próxima por horário: '+new Date(est().proximo).toLocaleString('pt-BR')+(W.__nucleo?' · com Núcleo':' · SEM Núcleo')+')');
+})();
+});
+// ======== PARTE: Quem é esse Pokémon (v1.4) ========
+parte('Quem é esse Pokémon',()=>{
+// Lista de Pokémon: planilha "malori - Jogo Quem é esse Pokémon" (aba Pokemons). O script "Status na planilha"
+// baixa a lista e guarda em localStorage.malori_kdpkm_lista. As vitórias vão para a fila
+// localStorage.malori_kdpkm_fila, que o mesmo script envia para o formulário de vitórias (aba Ranking da planilha).
+// v0.6: cada rodada sorteia: começa com a silhueta (vale bônus antes da 1ª dica) ou direto nas dicas. Quem acerta ganha a imagem colorida.
+// v1.2: o WhatsApp tirou a classe .message-out; "mensagem minha" (para o /resetpkm) agora é detectada pelo "Você:" / ícone de status.
+// v1.3: textos do jogo num tom mais solto.
+// v1.4 (30/11): usa o script Núcleo: só joga quando pega a tela (prioridade dos jogos é a menor; espera até 90 s e, se não der,
+//       não começa — antes ele tomava a tela à força). Só abre o grupo pela prévia com a tela livre. Respeita a /pausa.
+(function(){
+const W=typeof unsafeWindow!=='undefined'?unsafeWindow:window; // janela real da página (onde ficam os outros scripts)
+if(W.__kdpkmBoot)return;W.__kdpkmBoot=true;
+
+// ================== CONFIG ==================
+const CFG={
+  GRUPO:'Trubby x Malori 🧬',   // nome EXATO do grupo (como aparece na lista de conversas)
+  CMD:'/kdpkm',          // inicia o jogo
+  CMD_RANK:'/rankpkm',   // mostra o ranking
+  CMD_RESET:'/resetpkm', // zera o ranking (só vale se for mandado do seu próprio WhatsApp)
+  INTERVALO:20,          // segundos entre uma dica e outra
+  FIM:30,                // segundos de espera depois da última dica antes de encerrar
+  SEM_REPETIR:30,        // não repete os últimos N Pokémon sorteados
+  FOTO:true,             // false = nunca usa imagem
+  CHANCE_FOTO:0.5,       // chance de a rodada começar com a silhueta (0.5 = metade das vezes)
+  BONUS_FOTO:3,          // pontos a mais para quem acertar só pela silhueta, antes da 1ª dica (5 + 3 = 8 pts)
+};
+// Reserva, caso a lista da planilha ainda não tenha sido baixada
+const RESERVA=[{n:94,nome:'Gengar',aceita:['gengar'],cor:'roxo',altura:'1,5',peso:'40,5',habitat:'cavernas',geracao:1,regiao:'Kanto',tipos:['Fantasma','Venenoso'],de:'Haunter',para:'',especial:'',extras:['Dizem que, quando a temperatura de um cômodo cai do nada, é porque eu estou por perto 🥶','Adoro me esconder na sombra das pessoas 👤','Eu evoluo por troca 🔄','Tenho olhos vermelhos e um sorrisão enorme 😁','Tenho Mega e Gigantamax']}];
+// ============================================
+
+const S=x=>new Promise(r=>setTimeout(r,x));
+const rnd=a=>a[Math.floor(Math.random()*a.length)];
+const norm=s=>(s||'').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g,'').replace(/[‎‏‪-‮]/g,'');
+const limpa=s=>(s||'').replace(/[^\p{L}\p{N} ]/gu,'').replace(/\s+/g,' ').trim();
+const header=()=>document.querySelector('#main header')?.innerText||'';
+const noGrupo=()=>{const h=limpa(header().split('\n')[0]);return !!h&&h===limpa(CFG.GRUPO);};
+const click=el=>{const r=el.getBoundingClientRect();const o={bubbles:true,cancelable:true,view:W,clientX:r.x+r.width/2,clientY:r.y+r.height/2,button:0};['pointerdown','mousedown','pointerup','mouseup','click'].forEach(t=>el.dispatchEvent(new (t.startsWith('pointer')?PointerEvent:MouseEvent)(t,{...o,pointerId:1,isPrimary:true})));};
+const wait=async(fn,t=10000)=>{const s=Date.now();while(Date.now()-s<t){const v=fn();if(v)return v;await S(300);}return null};
+const setSearch=v=>{const inp=document.querySelector('#side input');if(!inp)return;const set=Object.getOwnPropertyDescriptor(HTMLInputElement.prototype,'value').set;set.call(inp,v);inp.dispatchEvent(new Event('input',{bubbles:true}));};
+// v1.4: com o Núcleo, abre pelo abrir compartilhado
+const abrir=async()=>{if(noGrupo())return true;
+ if(W.__nucleo){await W.__nucleo.abrir(CFG.GRUPO);return noGrupo();}
+ for(let i=0;i<3;i++){if(noGrupo())return true;
+  let s=[...document.querySelectorAll('#pane-side span[title]')].find(x=>x.title===CFG.GRUPO);
+  if(!s){setSearch(CFG.GRUPO);s=await wait(()=>[...document.querySelectorAll('#side span[title]')].find(x=>x.title===CFG.GRUPO),8000);}
+  if(s){click(s.closest('[role=gridcell],[role=listitem],[role=row]')||s);await wait(noGrupo,6000);}
+  setSearch('');await S(800);if(noGrupo())return true;await S(1500);}
+ return noGrupo();};
+
+// ---------- v1.4: trava do Núcleo (sem o Núcleo, volta pro window.__ms.busy antigo) ----------
+const NU=()=>W.__nucleo;
+const livre=()=>NU()?NU().livrePara('kdpkm'):!W.__ms?.busy;
+const pegar=()=>{const N=NU();if(N)return N.pegar('kdpkm');const m=W.__ms||(W.__ms={});if(m.busy)return false;m.busy=true;return true;};
+const soltar=()=>{const N=NU();if(N)N.soltar('kdpkm');else if(W.__ms)W.__ms.busy=false;};
+const comTrava=async fn=>{if(!pegar())return false;try{await fn();}finally{soltar();}return true;};
+
+// ---------- armazenamento ----------
+const LOG='malori_kdpkm_log',RANK='malori_kdpkm_rank',DONE='malori_kdpkm_done',LISTA='malori_kdpkm_lista',FILA='malori_kdpkm_fila',REC='malori_kdpkm_recentes';
+const jget=k=>{try{return JSON.parse(localStorage[k]||'null')}catch(e){return null}};
+const jset=(k,v)=>{try{localStorage[k]=JSON.stringify(v)}catch(e){}};
+const ev=m=>{const l=jget(LOG)||{};l.eventos=(l.eventos||[]).slice(-80);l.eventos.push(new Date().toLocaleString('pt-BR')+' · '+m);jset(LOG,l);};
+const done=new Set(jget(DONE)||[]);
+const marcar=id=>{done.add(id);jset(DONE,[...done].slice(-300));};
+const lista=()=>{const l=jget(LISTA);return (l&&Array.isArray(l.itens)&&l.itens.length)?l.itens:RESERVA;};
+const sortear=()=>{const L=lista();const rec=jget(REC)||[];let pool=L.filter(p=>!rec.includes(p.n));if(!pool.length)pool=L;
+ const pk=rnd(pool);jset(REC,[...rec,pk.n].slice(-CFG.SEM_REPETIR));return pk;};
+
+// ---------- dicas sorteadas (1 por nível, da mais difícil para a mais fácil) ----------
+const letras=nome=>norm(nome).replace(/[^a-z]/g,'');
+const embaralha=nome=>{const a=letras(nome).toUpperCase().split('');for(let k=0;k<20;k++){for(let i=a.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[a[i],a[j]]=[a[j],a[i]];}if(a.join('')!==letras(nome).toUpperCase())break;}return a.join(' ');};
+// forca: mostra a 1ª letra e ~65% das outras, o resto vira _
+const forca=nome=>{const ch=[...nome.toUpperCase()];const idx=ch.map((c,i)=>/\p{L}/u.test(c)?i:-1).filter(i=>i>=0);
+ const ver=new Set([idx[0]]);const outros=idx.slice(1).sort(()=>Math.random()-.5);const alvo=Math.max(1,Math.round(idx.length*0.65));
+ for(const i of outros){if(ver.size>=alvo)break;ver.add(i);}
+ if(ver.size>=idx.length&&idx.length>2)ver.delete(outros[0]);
+ return ch.map((c,i)=>!/\p{L}/u.test(c)?(c===' '?'  ':c):(ver.has(i)?c:'_')).join(' ');};
+const montarDicas=pk=>{
+ const L=letras(pk.nome),T=pk.tipos||[],ex=[...(pk.extras||[])].sort(()=>Math.random()-.5);
+ const dez=Math.floor((pk.n-1)/10)*10;
+ const N=[
+  [ // 1 · difícil
+   pk.cor&&`Minha cor principal é ${pk.cor} 🎨`,
+   // altura e peso sempre juntos na mesma dica (só um deles sozinho fica difícil demais)
+   pk.altura&&pk.peso?`Eu meço ${pk.altura} m e peso ${pk.peso} kg 📏⚖️`:(pk.altura?`Eu meço ${pk.altura} m 📏`:(pk.peso&&`Eu peso ${pk.peso} kg ⚖️`)),
+   pk.habitat&&`Costumo viver em ${pk.habitat} 🏞️`,
+   pk.especial&&`Sou um Pokémon ${pk.especial} ✨`,
+  ],
+  [ // 2
+   pk.geracao&&`Apareci pela primeira vez na ${pk.geracao}ª geração 🕹️`,
+   pk.regiao&&`Sou da região de ${pk.regiao} 🗺️`,
+   T.length>1?`Um dos meus tipos é ${rnd(T)} 🔮`:(T.length?'Eu tenho um tipo só 🔮':null),
+   `Meu nome tem ${L.length} letras 🔤`,
+  ],
+  [ // 3
+   T.length&&(T.length>1?`Meus tipos são ${T.join(' e ')} 🔮`:`Sou do tipo ${T[0]} 🔮`),
+   pk.para?`Eu evoluo para ${pk.para} 🔄`:(pk.de?'Sou a última forma da minha linha evolutiva 🔄':'Eu não tenho evolução 🚫'),
+  ],
+  [ // 4
+   pk.de?`Eu evoluo do ${pk.de} 🔄`:(pk.para?'Sou a primeira forma da minha linha evolutiva 🥚':`Meu nome termina com "${L.slice(-1).toUpperCase()}" 🔚`),
+   `Meu nome começa com "${L[0].toUpperCase()}" e tem ${L.length} letras 🔤`,
+   L.length>=4&&`Meu nome embaralhado: *${embaralha(pk.nome)}* 🔀`,
+  ],
+  [ // 5 · MUITO fácil: nome quase todo à mostra (forca)
+   `Meu nome: *${forca(pk.nome)}* 🎯`,
+  ],
+ ].map(n=>n.filter(Boolean));
+ // dicas escritas à mão entram nos níveis 1 a 3 (no lugar de uma automática)
+ for(let i=0;i<3&&ex.length;i++)if(Math.random()<0.6)N[i]=[ex.shift()];
+ const usadas=new Set();
+ let jaLetras=false;
+ return N.map(op=>{let livres=op.filter(d=>!usadas.has(d));if(jaLetras){const s=livres.filter(d=>!/ letras /.test(d));if(s.length)livres=s;}
+  const d=rnd(livres.length?livres:op);usadas.add(d);if(/ letras /.test(d))jaLetras=true;return d;});
+};
+
+// ---------- ler e mandar mensagens ----------
+const rowTime=p=>{const m=p.match(/\[(\d{2}):(\d{2}), (\d{2})\/(\d{2})\/(\d{4})\]/);return m?new Date(`${m[5]}-${m[4]}-${m[3]}T${m[1]}:${m[2]}:00-03:00`).getTime():null};
+const msgs=()=>[...document.querySelectorAll('#main [role=row]')].map(r=>{
+ const id=r.querySelector('[data-id]')?.getAttribute('data-id')||'';
+ const p=r.querySelector('[data-pre-plain-text]')?.getAttribute('data-pre-plain-text')||'';
+ const autor=(p.match(/\]\s*(.*?):\s*$/)||[])[1]?.trim()||'?';
+ const txt=[...r.querySelectorAll('span.selectable-text')].map(s=>s.innerText).join(' ').trim();
+ // mensagem minha: o WhatsApp tirou a classe .message-out; agora só as minhas têm o "Você:" e o ícone de status (Enviada/Entregue/Lida)
+ const meu=!!r.querySelector('.message-out')||[...r.querySelectorAll('[aria-label]')].some(e=>/^\s*(Você:|Enviada|Entregue|Lida|Pendente)\s*$/.test(e.getAttribute('aria-label')));
+ return {id,autor,txt,t:rowTime(p),meu};}).filter(x=>x.id&&x.txt);
+const novas=desde=>msgs().filter(m=>!done.has(m.id)&&(m.t===null||m.t>=desde-60000));
+// apaga rascunho que sobrou do próprio jogo (só se tiver 🤖, nunca apaga texto digitado por você)
+const limparRascunho=async()=>{for(let i=0;i<6;i++){const b=document.querySelector('footer [contenteditable=true]');if(!b||!b.innerText.trim())return true;
+  if(!b.innerText.includes('🤖'))return false;
+  b.focus();const sel=getSelection();const r=document.createRange();r.selectNodeContents(b);sel.removeAllRanges();sel.addRange(r);
+  b.dispatchEvent(new InputEvent('beforeinput',{inputType:'deleteContentBackward',bubbles:true,cancelable:true}));await S(700);}
+ return !document.querySelector('footer [contenteditable=true]')?.innerText.trim();};
+const send1=async txt=>{
+ if(!noGrupo())throw 'grupo errado';
+ if(W.__nucleo){await W.__nucleo.colarEnviar(txt,{check:CFG.GRUPO,limparRobo:true});return;} // v1.4: envio compartilhado
+ const box=document.querySelector('footer [contenteditable=true]');if(!box)throw 'sem caixa de texto';
+ if(box.innerText.trim()&&!await limparRascunho())throw 'caixa com rascunho';
+ box.focus();const dt=new DataTransfer();dt.setData('text/plain',txt);
+ box.dispatchEvent(new ClipboardEvent('paste',{clipboardData:dt,bubbles:true,cancelable:true}));await S(800);
+ const b=document.querySelector('footer [aria-label="Enviar"]');if(!b)throw 'sem botao enviar';
+ (b.closest('button,[role=button]')||b).click();await S(1500);};
+// tenta até 3 vezes (fecha editor de foto aberto, reabre o grupo, limpa rascunho do jogo)
+const send=async txt=>{let err;for(let t=0;t<3;t++){try{await send1(txt);return;}catch(e){err=e;ev('envio falhou ('+e+'), tentativa '+(t+1));
+  if(document.querySelector('[role=dialog]')||[...document.querySelectorAll('[contenteditable=true]')].some(e=>!e.closest('footer')&&!e.closest('#side')&&e.offsetParent))await fecharEditor();
+  await abrir();await S(1000);}}throw err;};
+
+// ---------- foto: baixar arte oficial, montar imagem e enviar ----------
+// o seletor de arquivo do WhatsApp não abre a janela do Windows: só marca o input (o script principal faz o mesmo)
+if(!W.__oc){W.__oc=W.HTMLInputElement.prototype.click;W.HTMLInputElement.prototype.click=function(){if(this.type==='file'&&this.id!=='malori-store'){this.setAttribute('data-claude','fi');if(!this.isConnected){this.style.display='none';document.body.appendChild(this);}return;}return W.__oc.call(this);}}
+const arte={};
+const baixar=url=>new Promise((res,rej)=>GM_xmlhttpRequest({method:'GET',url,responseType:'blob',timeout:20000,
+ onload:r=>r.status===200?res(r.response):rej('http '+r.status),onerror:()=>rej('rede'),ontimeout:()=>rej('timeout')}));
+const pegarArte=async num=>{if(!arte[num]){const b=await baixar(`https://raw.githubusercontent.com/PokeAPI/sprites/master/sprites/pokemon/other/official-artwork/${num}.png`);arte[num]=await createImageBitmap(b);}return arte[num];};
+const montar=async(pk,revelar)=>{
+ const img=await pegarArte(pk.n),T=900,c=document.createElement('canvas');c.width=c.height=T;const x=c.getContext('2d');
+ const g=x.createRadialGradient(T/2,T/2,60,T/2,T/2,T*0.72);g.addColorStop(0,'#fff7c2');g.addColorStop(0.45,'#ffd84a');g.addColorStop(1,'#2f6fd1');
+ x.fillStyle=g;x.fillRect(0,0,T,T);
+ x.save();x.translate(T/2,T/2);x.fillStyle='rgba(255,255,255,0.18)';for(let i=0;i<16;i++){x.rotate(Math.PI/8);x.beginPath();x.moveTo(0,0);x.lineTo(T,-70);x.lineTo(T,70);x.closePath();x.fill();}x.restore();
+ const L=600,o=document.createElement('canvas');o.width=o.height=L;const ox=o.getContext('2d');ox.drawImage(img,0,0,L,L);
+ if(!revelar){ox.globalCompositeOperation='source-in';ox.fillStyle='#141414';ox.fillRect(0,0,L,L);}
+ x.drawImage(o,(T-L)/2,170);
+ const tx=(t,y,size)=>{x.font=`900 ${size}px Arial Black, Arial, sans-serif`;x.textAlign='center';x.lineJoin='round';x.lineWidth=size/5;x.strokeStyle='#1d3f8f';x.strokeText(t,T/2,y);x.fillStyle='#ffd400';x.fillText(t,T/2,y);};
+ tx('QUEM É ESSE POKÉMON?',105,62);
+ if(revelar)tx('É O '+pk.nome.toUpperCase()+'!',850,74);
+ else{x.font='600 28px Arial, sans-serif';x.textAlign='center';x.fillStyle='#ffffff';x.fillText('malori TCG',T/2,870);}
+ const blob=await new Promise(r=>c.toBlob(r,'image/jpeg',0.9));
+ return new File([blob],(revelar?'revelacao':'silhueta')+'.jpg',{type:'image/jpeg'});};
+const fecharEditor=async()=>{const x=[...document.querySelectorAll('[role=dialog] button')].find(b=>b.innerText.trim()==='Descartar');
+ if(!x){[...document.querySelectorAll('[aria-label="Fechar"]')].filter(e=>e.offsetParent).pop()?.click();await S(800);[...document.querySelectorAll('[role=dialog] button')].find(b=>b.innerText.trim()==='Descartar')?.click();}else x.click();await S(800);};
+const sendFoto=async(file,cap)=>{
+ if(!noGrupo())throw 'grupo errado';
+ if(!await limparRascunho())throw 'caixa com rascunho';
+ document.querySelectorAll('input[data-claude]').forEach(e=>e.removeAttribute('data-claude'));
+ const plus=document.querySelector('footer [aria-label="Anexar"], footer button[title="Anexar"], footer [data-icon="plus-rounded"], footer [data-icon="plus"]');if(!plus)throw 'sem botao +';
+ (plus.closest('button,[role=button]')||plus).click();
+ try{
+  const it=await wait(()=>{const a=[...document.querySelectorAll('*')].filter(e=>e.children.length<4&&/^Fotos e vídeos$/.test(e.innerText?.trim()));return a[a.length-1]},5000);if(!it)throw 'menu sem Fotos e vídeos';
+  (it.closest('li,[role=button],[role=menuitem],button,div[tabindex]')||it).click();
+  const fi=await wait(()=>document.querySelector('input[data-claude]'),5000);if(!fi)throw 'sem input de foto';
+  const dt=new DataTransfer();dt.items.add(file);fi.files=dt.files;fi.dispatchEvent(new Event('change',{bubbles:true}));
+  const box=await wait(()=>[...document.querySelectorAll('[contenteditable=true]')].filter(e=>!e.closest('footer')&&!e.closest('#side')&&e.offsetParent).pop(),12000);if(!box)throw 'editor nao abriu';
+  await S(800);box.focus();const d2=new DataTransfer();d2.setData('text/plain',cap);box.dispatchEvent(new ClipboardEvent('paste',{clipboardData:d2,bubbles:true,cancelable:true}));await S(800);
+  if(!noGrupo())throw 'grupo errado';
+  const b=[...document.querySelectorAll('[aria-label^="Enviar"]')].filter(e=>e.offsetParent&&!e.closest('footer')).pop();if(!b)throw 'sem botao enviar';
+  (b.closest('button,[role=button]')||b).click();await S(3000);
+ }catch(e){document.body.dispatchEvent(new KeyboardEvent('keydown',{key:'Escape',bubbles:true}));await fecharEditor();throw e;}};
+// manda com foto; se a foto falhar, manda só o texto (o jogo não para)
+const enviar=async(txt,pk,revelar)=>{
+ if(CFG.FOTO&&pk.n){try{await sendFoto(await montar(pk,revelar),txt);return;}catch(e){ev('foto falhou ('+e+'), mandei so texto');await abrir();}}
+ await send(txt);};
+
+// ---------- acerto (aceita 1 letra errada em nomes com 6+ letras; nomes de 2 palavras juntos ou separados) ----------
+const lev=(a,b)=>{const d=[...Array(b.length+1).keys()];for(let i=1;i<=a.length;i++){let p=d[0];d[0]=i;for(let j=1;j<=b.length;j++){const t=d[j];d[j]=Math.min(d[j]+1,d[j-1]+1,p+(a[i-1]===b[j-1]?0:1));p=t;}}return d[b.length];};
+const acertou=(txt,pk)=>{const tk=norm(txt).split(/[^a-z0-9]+/).filter(Boolean);const cand=[];
+ for(let i=0;i<tk.length;i++)for(let k=1;k<=3&&i+k<=tk.length;k++)cand.push(tk.slice(i,i+k).join(''));
+ return (pk.aceita||[]).some(a=>a&&(cand.includes(a)||(a.length>=6&&cand.some(t=>Math.abs(t.length-a.length)<=1&&lev(t,a)<=1))));};
+
+// ---------- ranking ----------
+const somar=(autor,pts)=>{const r=jget(RANK)||{};const x=r[autor]||{pts:0,vit:0};x.pts+=pts;x.vit+=1;r[autor]=x;jset(RANK,r);return x;};
+const textoRank=()=>{const r=Object.entries(jget(RANK)||{}).sort((a,b)=>b[1].pts-a[1].pts).slice(0,10);
+ if(!r.length)return '🤖 _Mensagem automática da malori TCG_\n\n🏆 Ranking ainda vazio. Manda *'+CFG.CMD+'* pra começar 🎮';
+ const med=['🥇','🥈','🥉'];
+ return '🤖 _Mensagem automática da malori TCG_\n\n🏆 *RANKING · QUEM É ESSE POKÉMON?*\n\n'+r.map(([n,x],i)=>`${med[i]||(i+1)+'.'} ${pNome(n)} · *${x.pts} pts* (${x.vit} ${x.vit===1?'vitória':'vitórias'})`).join('\n');};
+
+// ---------- o jogo ----------
+const G=W.__kdpkm={on:false,v:'1.4',CFG,lista,montarDicas,montar};
+const jogar=async quem=>{
+ G.on=true;
+ // v1.4: espera a tela (até 90 s) pelo Núcleo; se não der, não joga (antes tomava a tela à força)
+ let pegou=false;
+ if(NU())pegou=await NU().esperar('kdpkm',4,{timeout:90000});
+ else{const ms=W.__ms;for(let i=0;i<90&&(ms?.busy||W.__caca?.on);i++)await S(1000);if(ms)ms.busy=true;pegou=true;}
+ if(!pegou){G.on=false;ev('jogo pedido por '+quem+' não começou: tela ocupada ou scripts pausados');return;}
+ const ini=Date.now();
+ let pk=null,vencedor=null,anunciado=false;
+ try{
+  pk=sortear();const dicas=montarDicas(pk),n=dicas.length;
+  // sorteio do modo: começa com a silhueta (e espera antes da 1ª dica) ou vai direto para as dicas
+  let comFoto=CFG.FOTO&&!!pk.n&&Math.random()<CFG.CHANCE_FOTO;
+  ev('JOGO iniciado por '+quem+' · '+pk.nome+' · '+(comFoto?'com foto':'sem foto')+' (lista: '+lista().length+')');
+  if(CFG.FOTO&&pk.n)try{await pegarArte(pk.n);}catch(e){comFoto=false;ev('nao baixou a imagem: '+e);}
+  if(!await abrir())throw 'nao abriu o grupo';
+  // fica lendo os palpites por "seg" segundos; quem acertar leva "pts"
+  let lidos=0,ultimo='';
+  const ler=pts=>{for(const m of novas(ini)){
+     marcar(m.id);
+     if(m.txt.includes('🤖'))continue;
+     lidos++;ultimo=m.autor+': '+m.txt.slice(0,30);
+     if(acertou(m.txt,pk)){vencedor={autor:m.autor,pts};return;}
+    }};
+  const esperar=async(seg,pts)=>{const fim=Date.now()+seg*1000;
+   while(Date.now()<fim&&!vencedor){
+    await S(1500);
+    if(!noGrupo()){await abrir();continue;}
+    ler(pts);
+   }
+   // tolerância: palpite que chegou colado no fim do tempo ainda vale os pontos dessa fase
+   if(!vencedor){await S(3000);if(noGrupo())ler(pts);}
+  };
+  if(comFoto){
+   const bonus=n+CFG.BONUS_FOTO;
+   try{
+    await sendFoto(await montar(pk,false),`🤖 _Mensagem automática da malori TCG_\n\n🎮 *QUEM É ESSE POKÉMON?*\n${pNome(quem)} chamou o jogo! Primeiro só a sombra 👀\n🔥 Acertou agora = *${bonus} pts*\nEm ${CFG.INTERVALO}s começam as dicas (a 1ª vale ${n} pts, a última 1 pt)\nManda o nome aqui no grupo!`);
+    await esperar(CFG.INTERVALO,bonus);
+   }catch(e){comFoto=false;ev('foto falhou ('+e+'), segui sem foto');await abrir();}
+  }
+  if(!comFoto)await send(`🤖 _Mensagem automática da malori TCG_\n\n🎮 *QUEM É ESSE POKÉMON?*\n${pNome(quem)} chamou o jogo! 🔥\nVão sair ${n} dicas, uma a cada ${CFG.INTERVALO}s.\nManda o nome aqui no grupo, quem acertar primeiro leva!\n⭐ Na 1ª dica = ${n} pts · na última = 1 pt`);
+  for(let i=0;i<n&&!vencedor;i++){
+   const pts=n-i;
+   await abrir();
+   await send(`🤖 🔎 *Dica ${i+1}/${n}* (vale ${pts} ${pts===1?'pt':'pts'})\n${dicas[i]}`);
+   await esperar(i<n-1?CFG.INTERVALO:CFG.FIM,pts);
+  }
+  await abrir();
+  if(vencedor){
+   const x=somar(vencedor.autor,vencedor.pts);
+   const fila=jget(FILA)||[];fila.push({autor:vencedor.autor,pts:vencedor.pts,pk:pk.nome,ts:Date.now()});jset(FILA,fila);
+   // 1º o texto do acerto (garantido), depois a imagem colorida separada (se falhar, tudo bem)
+   await send(`🤖 _Mensagem automática da malori TCG_\n\n🎉 *${pNome(vencedor.autor)} ACERTOU!* Era o *${pk.nome}*!\n+${vencedor.pts} ${vencedor.pts===1?'pt':'pts'} · total: ${x.pts} pts\nManda *${CFG.CMD_RANK}* pra ver o ranking 🏆`);
+   anunciado=true;ev('VENCEDOR '+vencedor.autor+' +'+vencedor.pts);
+   if(CFG.FOTO&&pk.n)try{await abrir();await sendFoto(await montar(pk,true),`🤖 ✨ É o *${pk.nome}*!`);}catch(e){ev('imagem da revelacao falhou: '+e);}
+  }else{
+   // sem vencedor: NÃO revela o nome (nem a imagem)
+   await send(`🤖 _Mensagem automática da malori TCG_\n\n⏰ Acabou o tempo e ninguém acertou!\nO Pokémon fica em segredo 🤫 Bora de novo? Manda *${CFG.CMD}*`);
+   ev('SEM VENCEDOR · '+pk.nome+' · '+lidos+' palpites lidos'+(ultimo?' (ultimo: '+ultimo+')':''));
+  }
+ }catch(e){ev('ERRO jogo: '+e);
+  // se alguém acertou e o anúncio não saiu, tenta de novo só com texto
+  if(vencedor&&!anunciado&&pk)try{await abrir();await send(`🤖 _Mensagem automática da malori TCG_\n\n🎉 *${pNome(vencedor.autor)} ACERTOU!* Era o *${pk.nome}*! (+${vencedor.pts} ${vencedor.pts===1?'pt':'pts'})`);ev('anuncio reenviado');}catch(e2){ev('ERRO anuncio: '+e2);}
+ }
+ finally{for(const m of msgs())marcar(m.id);soltar();G.on=false;}
+};
+
+// ---------- vigia do comando ----------
+const boot=Date.now();let prevSig='';
+for(const m of msgs())marcar(m.id); // o que já está na tela ao carregar não dispara o jogo
+const tick=async()=>{
+ if(G.on||W.__caca?.on||!document.querySelector('#pane-side'))return;
+ if(!livre())return; // v1.4: outro script na tela, alguém mais importante esperando, ou /pausa
+ if(noGrupo()){
+  for(const m of novas(boot)){
+   marcar(m.id);const t=norm(m.txt).trim();
+   if(t.startsWith(CFG.CMD_RESET)){
+    if(!m.meu){ev('RESET ignorado (nao foi o dono): '+m.autor);continue;}
+    const ok=await comTrava(async()=>{
+     jset(RANK,{});const fila=jget(FILA)||[];fila.push({autor:'RESET',pts:0,pk:'-',ts:Date.now()});jset(FILA,fila);
+     try{await send('🤖 _Mensagem automática da malori TCG_\n\n🔄 *Ranking zerado!* Tá valendo do zero, manda *'+CFG.CMD+'* pra jogar 🎮');ev('RANK zerado');}catch(e){ev('ERRO reset: '+e);}
+     for(const x of msgs())marcar(x.id);});
+    if(!ok)done.delete(m.id); // tela ocupada: tenta de novo no próximo tick
+    return;}
+   if(t.startsWith(CFG.CMD_RANK)){
+    const ok=await comTrava(async()=>{try{await send(textoRank());ev('RANK enviado');}catch(e){ev('ERRO rank: '+e);}for(const x of msgs())marcar(x.id);});
+    if(!ok)done.delete(m.id);
+    return;}
+   if(t.startsWith(CFG.CMD)){jogar(m.autor==='?'?'Alguém':m.autor);return;}
+  }
+  return;
+ }
+ // grupo fechado: olha a prévia na lista de conversas
+ const row=[...document.querySelectorAll('#pane-side [role=row]')].find(r=>r.querySelector('span[title]')?.getAttribute('title')===CFG.GRUPO);
+ if(!row)return;
+ const prev=norm(row.innerText);const sig=prev.slice(-80);
+ if(sig===prevSig)return;prevSig=sig;
+ if(prev.includes(CFG.CMD)||prev.includes(CFG.CMD_RANK)||prev.includes(CFG.CMD_RESET)){ // o próximo tick lê e age
+  if(!await comTrava(abrir))prevSig=''; // v1.4: só abre o grupo com a tela livre
+ }
+};
+G.timer=setInterval(()=>tick().catch(e=>ev('tick erro '+e)),3000);
+ev('script carregado (v1.4 · lista com '+lista().length+' Pokémon · foto '+(CFG.FOTO?'ligada':'desligada')+(W.__nucleo?' · com Núcleo':' · SEM Núcleo')+')');
+})();
+});
+});
+};
+__corpo();
