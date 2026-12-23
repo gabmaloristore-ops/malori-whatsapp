@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         malori TCG · WhatsApp (tudo num script só)
 // @namespace    malori-tcg
-// @version      3.48
+// @version      3.49
 // @description  Todos os scripts do WhatsApp da malori TCG num arquivo só: Núcleo (um por vez, /pausa, /status, /cmd), spoiler + Pix/envio + dados de envio, ajuste Pix/frete, lista de clientes, status na planilha, leilão automático, ofertas do grupo (10h, 15h, 19h), Caça Pokémon e /kdpkm.
 // @match        https://web.whatsapp.com/*
 // @grant        GM_xmlhttpRequest
@@ -25,6 +25,7 @@
 // v2.76 (09/12/2026): abrir conversa — se a busca pelo nome inteiro não acha (emoji, "/" no nome, ex.: "🌊 Mar de Cartas/Grifo Geek", "VIT STORE TCG 💎🔥"), busca pelo pedaço de texto do nome e confere pelo título.
 // v2.75 (09/12/2026): atualização sem o Tampermonkey checar — o script instalado vira um carregador (v3.0) que puxa este arquivo (malori-whatsapp-codigo.js) por @require; com "Recursos externos → Intervalo de atualizações: Sempre" no Tampermonkey, a versão nova entra na próxima recarga.
 // v2.74 (09/12/2026): divulgação — no dia da live, a live passa na frente do leilão; VIT, PJ (2 posts/dia) e Biludo (até 5) recebem live E o outro tema no mesmo dia.
+// v3.49 (22/12/2026): cadastro pelo menu acompanha a conversa aberta (dá pra abrir o cadastro antes ou depois da conversa) e avisa quando a pessoa já é cliente.
 // v3.48 (22/12/2026): grupo parceiro que muda de nome continua sendo achado (guarda o código do grupo); no menu dá pra escolher o grupo quando não achar.
 // v3.47 (22/12/2026): menu completo: divulgação do dia (liberar, tirar, postar agora), ofertas, cobrança, live, ficha do cliente da conversa aberta e cadastro de cliente; chavinha dos avisos da apostila (Krav Maga); bolinha vermelha quando algo falha; o mouse em cima mostra o comando.
 // v3.46 (22/12/2026): menu na tela: botão 🎴 com chavinhas pra ligar/desligar cada parte, pausar tudo e ver o status (mesmas pausas do /pausa); boas-vindas também pode ser desligada.
@@ -175,7 +176,7 @@ const __corpo=function(){
 
 const U=typeof unsafeWindow!=='undefined'?unsafeWindow:window;
 if(U.__maloriTudo)return;
-const TUDO=U.__maloriTudo={versao:((U.__maloriCarregador||{}).codigo)||'3.48',partes:{}};
+const TUDO=U.__maloriTudo={versao:((U.__maloriCarregador||{}).codigo)||'3.49',partes:{}};
 const parte=(nome,fn)=>{try{fn();TUDO.partes[nome]='ok';}catch(e){TUDO.partes[nome]='ERRO: '+e;try{console.error('[malori] parte '+nome+' falhou',e);}catch(x){}}};
 // v2.13: nome que aparece no GRUPO = só o primeiro nome ("Bruna trubby 0770 Ramos" → "Bruna"; "~ João" → "João"; só número → reserva)
 const pNome=(n,reserva)=>{if(n==='Você')return 'Gabriel';const w=String(n||'').replace(/^[~\s]+/,'').split(/\s+/).map(x=>x.replace(/[^\p{L}'-]/gu,'')).find(x=>x.length>=2);return w?w[0].toUpperCase()+w.slice(1).toLowerCase():(reserva||'Alguém');};
@@ -5334,11 +5335,13 @@ TELAS.cliente=['Cliente',async()=>{const vale=pedido(),cv=M.conversa();M.cvId=cv
  l.guardado(cl).then(g=>{gu.textContent=g.itens.length?'🛍️ Guardado:\n'+g.itens.map(x=>'• '+x).join('\n')+(g.total>0?'\nTotal: '+rs(g.total):'')+(g.falta>0.004?'\n❗ Falta pagar: '+rs(g.falta):g.total>0?'\n✅ Tudo pago':'')+(g.reservado>0?'\nReservado, falta pagar: '+rs(g.reservado):''):'🛍️ Nada guardado.';},e=>{gu.textContent='⚠️ Não consegui ler o que está guardado: '+erroTxt(e);}).then(()=>{if(vale())lugar();});
  l.cobAbertos().then(ls=>{const nn=t=>N().norm(t).replace(/~/g,'').trim(),m=ls.filter(x=>nn(x.quem)===nn(cl.apelido));if(!m.length){co.textContent='💰 Nenhum leilão em aberto.';return;}co.replaceChildren(el('div','',`💰 Leilões em aberto: ${rs(m[0].total)}\n`+m[0].cartas.map(x=>'• '+x).join('\n')),linha(botao('Ver cobrança',cobra(co,m[0].quem),{cmd:'/cobrar '+cl.apelido})));},e=>{co.textContent='⚠️ Não consegui ler os leilões: '+erroTxt(e);}).then(()=>{if(vale())lugar();});}];
 // ================= CADASTRO =================
-TELAS.cadastro=['Cadastrar cliente',()=>{const l=L().mn,nv=M.novo||{conversa:M.conversa()};M.novo=null;const cv=nv.conversa||null,ve=nv.velho||null,c=el('div'),I={},W_={};
+TELAS.cadastro=['Cadastrar cliente',()=>{const l=L().mn,nv=M.novo||{conversa:M.conversa()};M.novo=null;const cv=nv.conversa||null,ve=nv.velho||null,c=el('div'),I={},W_={},ab=M.conversa(),avisa=el('div');
+ const cad=M.cad={velho:!!ve,id:cv?cv.id:ab?ab.id:'',mexeu:false,avisa};c.addEventListener('input',()=>{cad.mexeu=true;});
  if(ve)nomeTela.textContent='Completar cadastro';
- c.append(bloco(ve?`${ve.apelido}: preenche só o que falta. O que já está na planilha não muda.`:cv?'Dados da conversa com '+(cv.titulo||fone(cv.tel))+'. Confere antes de salvar.':'Cliente novo. Se abrir a conversa dele antes, eu já puxo o telefone.'));
+ c.append(bloco(ve?`${ve.apelido}: preenche só o que falta. O que já está na planilha não muda.`:cv?'Dados da conversa com '+(cv.titulo||fone(cv.tel))+'. Confere antes de salvar.':'Cliente novo. Abre a conversa dele no WhatsApp que eu puxo o nome e o telefone.'),avisa);
+ if(cv&&!cv.tel&&!ve)c.append(bloco('⚠️ O WhatsApp não mostrou o telefone dessa conversa. Preenche ele na mão.'));
  const [wc,cola]=entrada('Cola aqui a mensagem com os dados que eu preencho','area');
- const preenche=(texto,vazio)=>{const {g,avisos}=l.lerDados(texto),m={nome:g.nome,cpf:g.cpf,cep:g.cep,rua:g.rua,num:g.num,compl:g.compl,bairro:g.bairro,cid:g.cid,uf:g.uf,zap:g.zap&&!ve?fone(g.zap):''};let n=0;for(const k in m)if(m[k]&&I[k]&&!I[k].disabled){I[k].value=m[k];n++;}
+ const preenche=(texto,vazio)=>{const {g,avisos}=l.lerDados(texto),m={nome:g.nome,cpf:g.cpf,cep:g.cep,rua:g.rua,num:g.num,compl:g.compl,bairro:g.bairro,cid:g.cid,uf:g.uf,zap:g.zap&&!ve?fone(g.zap):''};let n=0;for(const k in m)if(m[k]&&I[k]&&!I[k].disabled){I[k].value=m[k];n++;cad.mexeu=true;}
   if(!n)return diz(vazio,'erro');diz(`Preenchi ${n} campo${n>1?'s':''}. Confere antes de salvar.`+(avisos.length?'\n⚠️ '+avisos.join('; '):''));sugere();if(g.cep)buscaCep();};
  c.append(wc,linha(botao('Preencher com o texto',()=>preenche(cola.value,'Não achei nome, CPF, CEP nem endereço nesse texto.')),
   cv&&cv.chat&&cv.chat.msgs?botao('Ler da conversa',()=>{const RX=W.__auto&&W.__auto.RX_DADOS,ms=cv.chat.msgs.getModelsArray().filter(m=>m.id&&!m.id.fromMe&&m.type==='chat'&&m.body&&m.t*1000>Date.now()-30*864e5).slice(-40),i=ms.map(m=>!!(RX&&RX.test(m.body))).lastIndexOf(true);
@@ -5356,8 +5359,9 @@ TELAS.cadastro=['Cadastrar cliente',()=>{const l=L().mn,nv=M.novo||{conversa:M.c
  I.cep.addEventListener('input',buscaCep);
  let ag=null;if(!ve){const w=el('label','display:flex;align-items:center;gap:8px;font-size:13px;margin:4px 0 8px;cursor:pointer');ag=el('input','width:16px;height:16px;accent-color:'+VERDE);ag.type='checkbox';ag.checked=!(cv&&cv.salvo);w.append(ag,el('span','','Salvar também nos contatos do WhatsApp'));c.append(w);}
  const salva=botao(ve?'Salvar o que falta':'Cadastrar',async()=>{const f={agenda:!!(ag&&ag.checked),telChat:cv?cv.tel:''};for(const k in I)if(!I[k].disabled)f[k]=I[k].value;salva.disabled=true;
-  const r=await M.faz('Conferindo e salvando',()=>l.cadastrar(f,ve),{solto:true,usaR:true});if(!r){salva.disabled=false;return;}corpo.replaceChildren(linha(botao('Ver a ficha',()=>M.ir('cliente')),botao('Cadastrar outro',()=>{M.novo={};M.ir('cadastro');})));lugar();},{cor:'verde',css:'width:100%;padding:11px'});
- c.append(salva);corpo.replaceChildren(c);}];
+  const r=await M.faz('Conferindo e salvando',()=>l.cadastrar(f,ve),{solto:true,usaR:true});if(!r){salva.disabled=false;return;}M.cad=null;corpo.replaceChildren(linha(botao('Ver a ficha',()=>M.ir('cliente')),botao('Cadastrar outro',()=>{M.novo={};M.ir('cadastro');})));lugar();},{cor:'verde',css:'width:100%;padding:11px'});
+ c.append(salva);corpo.replaceChildren(c);
+ if(cv&&cv.tel&&!ve)Promise.resolve(l.clientes()).then(cs=>{const cl=l.achaTel(cs,cv.tel)[0];if(cl&&M.cad===cad&&!cad.mexeu)avisa.replaceChildren(bloco('✅ '+cl.apelido+' já é cliente, não precisa cadastrar de novo.'),linha(botao('Ver a ficha',()=>M.ir('cliente')),l.falta(cl).length?botao('Completar cadastro',()=>{M.novo={velho:cl,conversa:cv};M.ir('cadastro');}):null));}).catch(()=>{});}];
 // ================= navegação e atualização =================
 M.ir=(t,fica)=>{if(!L()||!L().mn||!N()){if(t!=='inicio')return diz('O script ainda está carregando. Tenta de novo em alguns segundos.','erro');}
  const rol=caixa.scrollTop;M.tela=t;pedido();balao.style.display='none';if(!fica)diz('');volta.style.display=t==='inicio'?'none':'';ini.style.display=t==='inicio'?'':'none';corpo.replaceChildren();nomeTela.textContent=t==='inicio'?'malori TCG · v'+TUDO.versao:TELAS[t][0];
@@ -5369,6 +5373,9 @@ M.pinta=()=>{const n=N(),p=n&&n.pausa(),ps=n?n.pausas():{},des=Object.keys(chave
  ponto.style.display=fl.length&&localStorage[KVIU]!==assina(fl)?'block':'none';bola.title='Menu do script malori'+(fl.length?'\nFalhou hoje: '+fl.join(', '):'');
  if(!M.aberto)return;
  if(M.tela==='cliente'&&!M.fazendo&&!corpo.querySelector('[data-confirma]')){const cv=M.conversa();if((cv?cv.id:'')!==M.cvId)return M.ir('cliente');}
+ // v3.49: abriu a conversa depois do cadastro: puxa os dados. Se já tinha coisa digitada, só oferece o botão
+ if(M.tela==='cadastro'&&M.cad&&!M.cad.velho&&!M.fazendo){const cv=M.conversa(),k=M.cad;if(cv&&cv.id!==k.id){if(!k.mexeu){M.novo={conversa:cv};return M.ir('cadastro',true);}
+  k.id=cv.id;k.avisa.replaceChildren(linha(botao('Trocar para '+(cv.titulo||fone(cv.tel)),()=>{M.novo={conversa:cv};M.ir('cadastro');})),el('div',FRACO+'margin-bottom:8px','Apaga o que está preenchido aqui.'));}}
  if(M.tela==='divulga'&&!M.fazendo&&!corpo.querySelector('[data-confirma]')&&JSON.stringify(L().mn.div())!==M.divSig)return M.ir('divulga',true);
  if(M.tela!=='inicio')return;
  for(const d in chaves){const c=chaves[d],on=!parou(d);c.l.setAttribute('aria-checked',String(on));c.l.dataset.cmd=(on?'/pausa ':'/volta ')+d;c.tr.style.background=on?VERDE:'#54656f';c.p.style.left=on?'19px':'3px';c.e.textContent=ps[d]&&ps[d].ate?'Desligado até '+hm(ps[d].ate):!on&&!ps[d]?'Parou sozinho: '+W.__avisos.parado().motivo:c.exp;c.l.disabled=!n;}
@@ -5398,7 +5405,7 @@ quandoPronto(()=>parte('Atualização',()=>{
 const W=U,RAW='https://raw.githubusercontent.com/gabmaloristore-ops/malori-whatsapp/main/malori-whatsapp-codigo.js',K='malori_atualiza';
 // v2.90: a versão "rodando" vem do próprio cabeçalho (@version) que o carregador 4.0 leu; o número fixo abaixo é só reserva.
 // (10/12: a v2.89 subiu o @version mas esqueceu este número → achava que estava velha e recarregava sem parar.)
-let AQUI='3.48';{const cc=(U.__maloriCarregador||{}).codigo;if(cc&&cc!=='?')AQUI=cc;}
+let AQUI='3.49';{const cc=(U.__maloriCarregador||{}).codigo;if(cc&&cc!=='?')AQUI=cc;}
 const sleep=x=>new Promise(r=>setTimeout(r,x));
 const jg=()=>{try{return JSON.parse(localStorage[K]||'{}')}catch(e){return {}}},js=o=>{try{localStorage[K]=JSON.stringify(o)}catch(e){}};
 const num=v=>String(v||'0').split('.').map(x=>parseInt(x)||0),maior=(a,b)=>{const x=num(a),y=num(b);for(let i=0;i<Math.max(x.length,y.length);i++){if((x[i]||0)!==(y[i]||0))return (x[i]||0)>(y[i]||0);}return false;};
