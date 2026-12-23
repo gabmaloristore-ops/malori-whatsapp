@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         malori TCG · WhatsApp (tudo num script só)
 // @namespace    malori-tcg
-// @version      3.51
+// @version      3.52
 // @description  Todos os scripts do WhatsApp da malori TCG num arquivo só: Núcleo (um por vez, /pausa, /status, /cmd), spoiler + Pix/envio + dados de envio, ajuste Pix/frete, lista de clientes, status na planilha, leilão automático, ofertas do grupo (10h, 15h, 19h), Caça Pokémon e /kdpkm.
 // @match        https://web.whatsapp.com/*
 // @grant        GM_xmlhttpRequest
@@ -25,6 +25,7 @@
 // v2.76 (09/12/2026): abrir conversa — se a busca pelo nome inteiro não acha (emoji, "/" no nome, ex.: "🌊 Mar de Cartas/Grifo Geek", "VIT STORE TCG 💎🔥"), busca pelo pedaço de texto do nome e confere pelo título.
 // v2.75 (09/12/2026): atualização sem o Tampermonkey checar — o script instalado vira um carregador (v3.0) que puxa este arquivo (malori-whatsapp-codigo.js) por @require; com "Recursos externos → Intervalo de atualizações: Sempre" no Tampermonkey, a versão nova entra na próxima recarga.
 // v2.74 (09/12/2026): divulgação — no dia da live, a live passa na frente do leilão; VIT, PJ (2 posts/dia) e Biludo (até 5) recebem live E o outro tema no mesmo dia.
+// v3.52 (23/12/2026): foto própria das cartas. Leilão só entra carta com foto tirada pelo Gabriel (nunca imagem da Liga); ofertas do grupo: mesma regra (sem carta fotografada, saem só os lacrados).
 // v3.51 (23/12/2026): pedido de avaliação: quando o pacote dos Correios consta como entregue (aba Vendas ou SuperFrete), o cliente recebe a mensagem no privado, uma vez por pacote. /avaliar fulano manda na hora; chavinha no menu e /pausa avaliacao.
 // v3.50 (22/12/2026): com o menu aberto o script não começa nada novo (nem troca de conversa, nem recarrega); volta ao fechar o menu ou depois de 5 min sem mexer. Leilão rodando não espera. O menu mostra quem está usando a tela agora.
 // v3.49 (22/12/2026): cadastro pelo menu acompanha a conversa aberta (dá pra abrir o cadastro antes ou depois da conversa) e avisa quando a pessoa já é cliente.
@@ -178,7 +179,7 @@ const __corpo=function(){
 
 const U=typeof unsafeWindow!=='undefined'?unsafeWindow:window;
 if(U.__maloriTudo)return;
-const TUDO=U.__maloriTudo={versao:((U.__maloriCarregador||{}).codigo)||'3.51',partes:{}};
+const TUDO=U.__maloriTudo={versao:((U.__maloriCarregador||{}).codigo)||'3.52',partes:{}};
 const parte=(nome,fn)=>{try{fn();TUDO.partes[nome]='ok';}catch(e){TUDO.partes[nome]='ERRO: '+e;try{console.error('[malori] parte '+nome+' falhou',e);}catch(x){}}};
 // v2.13: nome que aparece no GRUPO = só o primeiro nome ("Bruna trubby 0770 Ramos" → "Bruna"; "~ João" → "João"; só número → reserva)
 const pNome=(n,reserva)=>{if(n==='Você')return 'Gabriel';const w=String(n||'').replace(/^[~\s]+/,'').split(/\s+/).map(x=>x.replace(/[^\p{L}'-]/gu,'')).find(x=>x.length>=2);return w?w[0].toUpperCase()+w.slice(1).toLowerCase():(reserva||'Alguém');};
@@ -1253,7 +1254,7 @@ parte('Leilão',()=>{
 //   cartas[k]: { nome, liga, custo?, opcoes? [6 valores], max?, cod?, colecao?, idioma? ('PT'), estado? ('NM'), img? (url ou [urls]), ligaImg?, ok? }
 //     - opcoes: se faltar, calcula da liga (≥ R$ 5: −15% a +15%; abaixo: degraus fixos). max = maior opção.
 //     - custo: se o lance inicial ficar abaixo do custo, o script NÃO posta (avisa no PV) — a não ser que a carta tenha ok:true.
-//     - imagem: tenta img → foto do site (fotoSite) → ligaImg. Guarda no IndexedDB "malori_leilao" (baixa no spoiler).
+//     - imagem: tenta img → foto própria do Gabriel (indice.json); imagem da Liga não entra mais (v3.52). Guarda no IndexedDB "malori_leilao" (baixa no spoiler).
 // Log: localStorage.malori_leilao_log  {n, snaps, eventos, parabens, arremates, cards, preFim, post, fech, ...}
 // Fila da planilha: localStorage.malori_leilao_fila  [{ts, txt}] — quem envia é o script de Status (v1.5+), pro form em localStorage.malori_leilao_form
 // Objeto na página: window.__leilao
@@ -1755,15 +1756,22 @@ L.carregarSiteIdx = async (forcar) => {
 const idiomaChave = v => { const s = String(v || 'PT').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toUpperCase(); return /^(CN|CH|ZH)/.test(s) ? 'CN' : /^(JP|JA)/.test(s) ? 'JP' : /^(EN|IN)/.test(s) ? 'EN' : /^(KR|KO|CO)/.test(s) ? 'KR' : 'PT'; };
 L.fotoSiteDe = k => {
   const idx = L.siteIdx; if (!idx) return null;
-  const [nome, cod] = L.partes(k), cd = L.cfg().cartas[k], lista = idx[String(cod || '').trim()]; if (!lista) return null;
-  const poke = String(nome).replace(/\(.*?\)/g, ' ').trim().split(/\s+/)[0].toLowerCase(), id = idiomaChave(cd.idioma);
-  const ok = lista.filter(([l, , n]) => idiomaChave(l) === id && (!poke || String(n).toLowerCase().includes(poke)));
-  return ok.length ? SITE_FOTOS + ok[0][1] : null;
+  const [nome, cod] = L.partes(k), cd = L.cfg().cartas[k];
+  return L.fotoPropria({ carta: nome, codigo: cd.cod || cod, estado: cd.estado, idioma: cd.idioma });
+};
+// v3.52: só foto tirada pelo Gabriel. No indice.json ela tem 5 campos: [idioma, arquivo, nome, estado, 'propria'] (as antigas, da Liga, têm 3).
+// Código, idioma e estado têm que bater (foto de carta NM não serve pra SP). Gem Pack (CBB) é sempre chinês, mesmo sem idioma na planilha.
+L.fotoPropria = ({ carta, codigo, estado, idioma }) => {
+  const idx = L.siteIdx; if (!idx) return null;
+  const cod = String(codigo || '').replace(/[()\s]/g, '').toUpperCase(), lista = idx[cod]; if (!lista) return null;
+  const junto = s => chaveN(s).replace(/ /g, ''), poke = junto(chaveN(String(carta).replace(/\(.*?\)/g, ' ')).split(' ')[0]);
+  const id = v => /^CBB/.test(cod) ? 'CN' : idiomaChave(v), est = v => String(v || 'NM').trim().toUpperCase();
+  const f = lista.find(([l, , n, e, tipo]) => tipo === 'propria' && id(l) === id(idioma) && est(e) === est(estado) && (!poke || junto(n).includes(poke)));
+  return f ? SITE_FOTOS + f[1] : null;
 };
 L.fontes = k => {
   const c = L.cfg(), cd = c.cartas[k], out = [].concat(cd.img || []);
   const site = L.fotoSiteDe(k); if (site) out.push(site);
-  if (cd.ligaImg) out.push(cd.ligaImg);
   return out;
 };
 const gmText = url => new Promise((res, rej) => {
@@ -2249,13 +2257,12 @@ L.elegiveis = (cands, n, op = {}) => {
   }
   return out.sort((a, b) => (b.nunca - a.nunca) || (a.dt - b.dt) || (a.linha - b.linha) || (b.lucro - a.lucro));
 };
-L.cartaCfg = (e, img) => ({ nome: `${e.carta} ${e.codigo}`, cod: e.codigo, liga: e.liga, custo: e.custo == null ? null : e.custo, estado: e.estado, idioma: e.idioma, chave: e.chave, linha: e.linha, faixa: e.faixa, ligaImg: img || undefined, ...(/consignad/i.test(e.origem || '') ? { consig: true, dono: String(e.origem).trim().split(/[\s(]/)[0].toLowerCase(), opcoes: L.calcOpcoesConsig(e.liga), custo: null } : {}) }); // v0.12: consignado
-// pega a próxima elegível da faixa que tenha imagem na Liga (tenta até 6)
+L.cartaCfg = e => ({ nome: `${e.carta} ${e.codigo}`, cod: e.codigo, liga: e.liga, custo: e.custo == null ? null : e.custo, estado: e.estado, idioma: e.idioma, chave: e.chave, linha: e.linha, faixa: e.faixa, ...(/consignad/i.test(e.origem || '') ? { consig: true, dono: String(e.origem).trim().split(/[\s(]/)[0].toLowerCase(), opcoes: L.calcOpcoesConsig(e.liga), custo: null } : {}) }); // v0.12: consignado
+// pega a próxima elegível da faixa que tenha foto própria (v3.52: antes era imagem da Liga)
 L.pegar = async (pool, faixa, usados) => {
-  let tent = 0;
+  if (!L.siteIdx) await L.carregarSiteIdx();
   for (const e of pool) { if (e.faixa !== faixa || usados.has(e.chave)) continue; usados.add(e.chave);
-    const img = await L.ligaImgDe(e.carta, e.codigo); if (img) return L.cartaCfg(e, img);
-    if (++tent >= 6) return null; }
+    if (L.fotoPropria(e)) return L.cartaCfg(e); }
   return null;
 };
 L.proximoSlot = (desde = Date.now()) => {
@@ -2274,7 +2281,7 @@ L.distribuir = total => { const fx = L.auto().faixas, soma = fx.reduce((a, f) =>
   for (let j = 0; falta > 0; j = (j + 1) % ord.length, falta--) q[ord[j][1]]++;
   const out = {}; fx.forEach((f, i) => { out[f.id] = q[i]; }); return out; };
 // v0.10: cartas fixas pedidas no /iniciarleilao (depois do "+"). Busca em todas as cartas em estoque não reservadas,
-// por todas as palavras em carta+código+origem, ou "linha N". Ignora faixa/repetição/origem; precisa de Liga e imagem.
+// por todas as palavras em carta+código+origem, ou "linha N". Ignora faixa/repetição/origem; precisa de preço da Liga e foto própria.
 L.acharFixas = async (termos, n, op = {}) => {
   const nz = s => String(s || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
   let cands; try { cands = (await L.candidatas()).filter(r => r.reservado !== 'sim' && (!op.idioma || r.idioma === op.idioma)); } catch (e) { return { cartas: [], notas: ['⚠️ não consegui ler a planilha pras cartas fixas (' + e + ')'] }; }
@@ -2290,9 +2297,9 @@ L.acharFixas = async (termos, n, op = {}) => {
     const r = { ...r0, carta: r0.carta.replace(/\s*\([^)]*\)/g, '').replace(/\s+[—–-]\s+.*$/, '').trim() || r0.carta }, ch = L.chave(r.codigo, r.estado, r.idioma), nome = `${r.carta} ${r.codigo} (linha ${r.linha}${r.origem ? ', ' + r.origem : ''})`;
     if (!(r.liga > 0)) { notas.push(`❌ "${t}" → ${nome}: sem preço da Liga na planilha, não entrou.`); continue; }
     const consig = /consignad/i.test(r.origem || ''), o = op.lance ? L.calcOpcoesFaixa(r.liga, op.lance.de, op.lance.ate) : consig ? L.calcOpcoesConsig(r.liga) : L.calcOpcoes(r.liga); if (!o) { notas.push(`❌ "${t}" → ${nome}: não consegui montar os lances.`); continue; }
-    const img = await L.ligaImgDe(r.carta, r.codigo); if (!img) { notas.push(`❌ "${t}" → ${nome}: não achei a carta na Liga (corrige nome/código na Compras Cartas).`); continue; }
+    if (!L.fotoPropria(r)) { notas.push(`❌ "${t}" → ${nome}: ainda não tem foto sua, não entrou.`); continue; }
     const A = L.auto(), f = A.faixas.find(f => r.liga >= f.min && r.liga < f.max), custo = consig ? 0 : (r.custo || 0), lucro = Math.round((o[0] - custo) * 100) / 100;
-    usadas.add(ch); cartas.push(L.cartaCfg({ ...r, chave: ch, faixa: f ? f.id : null }, img));
+    usadas.add(ch); cartas.push(L.cartaCfg({ ...r, chave: ch, faixa: f ? f.id : null }));
     let nota = `✅ "${t}" → ${nome} · Liga ${brl(r.liga)} · lance inicial ${brl(o[0])}` + (consig ? ` · consignado (100% pro dono), arremate ${brl(o[5])}` : r.custo != null ? ` · lucro no lance inicial ${brl(lucro)}` : '');
     if (!consig && r.custo != null && lucro < 0) nota += ' ⚠️ PREJUÍZO no lance inicial';
     if (!todas && ops.length > 1) nota += `\n   (também achei: ${ops.slice(1, 4).map(x => `linha ${x.linha} ${x.carta} ${x.codigo}`).join('; ')} — se era outra, /cancelarleilao ${n} e manda de novo com "linha N")`;
@@ -2306,12 +2313,13 @@ L.montarLeilao = async (S, rapido, op = {}) => {
   const A = L.auto(), c0 = L.cfg(), n = Math.max(c0.n || 0, L.log().n || 0) + 1;
   let pool; try { pool = L.elegiveis(await L.candidatas(), n, op); }
   catch (e) { L.ev({ tipo: 'ERRO sorteio', msg: String(e) }); if (!L.avisoCsv) { L.avisoCsv = 1; await L.pv(`🤖 Leilão automático: não consegui ler a aba "Leilão candidatas" (${e}). Confere se ela está publicada na web em CSV.`); } return 'sorteio falhou'; }
+  await L.carregarSiteIdx(true); // v3.52: fotos novas valem na hora
   const usados = new Set(), escolhidas = [], faltas = [];
   const fx = op.fixas && op.fixas.length ? await L.acharFixas(op.fixas, n, op) : { cartas: [], notas: [] };
   for (const cd of fx.cartas) { usados.add(cd.chave); escolhidas.push(cd); }
   const dist = op.total ? L.distribuir(Math.max(0, op.total - fx.cartas.length)) : null;
   for (const f of A.faixas) { const qtd = dist ? dist[f.id] : rapido ? (rapido.qtd[f.id] || 0) : f.qtd; let k = 0; for (let i = 0; i < qtd; i++) { const cd = await L.pegar(pool, f.id, usados); if (!cd) break; escolhidas.push(cd); k++; }
-    if (k < qtd && !fx.cartas.length) faltas.push(`Faixa ${f.id}: só achei ${k} de ${qtd} cartas (com lucro e imagem).`); }
+    if (k < qtd && !fx.cartas.length) faltas.push(`Faixa ${f.id}: só achei ${k} de ${qtd} cartas (com lucro e foto sua).`); }
   if (!escolhidas.length) { await L.pv('🤖 Leilão automático: nenhuma carta elegível. Não montei leilão.'); return 'sem cartas'; }
   if (op.lance) for (const cd of escolhidas) { cd.opcoes = L.calcOpcoesFaixa(cd.liga, op.lance.de, op.lance.ate); delete cd.max; } // v0.15.0: faixa de lance do comando vale pra todas (consignado também)
   escolhidas.sort((a, b) => b.liga - a.liga);
@@ -2393,7 +2401,7 @@ L.tirar = async nums => {
   for (const k of nums) {
     const cd = c.cartas[k]; if (!cd) { notas.push(`Carta ${k}: não existe nesse leilão.`); continue; }
     const novo = await L.pegar(pool, cd.faixa, usados);
-    if (!novo) { notas.push(`Carta ${k} (${cd.nome}): não achei outra na faixa ${cd.faixa || '?'} com lucro e imagem. Ficou a mesma.`); continue; }
+    if (!novo) { notas.push(`Carta ${k} (${cd.nome}): não achei outra na faixa ${cd.faixa || '?'} com lucro e foto sua. Ficou a mesma.`); continue; }
     c.vetos = [...(c.vetos || []), L.chaveDe(cd)]; c.cartas[k] = novo; delete L.imgs[k];
     notas.push(`Carta ${k}: ${cd.nome} → ${novo.nome} (Liga ${brl(novo.liga)})`);
   }
@@ -4715,13 +4723,15 @@ const pega=(arr,n,seq)=>{if(!arr.length)return[];const out=[],st=(seq*n)%arr.len
 O.selecao=async(slot,d)=>{
  try{await Promise.race([W.__maloriFotosPronto||0,new Promise(r=>setTimeout(r,90000))]);}catch(e){} // v2.69: fotos vêm do GitHub/navegador
  d=d||await O.dados();const seq=diaN()*CFG.HORARIOS.length+slot;
- // v1.4 (05/12): só entra o que tem foto. Lacrado: foto do site (parte "Fotos dos lacrados"). Carta: imagem achada na Liga.
+ // v1.4 (05/12): só entra o que tem foto. Lacrado: foto do site (parte "Fotos dos lacrados"). Carta: foto do Gabriel (v3.52).
  const lac=pega(d.lac.filter(l=>O.fotoKey(l.nome)),CFG.N_LACRADOS,seq);
  const roda=(arr,n)=>{if(!arr.length)return[];const st=(seq*n)%arr.length;return arr.slice(st).concat(arr.slice(0,st));};
  const comFoto=async(arr,n)=>{const out=[];if(n<=0)return out;for(const c of roda(arr,n).slice(0,n+8)){if(out.length>=n)break;if(await O.imgCarta(c))out.push(c);}return out;};
- const caras=d.car.filter(c=>c.p>=CFG.CARTA_CARA),baratas=d.car.filter(c=>c.p<CFG.CARTA_CARA);
+ // v3.52: carta só entra com foto do Gabriel (as outras saíram do site até ele fotografar)
+ const prop=[];for(const c of d.car)if(await O.fotoPropria(c).catch(()=>null))prop.push(c);const base=prop;
+ const caras=base.filter(c=>c.p>=CFG.CARTA_CARA),baratas=base.filter(c=>c.p<CFG.CARTA_CARA);
  const cc=await comFoto(caras,CFG.N_CARTAS_CARAS),car=[...cc,...await comFoto(baratas,CFG.N_CARTAS-cc.length)];
- if(!lac.length&&!car.length)throw 'nada com foto pra oferecer (planilha vazia ou Liga fora do ar?)';
+ if(!lac.length&&!car.length)throw 'nada com foto pra oferecer (planilha vazia?)';
  return {lac,car};};
 O.texto=async(slot,sel)=>{
  const {lac,car}=sel||await O.selecao(slot);
@@ -4750,12 +4760,11 @@ const bmpB64=b64=>fetch('data:image/jpeg;base64,'+b64).then(r=>r.blob()).then(cr
 const gmTxt=url=>new Promise((res,rej)=>GM_xmlhttpRequest({method:'GET',url,timeout:30000,onload:r=>r.status===200?res(r.responseText):rej('http '+r.status),onerror:()=>rej('rede'),ontimeout:()=>rej('timeout')}));
 const gmBlob=url=>new Promise((res,rej)=>GM_xmlhttpRequest({method:'GET',url,responseType:'blob',timeout:25000,onload:r=>(r.status===200&&r.response&&r.response.size>1000)?res(r.response):rej('http '+r.status),onerror:()=>rej('rede'),ontimeout:()=>rej('timeout')}));
 const cacheCarta={};
-// imagem da carta pela página dela na Liga (mesmo jeito do leilão)
-O.imgCarta=async c=>{const k=c.carta+'|'+c.cod;if(k in cacheCarta)return cacheCarta[k];let bmp=null;
- try{const h=await gmTxt('https://www.ligapokemon.com.br/?view=cards/card&tipo=1&card='+encodeURIComponent(`${c.carta} (${c.cod})`));
-  const m=h.match(/id="container-zoom"[^>]*background-image:\s*url\(\s*['"]?([^'")]+)/)||h.match(/(\/\/repositorio\.sbrauble\.com\/arquivos\/in\/[^'")\s]+\.(?:jpg|png|webp))/i);
-  if(m)bmp=await createImageBitmap(await gmBlob(m[1].startsWith('//')?'https:'+m[1]:m[1]));}catch(e){ev('imagem da carta '+c.carta+': '+e);}
- if(bmp)cacheCarta[k]=bmp;return bmp;}; // v3.44: falha não fica guardada (com a Liga fora do ar uma vez, a carta sumia das ofertas até recarregar)
+O.fotoPropria=async c=>{const L=W.__leilao;if(!L||!L.fotoPropria)return null;await L.carregarSiteIdx();return L.fotoPropria({carta:c.carta,codigo:c.cod,estado:c.estado,idioma:c.idioma});};
+// v3.52: só a foto do Gabriel (antes vinha da página da carta na Liga)
+O.imgCarta=async c=>{const k=c.carta+'|'+c.cod+'|'+c.estado+'|'+c.idioma;if(k in cacheCarta)return cacheCarta[k];let bmp=null;
+ try{const u=await O.fotoPropria(c);if(u)bmp=await createImageBitmap(await gmBlob(u));}catch(e){ev('foto própria '+c.carta+': '+e);}
+ if(bmp)cacheCarta[k]=bmp;return bmp;}; // v3.44: falha não fica guardada
 const F=(w,s)=>`${w} ${s}px Arial, Helvetica, sans-serif`;
 const rr=(x,X,Y,w,h,r)=>{x.beginPath();x.moveTo(X+r,Y);x.arcTo(X+w,Y,X+w,Y+h,r);x.arcTo(X+w,Y+h,X,Y+h,r);x.arcTo(X,Y+h,X,Y,r);x.arcTo(X,Y,X+w,Y,r);x.closePath();};
 const caber=(x,t,maxW,maxL,sizes,peso)=>{for(const s of sizes){x.font=F(peso,s);const ls=quebra(x,t,maxW);if(ls.length<=maxL)return {s,ls};}
@@ -5490,7 +5499,7 @@ quandoPronto(()=>parte('Atualização',()=>{
 const W=U,RAW='https://raw.githubusercontent.com/gabmaloristore-ops/malori-whatsapp/main/malori-whatsapp-codigo.js',K='malori_atualiza';
 // v2.90: a versão "rodando" vem do próprio cabeçalho (@version) que o carregador 4.0 leu; o número fixo abaixo é só reserva.
 // (10/12: a v2.89 subiu o @version mas esqueceu este número → achava que estava velha e recarregava sem parar.)
-let AQUI='3.51';{const cc=(U.__maloriCarregador||{}).codigo;if(cc&&cc!=='?')AQUI=cc;}
+let AQUI='3.52';{const cc=(U.__maloriCarregador||{}).codigo;if(cc&&cc!=='?')AQUI=cc;}
 const sleep=x=>new Promise(r=>setTimeout(r,x));
 const jg=()=>{try{return JSON.parse(localStorage[K]||'{}')}catch(e){return {}}},js=o=>{try{localStorage[K]=JSON.stringify(o)}catch(e){}};
 const num=v=>String(v||'0').split('.').map(x=>parseInt(x)||0),maior=(a,b)=>{const x=num(a),y=num(b);for(let i=0;i<Math.max(x.length,y.length);i++){if((x[i]||0)!==(y[i]||0))return (x[i]||0)>(y[i]||0);}return false;};
