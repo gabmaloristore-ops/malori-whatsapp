@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         malori TCG · WhatsApp (tudo num script só)
 // @namespace    malori-tcg
-// @version      3.47
+// @version      3.48
 // @description  Todos os scripts do WhatsApp da malori TCG num arquivo só: Núcleo (um por vez, /pausa, /status, /cmd), spoiler + Pix/envio + dados de envio, ajuste Pix/frete, lista de clientes, status na planilha, leilão automático, ofertas do grupo (10h, 15h, 19h), Caça Pokémon e /kdpkm.
 // @match        https://web.whatsapp.com/*
 // @grant        GM_xmlhttpRequest
@@ -25,6 +25,7 @@
 // v2.76 (09/12/2026): abrir conversa — se a busca pelo nome inteiro não acha (emoji, "/" no nome, ex.: "🌊 Mar de Cartas/Grifo Geek", "VIT STORE TCG 💎🔥"), busca pelo pedaço de texto do nome e confere pelo título.
 // v2.75 (09/12/2026): atualização sem o Tampermonkey checar — o script instalado vira um carregador (v3.0) que puxa este arquivo (malori-whatsapp-codigo.js) por @require; com "Recursos externos → Intervalo de atualizações: Sempre" no Tampermonkey, a versão nova entra na próxima recarga.
 // v2.74 (09/12/2026): divulgação — no dia da live, a live passa na frente do leilão; VIT, PJ (2 posts/dia) e Biludo (até 5) recebem live E o outro tema no mesmo dia.
+// v3.48 (22/12/2026): grupo parceiro que muda de nome continua sendo achado (guarda o código do grupo); no menu dá pra escolher o grupo quando não achar.
 // v3.47 (22/12/2026): menu completo: divulgação do dia (liberar, tirar, postar agora), ofertas, cobrança, live, ficha do cliente da conversa aberta e cadastro de cliente; chavinha dos avisos da apostila (Krav Maga); bolinha vermelha quando algo falha; o mouse em cima mostra o comando.
 // v3.46 (22/12/2026): menu na tela: botão 🎴 com chavinhas pra ligar/desligar cada parte, pausar tudo e ver o status (mesmas pausas do /pausa); boas-vindas também pode ser desligada.
 // v3.45 (22/12/2026): tela travada e grupo não encontrado: abre conversa, manda aviso no seu chat e posta texto nos parceiros pelos módulos do WhatsApp (sem busca na tela, vale com a janela escondida); rascunho esquecido e ciclo preso não param mais tudo; o status da planilha diz por que cada grupo falhou.
@@ -174,7 +175,7 @@ const __corpo=function(){
 
 const U=typeof unsafeWindow!=='undefined'?unsafeWindow:window;
 if(U.__maloriTudo)return;
-const TUDO=U.__maloriTudo={versao:((U.__maloriCarregador||{}).codigo)||'3.47',partes:{}};
+const TUDO=U.__maloriTudo={versao:((U.__maloriCarregador||{}).codigo)||'3.48',partes:{}};
 const parte=(nome,fn)=>{try{fn();TUDO.partes[nome]='ok';}catch(e){TUDO.partes[nome]='ERRO: '+e;try{console.error('[malori] parte '+nome+' falhou',e);}catch(x){}}};
 // v2.13: nome que aparece no GRUPO = só o primeiro nome ("Bruna trubby 0770 Ramos" → "Bruna"; "~ João" → "João"; só número → reserva)
 const pNome=(n,reserva)=>{if(n==='Você')return 'Gabriel';const w=String(n||'').replace(/^[~\s]+/,'').split(/\s+/).map(x=>x.replace(/[^\p{L}'-]/gu,'')).find(x=>x.length>=2);return w?w[0].toUpperCase()+w.slice(1).toLowerCase():(reserva||'Alguém');};
@@ -421,6 +422,7 @@ const setSearch=N.setSearch=v=>{const inp=document.querySelector('#side input');
 const mod=n=>{try{return typeof U.require==='function'?U.require(n):null;}catch(e){return null;}};
 const mesmo=(a,b)=>!!a&&!!b&&!!a.id&&!!b.id&&a.id._serialized===b.id._serialized;
 N.chatPor=title=>{try{if(!title)return null;if(title===N.DONO)return N.selfChat();const C=mod('WAWebCollections');if(!C||!C.Chat)return null;
+ {const id=N.fixos&&N.fixos[title],c=id&&C.Chat.getModelsArray().find(x=>x.id&&x.id._serialized===id);if(c&&String(c.formattedTitle||c.name||'').trim()===String(title).trim())return c;} // v3.48: parceiro com código guardado (vale mesmo com dois grupos de nome igual)
  const cs=C.Chat.getModelsArray().filter(c=>c.id&&!/@(newsletter|broadcast)$/.test(c.id._serialized||'')),nm=c=>String(c.formattedTitle||c.name||'').trim(),t=String(title).trim();
  let a=cs.filter(c=>nm(c)===t);if(!a.length&&limpa(t))a=cs.filter(c=>limpa(nm(c))===limpa(t));return a.length===1?a[0]:null;}catch(e){return null;}}; // dois com o mesmo nome: não arrisca
 N.ativo=()=>{try{const C=mod('WAWebCollections'),a=C&&C.Chat&&C.Chat.getModelsArray().find(c=>c.active);if(!a)return null;const h=limpa(header().split('\n')[0]);return h&&limpa(a.formattedTitle||a.name)===h?a:null;}catch(e){return null;}}; // só confia se bate com o topo da conversa
@@ -2619,12 +2621,29 @@ const PARCEIROS = [
   { t: 'MERCADO DO REINO', k: 'mercado do reino', busca: 'reino', pode: 'gl' }]; // v2.89: Kingdom TCG Store (comunidade), 1x/dia, leilão e nosso grupo
 const chaveN = s => String(s || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^\p{L}\p{N} ]/gu, ' ').replace(/\s+/g, ' ').trim();
 // acha o nome atual do grupo pela chave: busca na lista de conversas; se achar mais de um grupo diferente, não arrisca
+// v3.48: cada grupo do WhatsApp tem um código que não muda quando o dono troca o nome. Na 1ª vez que acha o parceiro pelo nome (ou quando você escolhe no menu),
+// guarda o código em localStorage.malori_parc_ids {parceiro: {id, nome, manual, antes}}; daí em diante vale o código, não o nome.
+const PARC_IDS = 'malori_parc_ids';
+L.gruposWA = () => { try { const C = typeof U.require === 'function' && U.require('WAWebCollections'); if (!C || !C.Chat) return [];
+  return C.Chat.getModelsArray().filter(c => /@g\.us$/.test((c.id && c.id._serialized) || '')).map(c => ({ id: c.id._serialized, nome: String(c.formattedTitle || c.name || '').trim(), saiu: !!c.isReadOnly })).filter(g => g.nome); } catch (e) { return []; } };
+const grupoMeu = (p, t) => !p.teste && [GRUPO_LOJA.grupo, 'Trubby x Malori'].some(x => chaveN(x) === chaveN(t)); // "Trubby x Malori" não é o parceiro "Trubby Cards"
+L.parcPorNome = (p, gs) => { const k = chaveN(p.k || p.t), tem = chaveN(p.tem || '').split(' ').filter(Boolean), alvo = chaveN(p.t);
+  const b = gs.filter(g => { const n = chaveN(g.nome); return !grupoMeu(p, g.nome) && n.includes(k) && tem.every(w => n.includes(w)); }); if (p.titulo) { const x = b.filter(g => g.nome === p.titulo.trim()); if (x.length === 1) return x[0]; }
+  if (b.length > 1) { const x = b.filter(g => chaveN(g.nome) === alvo); if (x.length === 1) return x[0]; } return b.length === 1 ? b[0] : null; };
+// grupo do parceiro agora: {id, nome} ou null
+L.parcGrupo = (p, lista) => { const gs = lista || L.gruposWA(), ids = jL(PARC_IDS, {}), v = ids[p.t]; let g = v && gs.find(x => x.id === v.id && !x.saiu);
+  if (g) { if (g.nome !== v.nome) { ids[p.t] = { ...v, nome: g.nome, antes: v.nome }; localStorage[PARC_IDS] = JSON.stringify(ids); L.ev({ tipo: 'PARCEIRO mudou o nome do grupo', grupo: p.t, de: v.nome, para: g.nome }); } return g; }
+  g = L.parcPorNome(p, gs.filter(x => !x.saiu)); if (!g || Object.entries(ids).some(([t, x]) => t !== p.t && x.id === g.id)) return null; // grupo que já é de outro parceiro não serve
+  if (!v || !gs.some(x => x.id === v.id && !x.saiu)) { ids[p.t] = { id: g.id, nome: g.nome }; localStorage[PARC_IDS] = JSON.stringify(ids); L.ev({ tipo: 'PARCEIRO: código do grupo guardado', grupo: p.t, nome: g.nome }); } return g; };
+L.parcAprende = () => { if (Date.now() - (L.parcTs || 0) < 10 * 60000) return; const gs = L.gruposWA(); if (gs.length < 3) return; L.parcTs = Date.now(); for (const p of PARCEIROS) L.parcGrupo(p, gs); };
 L.acharParceiro = async p => {
+  { const g = L.parcGrupo(p); if (g) { if (W.__nucleo) (W.__nucleo.fixos = W.__nucleo.fixos || {})[g.nome] = g.id; return g.nome; } } // v3.48
   // v0.14.17: (1) olha os 2 primeiros títulos da linha (grupo de comunidade mostra o nome da comunidade em cima);
   // (2) "tem": palavra que também tem que estar no nome (ex.: leilao); (3) com mais de um, fica o de nome igual ao cadastrado;
   // (4) a busca usa uma palavra só, sem acento (a busca do WhatsApp não acha "chapeu" em "Chapéu" nem "arx pokemon" em "[ARX] Pokémon").
   const k = chaveN(p.k || p.t), tem = chaveN(p.tem || '').split(' ').filter(Boolean), alvo = chaveN(p.t);
-  const ok = t => { const n = chaveN(t); return n.includes(k) && tem.every(w => n.includes(w)); };
+  const dosOutros = Object.entries(jL(PARC_IDS, {})).filter(([t]) => t !== p.t).map(x => x[1].nome);
+  const ok = t => { const n = chaveN(t); return !grupoMeu(p, t) && !dosOutros.includes(String(t).trim()) && n.includes(k) && tem.every(w => n.includes(w)); };
   const GEN = ['cards', 'card', 'tcg', 'store', 'house', 'de', 'da', 'do', 'pokemon', 'pokemons', 'leilao', 'leiloes', 'cartas', 'grupo', 'hub'], busca = p.busca || k.split(' ').filter(w => !GEN.includes(w)).sort((a, b) => b.length - a.length)[0] || k;
   const setS = v => { if (W.__nucleo && W.__nucleo.setSearch) return W.__nucleo.setSearch(v); const inp = document.querySelector('#side input'); if (!inp) return; Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value').set.call(inp, v); inp.dispatchEvent(new Event('input', { bubbles: true })); };
   // v0.14.19: ignora o seu chat e textos de mensagem (a prévia da última mensagem também tem title; a lista do /divulga tudo tinha os nomes dos grupos)
@@ -2641,7 +2660,7 @@ L.acharParceiro = async p => {
   let ts = escolhe(lista());
   if (ts.length !== 1) { setS(busca); await wait(() => lista().length, 8000); await sleep(800); ts = escolhe(lista()); setS(''); await sleep(600); }
   const curto = t => t.length > 26 ? t.slice(0, 25) + '…' : t;
-  if (!ts.length) throw `não achei grupo com "${k}"${tem.length ? ' + "' + tem.join(' ') + '"' : ''} no nome`;
+  if (!ts.length) throw 'não achei o grupo (mudou de nome?): escolhe ele no menu 🎴 > Divulgação > Grupos. Procurei ' + `grupo com "${k}"${tem.length ? ' + "' + tem.join(' ') + '"' : ''} no nome`;
   if (ts.length > 1) throw `${ts.length} grupos batem: ${ts.map(curto).join(' | ')}`;
   return ts[0];
 };
@@ -2740,7 +2759,7 @@ L.sendTextoPara = async (nome, txt) => {
   return L.sendHere(txt, nome); };
 // v2.69: grupo fechado (só admins mandam) visto pelos módulos, SEM abrir o grupo na tela. true = fechado · false = aberto · null = não sei
 L.fechadoMod = nome => { try { const C = typeof U.require === 'function' && U.require('WAWebCollections'); if (!C || !C.Chat) return null;
-  const cs = C.Chat.getModelsArray().filter(c => /@g\.us$/.test((c.id && c.id._serialized) || '') && (c.formattedTitle || c.name || '').trim() === String(nome).trim()); if (cs.length !== 1) return null;
+  const cs = C.Chat.getModelsArray().filter(c => /@g\.us$/.test((c.id && c.id._serialized) || '') && (c.formattedTitle || c.name || '').trim() === String(nome).trim()); { const x = cs.length > 1 && W.__nucleo && W.__nucleo.chatPor && W.__nucleo.chatPor(nome); if (x) cs.splice(0, cs.length, x); } if (cs.length !== 1) return null;
   const g = cs[0].groupMetadata; if (!g || typeof g.announce !== 'boolean') return null; if (!g.announce) return false;
   const P = g.participants; return !(P && typeof P.iAmAdmin === 'function' && P.iAmAdmin()); } catch (e) { return null; } };
 // v0.14.18: grupo parceiro fechado (só admins mandam) → registra na planilha (aba "Divulgação – fechados", via form)
@@ -2779,6 +2798,7 @@ L.divAtualizar = dv => { let mud = false; dv.plano = dv.plano || {};
   return mud; };
 L.divTick = async () => {
   if (W.__nucleo && W.__nucleo.parado && W.__nucleo.parado('divulga')) return null; // /pausa divulga
+  L.parcAprende();
   const hoje = hojeKey(), agora = Date.now(); let dv = L.divGet();
   if (dv.dia !== hoje) { dv = { dia: hoje, plano: {} }; L.divSet(dv); }
   if (dv.lacDia !== hoje && PARCEIROS.some(p => (p.pode || '').includes('c')) && agora - (L.divLacTent || 0) > 30 * 60000) {
@@ -3981,6 +4001,13 @@ L.mn = {
     dv.plano[g] = { tema, t: Date.now(), ok: now(), forcado: true, g: e.g || g }; L.divSet(dv); L.ev({ tipo: 'MENU: divulgação agora', grupo: g, tema });
     const r = await L.divPostar(g), e2 = (L.divGet().plano || {})[g] || {}; if (e2.feito) return `✅ Postado em ${g}`;
     throw `não consegui postar em ${g} (${e2.desistiu || r || 'erro'})` + (e2.desistiu ? '' : '. Tento de novo sozinho em alguns minutos'); },
+  // ---- grupos dos parceiros ----
+  parceiros: () => { const gs = L.gruposWA(); return PARCEIROS.map(p => { const g = L.parcGrupo(p, gs), v = jL(PARC_IDS, {})[p.t] || {}; return { t: p.t, nome: g ? g.nome : '', antes: g && v.antes ? v.antes : '' }; }); },
+  grupos: t => { const ws = chaveN(t).split(' ').filter(w => w.length > 2 && !/^(tcg|cards?|store|house|pokemons?|leilao|leiloes|cartas|grupo|chat|hub)$/.test(w)), usado = Object.entries(jL(PARC_IDS, {}));
+    return L.gruposWA().filter(g => !g.saiu && ![GRUPO_LOJA.grupo, DIV_TESTE.t].some(x => chaveN(x) === chaveN(g.nome))).map(g => ({ ...g, de: (usado.find(([k, x]) => k !== t && x.id === g.id) || [''])[0], perto: ws.filter(w => chaveN(g.nome).includes(w)).length })).sort((a, b) => b.perto - a.perto || a.nome.localeCompare(b.nome)); },
+  acha: (nome, q) => chaveN(q).split(' ').every(w => chaveN(nome).includes(w)),
+  ligaGrupo: (t, id) => { const g = L.gruposWA().find(x => x.id === id); if (!PARCEIROS.some(p => p.t === t) || !g) throw 'esse grupo não está mais na lista'; const ids = jL(PARC_IDS, {}), o = Object.entries(ids).find(([k, x]) => k !== t && x.id === id); if (o) throw `esse grupo já está ligado a ${o[0]}`;
+    ids[t] = { id, nome: g.nome, manual: true }; localStorage[PARC_IDS] = JSON.stringify(ids); L.ev({ tipo: 'MENU: grupo do parceiro escolhido', grupo: t, nome: g.nome }); return `✅ ${t} agora é o grupo "${g.nome}". Se mudar de nome de novo, eu continuo achando.`; },
   // ---- cobrança dos leilões ----
   cobAbertos: async () => { const o = {}; for (const x of await L.cobrancaDados()) if (x.aberto) (o[x.quem] = o[x.quem] || []).push(x);
     return Object.entries(o).map(([quem, xs]) => ({ quem, total: Math.round(xs.reduce((s, x) => s + x.falta, 0) * 100) / 100, cartas: xs.map(x => `${x.carta} (${brl(x.falta)})`) })).sort((a, b) => b.total - a.total); },
@@ -5138,7 +5165,7 @@ const host=el('div','position:fixed;left:0;top:0;width:0;height:0;z-index:214748
 const R=host.attachShadow({mode:'open'});M.raiz=R;
 // o que se digita, cola ou clica no menu não chega nos atalhos do WhatsApp
 for(const t of ['keydown','keyup','keypress','paste','copy','cut','beforeinput','input','focusin','click','mousedown','mouseup','pointerdown','pointerup','wheel'])host.addEventListener(t,e=>e.stopPropagation());
-for(const t of ['keydown','keyup','keypress','paste','copy','cut'])W.addEventListener(t,e=>{if(!e.composedPath().includes(host))return;e.stopImmediatePropagation();if(t==='keydown'&&e.key==='Escape')M.tela==='inicio'?M.abrir(false):M.ir('inicio');},true);
+for(const t of ['keydown','keyup','keypress','paste','copy','cut'])W.addEventListener(t,e=>{if(!e.composedPath().includes(host))return;e.stopImmediatePropagation();if(t==='keydown'&&e.key==='Escape')M.tela==='inicio'?M.abrir(false):atras();},true);
 const FONTE='font-family:Segoe UI,Helvetica,Arial,sans-serif;',CINZA='#2a3942',VERDE='#00a884',VERM='#f15c6d';
 const BTN=FONTE+'border:0;border-radius:8px;padding:8px 10px;font-size:13px;cursor:pointer;color:#e9edef;background:'+CINZA+';flex:1 1 auto;white-space:nowrap;';
 const CARD='background:#202c33;border-radius:8px;padding:9px 10px;font-size:13px;line-height:1.45;margin-bottom:8px;overflow-wrap:anywhere;',FRACO='font-size:12px;color:#8696a0;line-height:1.35;';
@@ -5169,7 +5196,7 @@ const linha=(...bs)=>{const d=el('div','display:flex;flex-wrap:wrap;gap:6px;marg
 const titulo=t=>el('div','font-size:12px;color:'+VERDE+';margin:10px 0 2px',t);
 const bloco=(t,css)=>el('div',CARD+'white-space:pre-line;'+(css||''),t);
 const topo=el('div','display:flex;align-items:center;gap:6px;margin-bottom:8px'),volta=el('button',FONTE+'border:0;background:none;color:#aebac1;font-size:18px;cursor:pointer;padding:4px 8px 4px 0','←'),nomeTela=el('strong','font-size:15px;flex:1;min-width:0'),fecha=el('button',FONTE+'border:0;background:none;color:#aebac1;font-size:18px;cursor:pointer;padding:4px 8px','✕');
-volta.setAttribute('aria-label','Voltar');volta.onclick=()=>M.ir('inicio');fecha.setAttribute('aria-label','Fechar menu');fecha.onclick=()=>M.abrir(false);topo.append(volta,nomeTela,fecha);
+volta.setAttribute('aria-label','Voltar');const atras=()=>M.ir(M.tela==='escolhe'?'grupos':M.tela==='grupos'?'divulga':'inicio');volta.onclick=atras;fecha.setAttribute('aria-label','Fechar menu');fecha.onclick=()=>M.abrir(false);topo.append(volta,nomeTela,fecha);
 const aviso=el('div',CARD+'display:none;white-space:pre-line;border-left:3px solid '+VERDE);aviso.setAttribute('role','status');
 const ini=el('div'),corpo=el('div');caixa.append(topo,aviso,ini,corpo);
 const diz=(t,tipo)=>{aviso.textContent=t||'';aviso.style.display=t?'block':'none';aviso.style.borderLeftColor=tipo==='erro'?VERM:tipo==='espera'?'#ffb02e':VERDE;if(t)caixa.scrollTop=0;lugar();};
@@ -5235,6 +5262,7 @@ TELAS.divulga=['Divulgação de hoje',()=>{const l=L().mn,its=l.div(),EST={feito
  c.append(bloco((its.length?`✅ ${n('feito')} de ${its.length} postados`+(n('falhou')?` · ❌ ${n('falhou')} falharam`:'')+(n('previa')?`\n⏳ ${n('previa')} esperando (liberam sozinhos 30 min depois da prévia)`:''):'Nada planejado pra hoje ainda.')+(N().parado('divulga')?'\n⏸️ A divulgação está desligada no menu.':'')));
  const fim=()=>M.ir('divulga',true);
  if(n('previa'))c.append(linha(botao('Liberar todos',async()=>{await M.faz('Liberando',async()=>l.divOkTudo(),{usaR:true});fim();},{cor:'verde',cmd:'/divulga ok'})));
+ {const ng=l.parceiros().filter(x=>!x.nome).length;c.append(linha(botao(ng?`Grupos: ${ng} não encontrado${ng>1?'s':''}`:'Grupos: todos encontrados',()=>M.ir('grupos'),{cor:ng?'verm':'',cmd:'/parceiros'})));}
  for(const x of its){const d=el('div',CARD),nm=el('div','display:flex;justify-content:space-between;gap:8px');nm.append(el('strong','min-width:0',x.g),el('span','flex:none;color:#aebac1',x.ico+' '+x.tema));
   d.append(nm,el('div',FRACO+(x.st==='falhou'?'color:'+VERM:''),EST[x.st][0]+' '+EST[x.st][1]+(x.st==='feito'||x.st==='liberado'?' '+x.hora:x.st==='previa'?' · '+x.hora:'')+(x.motivo?': '+x.motivo:'')+(x.erros&&x.st!=='falhou'?` · ${x.erros} tentativa${x.erros>1?'s':''} sem sucesso`:'')));
   const ag=()=>{let p;try{if(N().parado('divulga'))throw 'A divulgação está desligada. Liga no começo do menu primeiro.';p=l.divPreve(x.g);}catch(e){return diz('⚠️ '+erroTxt(e),'erro');}
@@ -5242,7 +5270,7 @@ TELAS.divulga=['Divulgação de hoje',()=>{const l=L().mn,its=l.div(),EST={feito
   const nc=x.g.replace(/[^\p{L}\p{N} ]/gu,'').trim().toLowerCase(),tira=()=>M.faz('Tirando',async()=>l.divTira(x.g),{usaR:true}).then(fim),ok=()=>M.faz('Liberando',async()=>l.divOk(x.g),{usaR:true}).then(fim);
   if(x.st==='previa')d.append(linha(botao('Liberar',ok,{cor:'verde',cmd:`/divulga ${nc} ok`}),botao('Postar agora',ag),botao('Tirar',tira,{cmd:`/divulga ${nc} cancelar`})));
   if(x.st==='liberado')d.append(linha(botao('Postar agora',ag),botao('Tirar',tira,{cmd:`/divulga ${nc} cancelar`})));
-  if(x.st==='falhou')d.append(linha(botao('Tentar de novo agora',ag,{cor:'verde'})));
+  if(x.st==='falhou')d.append(linha(botao('Tentar de novo agora',ag,{cor:'verde'}),botao('Escolher o grupo',()=>{M.alvo=x.g.replace(/ \((2º post|extra [^)]*)\)$/,'');M.ir('escolhe');})));
   if(x.st==='tirado')d.append(linha(botao('Pôr de volta',ok,{cmd:`/divulga ${nc} ok`})));
   c.append(d);}
  const fora=l.divSemPost();if(fora.length&&its.length)c.append(el('div',FRACO+'margin:4px 0 8px','Sem post hoje (dia ou horário do grupo): '+fora.join(', ')+'.'));
@@ -5252,6 +5280,14 @@ TELAS.divulga=['Divulgação de hoje',()=>{const l=L().mn,its=l.div(),EST={feito
   botao('Refazer plano',()=>M.faz('Refazendo',div('/divulga refazer'),{quieto:true}).then(fim),{cmd:'/divulga refazer'}),
   botao('Cancelar hoje',()=>confirma(c,'Cancelar o resto da divulgação de hoje?','Cancelar',()=>M.faz('Cancelando',div('/divulga cancelar'),{quieto:true}).then(fim)),{cor:'verm',cmd:'/divulga cancelar'})));
  corpo.replaceChildren(c);}];
+TELAS.grupos=['Grupos parceiros',()=>{const c=el('div'),ps=L().mn.parceiros().sort((a,b)=>!!a.nome-!!b.nome);
+ c.append(el('div',FRACO+'margin-bottom:8px','Cada parceiro fica ligado ao grupo dele. Se o dono trocar o nome, eu continuo achando. Se aparecer ❌, escolhe o grupo uma vez.'));
+ for(const p of ps){const d=el('div',CARD);d.append(el('strong','',(p.nome?'✅ ':'❌ ')+p.t),el('div',FRACO+(p.nome?'':'color:'+VERM),p.nome?'Grupo: '+p.nome+(p.antes?' (antes: '+p.antes+')':''):'Não encontrei esse grupo no seu WhatsApp'),linha(botao(p.nome?'Trocar grupo':'Escolher o grupo',()=>{M.alvo=p.t;M.ir('escolhe');},p.nome?{}:{cor:'verde'})));c.append(d);}
+ corpo.replaceChildren(c);}];
+TELAS.escolhe=['Escolher o grupo',()=>{const l=L().mn,t=M.alvo,gs=l.grupos(t),c=el('div'),ls=el('div'),[w,q]=entrada('Procurar pelo nome','text');c.append(bloco(`Qual é o grupo de "${t}" hoje?`),w,ls);
+ const lista=()=>{const v=q.value.trim(),a=(v?gs.filter(g=>l.acha(g.nome,v)):gs).slice(0,40);ls.replaceChildren();if(!a.length)ls.append(el('div',FRACO,'Nenhum grupo com esse nome. Se você saiu dele, precisa entrar de novo.'));
+  for(const g of a){const b=botao(g.nome+(g.de?' · já é de '+g.de:''),()=>confirma(d,`Ligar "${t}" ao grupo "${g.nome}"? A divulgação dele passa a sair aí.`,'É esse',async()=>{const r=await M.faz('Salvando',async()=>l.ligaGrupo(t,g.id),{solto:true,usaR:true});if(r)M.ir('grupos',true);}),{css:'width:100%;text-align:left;white-space:normal;overflow-wrap:anywhere;'}),d=el('div','margin-bottom:6px');b.disabled=!!g.de;if(g.de)b.style.opacity='.5';d.append(b);ls.append(d);}lugar();};
+ q.addEventListener('input',lista);corpo.replaceChildren(c);lista();}];
 TELAS.oferta=['Ofertas do grupo',()=>{const o=O();if(!o||!o.plano){corpo.replaceChildren(bloco('As ofertas não carregaram.'));return;}const c=el('div');
  c.append(bloco('Hoje:\n'+o.plano().map(x=>`${x.st.ok?'✅':x.st.pulado?'⏭️':x.st.erros?'⚠️':'⏳'} ${x.id}: ${x.st.ok?'postada '+x.st.ok:x.st.pulado?'pulada ('+x.st.pulado+')':hm(x.t)}${x.todos?' · com @todos':''}`).join('\n')+(N().parado('oferta')?'\n⏸️ As ofertas estão desligadas no menu.':'')));
  const area=el('div'),manda=todos=>()=>{if(N().parado('oferta'))return diz('⚠️ As ofertas estão desligadas. Liga no começo do menu primeiro.','erro');confirma(area,'Postar as ofertas no grupo da loja agora'+(todos?', marcando todo mundo':'')+'?','Postar agora',()=>M.faz('Postando as ofertas',()=>comando(todos?'/oferta todos':'/oferta agora',()=>O().cmdTick())).then(r=>{if(r&&M.tela==='oferta')M.ir('oferta',true);}));};
@@ -5362,7 +5398,7 @@ quandoPronto(()=>parte('Atualização',()=>{
 const W=U,RAW='https://raw.githubusercontent.com/gabmaloristore-ops/malori-whatsapp/main/malori-whatsapp-codigo.js',K='malori_atualiza';
 // v2.90: a versão "rodando" vem do próprio cabeçalho (@version) que o carregador 4.0 leu; o número fixo abaixo é só reserva.
 // (10/12: a v2.89 subiu o @version mas esqueceu este número → achava que estava velha e recarregava sem parar.)
-let AQUI='3.47';{const cc=(U.__maloriCarregador||{}).codigo;if(cc&&cc!=='?')AQUI=cc;}
+let AQUI='3.48';{const cc=(U.__maloriCarregador||{}).codigo;if(cc&&cc!=='?')AQUI=cc;}
 const sleep=x=>new Promise(r=>setTimeout(r,x));
 const jg=()=>{try{return JSON.parse(localStorage[K]||'{}')}catch(e){return {}}},js=o=>{try{localStorage[K]=JSON.stringify(o)}catch(e){}};
 const num=v=>String(v||'0').split('.').map(x=>parseInt(x)||0),maior=(a,b)=>{const x=num(a),y=num(b);for(let i=0;i<Math.max(x.length,y.length);i++){if((x[i]||0)!==(y[i]||0))return (x[i]||0)>(y[i]||0);}return false;};
