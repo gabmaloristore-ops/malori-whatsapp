@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         malori TCG · WhatsApp (tudo num script só)
 // @namespace    malori-tcg
-// @version      3.46
+// @version      3.47
 // @description  Todos os scripts do WhatsApp da malori TCG num arquivo só: Núcleo (um por vez, /pausa, /status, /cmd), spoiler + Pix/envio + dados de envio, ajuste Pix/frete, lista de clientes, status na planilha, leilão automático, ofertas do grupo (10h, 15h, 19h), Caça Pokémon e /kdpkm.
 // @match        https://web.whatsapp.com/*
 // @grant        GM_xmlhttpRequest
@@ -25,6 +25,7 @@
 // v2.76 (09/12/2026): abrir conversa — se a busca pelo nome inteiro não acha (emoji, "/" no nome, ex.: "🌊 Mar de Cartas/Grifo Geek", "VIT STORE TCG 💎🔥"), busca pelo pedaço de texto do nome e confere pelo título.
 // v2.75 (09/12/2026): atualização sem o Tampermonkey checar — o script instalado vira um carregador (v3.0) que puxa este arquivo (malori-whatsapp-codigo.js) por @require; com "Recursos externos → Intervalo de atualizações: Sempre" no Tampermonkey, a versão nova entra na próxima recarga.
 // v2.74 (09/12/2026): divulgação — no dia da live, a live passa na frente do leilão; VIT, PJ (2 posts/dia) e Biludo (até 5) recebem live E o outro tema no mesmo dia.
+// v3.47 (22/12/2026): menu completo: divulgação do dia (liberar, tirar, postar agora), ofertas, cobrança, live, ficha do cliente da conversa aberta e cadastro de cliente; chavinha dos avisos da apostila (Krav Maga); bolinha vermelha quando algo falha; o mouse em cima mostra o comando.
 // v3.46 (22/12/2026): menu na tela: botão 🎴 com chavinhas pra ligar/desligar cada parte, pausar tudo e ver o status (mesmas pausas do /pausa); boas-vindas também pode ser desligada.
 // v3.45 (22/12/2026): tela travada e grupo não encontrado: abre conversa, manda aviso no seu chat e posta texto nos parceiros pelos módulos do WhatsApp (sem busca na tela, vale com a janela escondida); rascunho esquecido e ciclo preso não param mais tudo; o status da planilha diz por que cada grupo falhou.
 // v3.44 (22/12/2026): correção de bugs: pedidos de Pix/frete da v3.04 que nunca eram reconhecidos, cobrança indo pra conversa parecida ou repetida, celular lido como CPF, CEP com ponto, post de parceiro sumindo no fim do horário, itens perdidos na fila da planilha.
@@ -173,7 +174,7 @@ const __corpo=function(){
 
 const U=typeof unsafeWindow!=='undefined'?unsafeWindow:window;
 if(U.__maloriTudo)return;
-const TUDO=U.__maloriTudo={versao:((U.__maloriCarregador||{}).codigo)||'3.46',partes:{}};
+const TUDO=U.__maloriTudo={versao:((U.__maloriCarregador||{}).codigo)||'3.47',partes:{}};
 const parte=(nome,fn)=>{try{fn();TUDO.partes[nome]='ok';}catch(e){TUDO.partes[nome]='ERRO: '+e;try{console.error('[malori] parte '+nome+' falhou',e);}catch(x){}}};
 // v2.13: nome que aparece no GRUPO = só o primeiro nome ("Bruna trubby 0770 Ramos" → "Bruna"; "~ João" → "João"; só número → reserva)
 const pNome=(n,reserva)=>{if(n==='Você')return 'Gabriel';const w=String(n||'').replace(/^[~\s]+/,'').split(/\s+/).map(x=>x.replace(/[^\p{L}'-]/gu,'')).find(x=>x.length>=2);return w?w[0].toUpperCase()+w.slice(1).toLowerCase():(reserva||'Alguém');};
@@ -336,7 +337,7 @@ const ms=W.__ms=W.__ms||{};
 ms.__nucleo=true;
 const PRIO={nucleo:0,leilao:1,spoiler:2,pix:3,kdpkm:4,caca:4};
 const MAXMIN={nucleo:15,leilao:90,spoiler:10,pix:5,kdpkm:8,caca:12};
-const NOME={nucleo:'núcleo',leilao:'leilão',sorteio:'sorteio automático do leilão',spoiler:'spoiler',pix:'Pix/envio',kdpkm:'jogo /kdpkm',liga:'/liga nos grupos',caca:'Caça Pokémon',divulga:'divulgação nos parceiros',oferta:'ofertas do grupo',boasvindas:'boas-vindas'};
+const NOME={nucleo:'núcleo',leilao:'leilão',sorteio:'sorteio automático do leilão',spoiler:'spoiler',pix:'Pix/envio',kdpkm:'jogo /kdpkm',liga:'/liga nos grupos',caca:'Caça Pokémon',divulga:'divulgação nos parceiros',oferta:'ofertas do grupo',boasvindas:'boas-vindas',avisos:'avisos da apostila (Krav Maga)'};
 const DESEJO_MS=45000; // quem pediu a tela e não conseguiu fica na fila por 45 s (renova a cada tentativa)
 const agora=()=>Date.now();
 const sleep=x=>new Promise(r=>setTimeout(r,x));
@@ -359,8 +360,8 @@ const naFrente=(dono,prio)=>{const t=agora();for(const d of Object.keys(N.desejo
 N.pausa=()=>{const p=jget('malori_nucleo_pausa',null);if(p&&p.ate>agora())return p;if(p)localStorage.removeItem('malori_nucleo_pausa');return null;};
 N.pausado=()=>!!N.pausa();
 // v1.2: pausa por parte. {dono:{desde,ate(null = até /volta),via}}
-const ALIAS={boasvindas:'boasvindas',liga:'liga',leilao:'leilao',leiloes:'leilao',divulga:'divulga',divulgacao:'divulga',parceiros:'divulga',oferta:'oferta',ofertas:'oferta',spoiler:'spoiler',pix:'pix',envio:'pix',auto:'sorteio',sorteio:'sorteio',sorteioauto:'sorteio',leilaoauto:'sorteio',automatico:'sorteio',caca:'caca',cacapokemon:'caca',kdpkm:'kdpkm',jogo:'kdpkm',quemeessepokemon:'kdpkm'};
-N.PARTES=['leilao','sorteio','divulga','oferta','spoiler','pix','caca','kdpkm','liga','boasvindas'];
+const ALIAS={avisos:'avisos',apostila:'avisos',krav:'avisos',kravmaga:'avisos',boasvindas:'boasvindas',liga:'liga',leilao:'leilao',leiloes:'leilao',divulga:'divulga',divulgacao:'divulga',parceiros:'divulga',oferta:'oferta',ofertas:'oferta',spoiler:'spoiler',pix:'pix',envio:'pix',auto:'sorteio',sorteio:'sorteio',sorteioauto:'sorteio',leilaoauto:'sorteio',automatico:'sorteio',caca:'caca',cacapokemon:'caca',kdpkm:'kdpkm',jogo:'kdpkm',quemeessepokemon:'kdpkm'};
+N.PARTES=['leilao','sorteio','divulga','oferta','spoiler','pix','caca','kdpkm','liga','boasvindas','avisos'];
 N.parteDe=t=>ALIAS[String(t||'').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g,'').replace(/[^a-z]/g,'')]||null;
 N.pausas=()=>{const p=jget('malori_nucleo_pausas',{}),o={};let mudou=false;for(const d in p){if(p[d]&&(p[d].ate==null||p[d].ate>agora()))o[d]=p[d];else mudou=true;}if(mudou)jset('malori_nucleo_pausas',o);return o;};
 N.parado=d=>!!N.pausas()[d];
@@ -479,7 +480,8 @@ N.colarEnviar=async(txt,opt={})=>{
  if(!certo())throw 'chat mudou';
  const b=document.querySelector('footer [aria-label="Enviar"]');if(!b)throw 'sem botao enviar';(b.closest('button,[role=button]')||b).click();await sleep(1500);return true;};
 // manda no seu chat e volta pro grupo (quem chama precisa estar com a trava)
-N.pvMod=async txt=>{const c=N.selfChat(),H=U.__hidetag;if(!c||!H||!H.mandar||!H.ok())return false;try{const r=await H.mandar(c,H.fim(txt));return !!(r&&r.messageSendResult==='OK');}catch(e){N.ev('PV pelos módulos falhou: '+e);return false;}};
+N.captura=null; // v3.47: o menu mostra no painel a resposta da ação que ele pediu (so=true: não manda pro seu chat)
+N.pvMod=async txt=>{const cap=N.captura;if(cap){cap.txts.push(String(txt));if(cap.so)return true;}const c=N.selfChat(),H=U.__hidetag;if(!c||!H||!H.mandar||!H.ok())return false;try{const r=await H.mandar(c,H.fim(txt));return !!(r&&r.messageSendResult==='OK');}catch(e){N.ev('PV pelos módulos falhou: '+e);return false;}};
 N.pv=async txt=>{if(await N.pvMod(txt))return true; // v3.45: aviso no seu chat sem mexer na tela
  try{if(!await N.abrirSelf())return false;await N.colarEnviar(txt,{self:true});return true;}
  catch(e){N.ev('PV falhou: '+e);return false;}
@@ -514,7 +516,10 @@ N.selfMsgs=min=>{try{const c=N.selfChat();if(!c||!c.msgs)return [];const de=agor
  return c.msgs.getModelsArray().filter(m=>m.id&&m.id.fromMe&&m.type==='chat'&&m.t*1000>=de).map(m=>({id:String(m.id.id||m.id._serialized),raw:String(m.body||''),t:m.t*1000,txt:String(m.body||'').replace(/\s+/g,' ').trim()})).filter(m=>m.txt).sort((a,b)=>a.t-b.t);}catch(e){return [];}};
 N.hhmm=t=>{const d=new Date(t);return String(d.getHours()).padStart(2,'0')+':'+String(d.getMinutes()).padStart(2,'0');};
 N.previaMod=()=>{const m=N.selfMsgs(10).pop();return m&&!m.txt.includes('🤖')?[m.txt,N.hhmm(m.t)]:[];};
-N.previaSelf=()=>{const row=[...document.querySelectorAll('#pane-side [role=row]')].find(N.ehSelfRow);if(!row)return N.previaMod();
+// v3.47: o menu roda um comando do chat por dentro. Só o trecho que lê o comando enxerga ele, e a marca de "comando já feito" do chat volta como estava
+N.injeta=(cmd,fn)=>{const ks=['malori_divcmd_ult','malori_live_cmdult','malori_ofertas_cmdult'],a=ks.map(k=>localStorage.getItem(k));N.inj=[cmd,'99:'+(10+Math.floor(Math.random()*90))];
+ try{return fn();}finally{N.inj=null;ks.forEach((k,i)=>a[i]==null?localStorage.removeItem(k):localStorage.setItem(k,a[i]));}};
+N.previaSelf=()=>{if(N.inj)return N.inj.slice();const row=[...document.querySelectorAll('#pane-side [role=row]')].find(N.ehSelfRow);if(!row)return N.previaMod();
  return [...[...row.querySelectorAll('span[title]')].map(s=>s.getAttribute('title')||''),...row.innerText.split('\n')].map(t=>t.replace(/^\s*Você:\s*/i,'').trim()).filter(Boolean);};
 // minutos da pausa: "/pausa" = 60 · "/pausa 30" ou "30min" = 30 · "/pausa 2h" = 120 (1 min a 24 h)
 N.minPausa=c=>{const m=nrm(c).trim().match(/^\/pausa(?:\s+(\d+(?:[.,]\d+)?)\s*(min|minutos?|m|h|horas?)?)?$/);if(!m)return null;if(!m[1])return 60;
@@ -556,7 +561,7 @@ N.textoCmds=()=>['🤖 *Comandos dos scripts*','',
  '• /status · como estão os scripts',
  '• /pausa · /pausa 30min · /pausa 2h · pausa tudo (padrão 1 h)',
  '• /pausa caca · /pausa leilao 2h · para só uma parte (sem tempo = até /volta dela)',
- '   partes: leilao, sorteio (só o leilão automático: não sorteia leilão novo), divulga, oferta, spoiler, pix, caca, kdpkm, liga, boasvindas',
+ '   partes: leilao, sorteio (só o leilão automático: não sorteia leilão novo), divulga, oferta, spoiler, pix, caca, kdpkm, liga, boasvindas, avisos (Krav Maga)',
  '   no PC dá pra clicar: botão 🎴 na tela do WhatsApp Web',
  '• /volta caca · religa só essa parte',
  '• /volta · religa tudo',
@@ -2049,7 +2054,7 @@ const reOk = () => new RegExp(`^\\s*/ok\\s*#?${L.cfg().n}\\s*$`, 'i');
 const ehSelfRow = r => { const t = r.querySelector('span[title]')?.getAttribute('title') || ''; return (t === 'Gabriel Malanzuk' || t.startsWith('Gabriel Malanzuk ')) && /\(voc[eê]\)/i.test(t + ' ' + r.innerText); };
 const rowTime = r => { const p = r.querySelector('[data-pre-plain-text]')?.getAttribute('data-pre-plain-text') || ''; const m = p.match(/\[(\d{1,2}):(\d{2}), (\d{2})\/(\d{2})\/(\d{4})\]/); return m ? new Date(+m[5], +m[4] - 1, +m[3], +m[1], +m[2]).getTime() : null; };
 // textos que aparecem na prévia do seu chat na lista de conversas (título dos spans + linhas, sem "Você:")
-L.previaSelf = () => { const row = [...document.querySelectorAll('#pane-side [role=row]')].find(ehSelfRow); if (!row) return W.__nucleo && W.__nucleo.previaMod ? W.__nucleo.previaMod() : []; // v3.37
+L.previaSelf = () => { if (W.__nucleo && W.__nucleo.inj) return W.__nucleo.inj.slice(); const row = [...document.querySelectorAll('#pane-side [role=row]')].find(ehSelfRow); if (!row) return W.__nucleo && W.__nucleo.previaMod ? W.__nucleo.previaMod() : []; // v3.37
   return [...[...row.querySelectorAll('span[title]')].map(sp => sp.getAttribute('title') || ''), ...row.innerText.split('\n')].map(t => t.replace(/^\s*Você:\s*/i, '').trim()).filter(Boolean); };
 // procura o "/ok N" na prévia do seu chat (lista de conversas) e, se o seu chat estiver aberto, nas mensagens (só as mandadas depois do pedido)
 L.achouOk = () => {
@@ -3941,6 +3946,90 @@ L.guardadoTick = async () => {
       const num = await H.pvNumero(c.zap, g.txt); L.ev({ tipo: 'GUARDADO enviado', cli: c.apelido });
       await L.pv(`🤖 Mandei pro ${c.apelido} (${num || c.zap}) o que está guardado ✅\n` + g.itens.map(x => '• ' + x).join('\n') + (g.total ? '\nTotal: ' + sfBrl(g.total) : '')); return 'guardado: enviado';
     } catch (x) { await L.pv('🤖 Guardado: ' + x); return 'guardado: erro'; } }); };
+// ===== v3.47 (22/12/2026): o que o menu 🎴 usa (a tela dele fica na parte "Menu na tela") =====
+// Nada aqui manda mensagem sozinho: quem manda é o clique de confirmação no menu.
+const mnPlano = () => { const dv = L.divGet(); if (dv.dia !== hojeKey()) throw 'o plano de hoje ainda não foi montado'; dv.plano = dv.plano || {}; return dv; };
+const mnParc = (g, e) => parceiroDe((e && e.g) || g) || { t: (e && e.g) || g };
+const mnK8 = z => { const A = W.__auto; return (A && A.key && A.key(z)) || ''; };
+const mnLimpa = x => String(x == null ? '' : x).replace(/[|\n]/g, '/').trim();
+L.mn = {
+  brl, hm,
+  // ---- divulgação do dia ----
+  div: () => { const dv = L.divGet(), P = dv.dia === hojeKey() ? dv.plano || {} : {};
+    return Object.keys(P).sort((a, b) => (P[a].t || 0) - (P[b].t || 0)).map(g => { const e = P[g], tirado = e.desistiu === 'cancelado por você';
+      return { g, tema: TEMA_NOME[e.tema] || '', ico: TEMA_ICO[e.tema] || '', st: e.feito ? 'feito' : tirado ? 'tirado' : e.desistiu ? 'falhou' : e.ok ? 'liberado' : 'previa',
+        hora: e.feito ? String(e.feito).split(' ').pop().slice(0, 5) : e.t ? hm(e.t) : '', motivo: tirado ? '' : e.desistiu || '', erros: e.feito ? 0 : e.erros || 0 }; }); },
+  divSemPost: () => { const dv = L.divGet(), P = dv.dia === hojeKey() ? dv.plano || {} : {}; return PARCEIROS.filter(p => !P[p.t]).map(p => p.t); },
+  // libera um post (ou devolve pro plano um que você tirou)
+  divOk: g => { const dv = mnPlano(); let e = dv.plano[g]; if (!e) throw g + ' saiu do plano de hoje'; if (e.feito) throw g + ' já recebeu o post de hoje';
+    if (e.desistiu) { delete dv.plano[g]; L.divAtualizar(dv); e = dv.plano[g]; if (!e) { L.divSet(dv); throw `${g} não tem mais post possível hoje (dia, horário ou tema)`; } }
+    if (!e.ok) { e.ok = now(); mnRemarca(g, e, dv); } L.divSet(dv); L.ev({ tipo: 'MENU: divulgação liberada', grupo: g }); return `${g} liberado: ${TEMA_NOME[e.tema]} às ${hm(e.t)}`; },
+  divOkTudo: () => { const dv = mnPlano(); let n = 0; for (const g in dv.plano) { const e = dv.plano[g]; if (e.ok || e.feito || e.desistiu) continue; e.ok = now(); mnRemarca(g, e, dv); n++; }
+    L.divSet(dv); L.ev({ tipo: 'MENU: divulgação liberada', grupos: n }); return n ? `${n} post${n > 1 ? 's' : ''} liberado${n > 1 ? 's' : ''}` : 'Não tinha nada esperando'; },
+  divTira: g => { const dv = mnPlano(), e = dv.plano[g]; if (!e) throw g + ' saiu do plano de hoje'; if (e.feito) throw g + ' já recebeu o post de hoje';
+    e.ok = false; e.desistiu = 'cancelado por você'; L.divSet(dv); L.ev({ tipo: 'MENU: divulgação tirada', grupo: g }); return g + ' fora da divulgação de hoje'; },
+  // o que vai sair e as regras do grupo que seriam furadas se postar agora
+  divPreve: g => { const dv = mnPlano(), e = dv.plano[g]; if (!e) throw g + ' saiu do plano de hoje'; if (e.feito) throw g + ' já recebeu o post de hoje';
+    const p = mnParc(g, e), tema = TEMA_NOME[e.tema] ? e.tema : (L.divOpcao(p, dv) || {}).tema; if (!tema) throw `${g} não tem tema possível agora`;
+    const falta = L.divTemaExiste(tema, dv, p); if (falta) throw falta;
+    const h = new Date().getHours() + new Date().getMinutes() / 60, av = [];
+    if (!(p.pode || '').includes(LETRA[tema])) av.push('esse grupo não libera ' + TEMA_NOME[tema].toLowerCase());
+    if (p.dias && !p.dias.includes(new Date().getDay())) av.push('esse grupo não aceita post hoje');
+    if (h < (p.de || 0) || h > (p.ate || 24)) av.push(`o horário desse grupo é das ${p.de || 10}h às ${String(p.ate || 21.5).replace('.5', 'h30')}${p.ate ? 'h' : ''}`);
+    return { tema, nome: TEMA_NOME[tema], avisos: av, texto: tema === 'leilao' ? L.divTexto() : L.divTextoDe(tema, dv, p) }; },
+  divJa: async (g, tema) => { const dv = mnPlano(), e = dv.plano[g] || {}; if (e.feito) throw g + ' já recebeu o post de hoje';
+    dv.plano[g] = { tema, t: Date.now(), ok: now(), forcado: true, g: e.g || g }; L.divSet(dv); L.ev({ tipo: 'MENU: divulgação agora', grupo: g, tema });
+    const r = await L.divPostar(g), e2 = (L.divGet().plano || {})[g] || {}; if (e2.feito) return `✅ Postado em ${g}`;
+    throw `não consegui postar em ${g} (${e2.desistiu || r || 'erro'})` + (e2.desistiu ? '' : '. Tento de novo sozinho em alguns minutos'); },
+  // ---- cobrança dos leilões ----
+  cobAbertos: async () => { const o = {}; for (const x of await L.cobrancaDados()) if (x.aberto) (o[x.quem] = o[x.quem] || []).push(x);
+    return Object.entries(o).map(([quem, xs]) => ({ quem, total: Math.round(xs.reduce((s, x) => s + x.falta, 0) * 100) / 100, cartas: xs.map(x => `${x.carta} (${brl(x.falta)})`) })).sort((a, b) => b.total - a.total); },
+  cobPrevia: async quem => { await L.lock(() => L.cobrarComando(quem)); const pe = jL(COBRAR_ENV, null); if (!pe || pe.lista.length !== 1 || pe.lista[0].quem !== quem) return null; return { ts: pe.ts, texto: pe.lista[0].txt }; },
+  cobManda: (quem, ts) => { const pe = jL(COBRAR_ENV, null); if (!pe || pe.ts !== ts || pe.lista.length !== 1 || pe.lista[0].quem !== quem) throw 'a prévia mudou, abre de novo'; return L.lock(() => L.cobrarComando('ok')); },
+  // ---- cliente ----
+  clientes: () => L.sfClientes(),
+  achaTel: (cs, tel) => { const k = mnK8(tel); return k ? cs.filter(c => soD(c.zap).length >= 8 && mnK8(c.zap) === k) : []; },
+  achaNome: (cs, n) => cs.filter(c => semAc(c.apelido) === semAc(n)),
+  falta: c => [['nome', 'nome completo'], ['cpf', 'CPF'], ['cep', 'CEP'], ['end', 'endereço'], ['cid', 'cidade']].filter(([k]) => !String(c[k] || '').trim()).map(x => x[1]),
+  guardado: async c => { const s = await L.sfSacolinhaTotal(c.apelido); return { itens: [...s.itens, ...(s.reservas || [])], total: s.total, falta: s.falta, reservado: s.totalRes || 0 }; },
+  guardPrevia: async c => { const A = W.__auto, k = mnK8(c.zap), g = await L.guardadoTexto(c.apelido, k && A.CLIENTS[k] ? A.CLIENTS[k].s : null); if (!g.itens.length) throw 'não tem nada guardado pra ' + c.apelido; return g; },
+  guardManda: (c, g) => L.lock(async () => { const H = U.__hidetag; if (!H || !H.ok()) throw 'o envio pelo WhatsApp não está pronto (recarrega a página)'; if (!soD(c.zap)) throw c.apelido + ' está sem WhatsApp na planilha';
+    await H.pvNumero(c.zap, g.txt); L.ev({ tipo: 'GUARDADO enviado', cli: c.apelido }); await L.pv(`🤖 Mandei pro ${c.apelido} o que está guardado ✅ (pelo menu)\n` + g.itens.map(x => '• ' + x).join('\n')); return 'Mandei pro ' + c.apelido + ' ✅'; }),
+  fretePrevia: async c => { const d = soD(c.cep); if (d.length !== 8) throw c.apelido + ' está sem CEP na planilha'; if (!soD(c.zap)) throw c.apelido + ' está sem WhatsApp na planilha';
+    delete localStorage.malori_sf_env; const t = await L.sfCotarTexto(d, c.apelido, null, { zap: c.zap, end: [c.end, c.cid, 'CEP ' + c.cep].filter(Boolean).join(' · ') }), pe = jL('malori_sf_env', null);
+    if (!pe) throw String(t || 'não consegui cotar').replace(/^💰 Frete: /, ''); return { ts: pe.ts, texto: pe.txt, resumo: String(t).split('\n\n*Prévia')[0].replace(/\*/g, '') }; },
+  freteManda: (c, ts) => { const pe = jL('malori_sf_env', null); if (!pe || pe.ts !== ts || pe.cli !== c.apelido) throw 'a cotação mudou, cota de novo'; return L.lock(() => L.sfMandarCore()); },
+  // ---- cadastro ----
+  apelido: (nome, tel) => { const pn = L.primeiroNome(nome || ''), f = soD(tel).slice(-4); return pn ? pn + (f ? ' ' + f : '') : ''; },
+  lerDados: texto => { const g = { falta: ['nome', 'cpf', 'cep', 'rua', 'num', 'bairro', 'cidade'] }, t = String(texto || '').split('\n').filter(x => /\d|:/.test(x) || !/\b(sim|isso|oi+|ola|opa|bom dia|boa tarde|boa noite|obrigad[oa]|valeu|pode|quero|segue|meus dados|tudo bem)\b/.test(semAc(x))).join('\n'), avisos = L.sfLerDados(g, t); return { g, avisos }; },
+  cep: c => L.sfViaCep(c),
+  // f = campos do formulário; velho = cliente que já está na planilha (só completa o que está vazio)
+  cadastrar: async (f, velho) => {
+    const v = {}; for (const k in f) v[k] = typeof f[k] === 'string' ? f[k].replace(/\s+/g, ' ').trim() : f[k];
+    const apelido = velho ? velho.apelido : v.apelido; if (!apelido) throw 'falta como você quer chamar o cliente';
+    let zap = ''; if (v.zap) { const d = foneVale(v.zap); zap = d ? '55' + d : v.telChat && soD(v.zap) === soD(v.telChat) ? soD(v.zap) : ''; if (!zap) throw 'o WhatsApp precisa ter DDD e o número certo'; }
+    if (v.nome && (!/^[\p{L}' .-]{5,60}$/u.test(v.nome) || v.nome.split(' ').length < 2)) throw 'o nome completo precisa ter nome e sobrenome, sem números';
+    if (v.cpf && !cpfVale(v.cpf)) throw 'esse CPF não fecha, confere os números';
+    if (v.cep && soD(v.cep).length !== 8) throw 'o CEP tem que ter 8 números';
+    let end = ''; if (v.rua || v.num || v.bairro || v.cid || v.uf || v.compl) { const fal = [['cep', 'CEP'], ['rua', 'rua'], ['num', 'número'], ['bairro', 'bairro'], ['cid', 'cidade'], ['uf', 'estado']].filter(([k]) => !v[k]).map(x => x[1]);
+      if (fal.length) throw 'no endereço falta ' + fal.join(', '); if (!/^[a-z]{2}$/i.test(v.uf)) throw 'o estado é a sigla, tipo SP'; end = [v.rua, v.num, v.compl, v.bairro].filter(Boolean).join(', ') + ', ' + v.cid + '/' + v.uf.toUpperCase(); }
+    if (!velho && !zap && !v.cpf) throw 'preciso do WhatsApp ou do CPF, pra não duplicar cliente';
+    if (velho && !zap && !v.nome && !v.cpf && !v.cep) throw 'preenche pelo menos um campo';
+    // confere na planilha de agora: não duplica nem mistura dois clientes
+    const cs = await L.sfClientes(), cpf = soD(v.cpf), dono = cs.find(c => (zap && mnK8(c.zap) === mnK8(zap)) || (cpf && soD(c.cpf) === cpf));
+    if (dono && (!velho || semAc(dono.apelido) !== semAc(velho.apelido))) throw `esse ${zap && mnK8(dono.zap) === mnK8(zap) ? 'WhatsApp' : 'CPF'} já é do cliente "${dono.apelido}"`;
+    if (!velho && cs.some(c => semAc(c.apelido) === semAc(apelido))) throw `já tem um cliente chamado "${apelido}", usa outro nome`;
+    const env = jL('malori_menu_cad', {}); for (const k in env) if (Date.now() - env[k].ts > 864e5) delete env[k];
+    if (!velho && (env[semAc(apelido)] || (zap && Object.values(env).some(x => x.k && x.k === mnK8(zap))))) throw 'esse cadastro já foi mandado, espera ele aparecer na planilha';
+    if (!velho) { L.filaPlanilha('Cliente;' + [apelido, zap ? '+' + zap : '', '', '', v.obs || 'cadastrado pelo menu'].map(mnLimpa).join('|')); if (zap) L.lembraNovo(zap, apelido); env[semAc(apelido)] = { ts: Date.now(), k: zap ? mnK8(zap) : '' }; localStorage.malori_menu_cad = JSON.stringify(env); }
+    if (v.nome || cpf || v.cep || end || (velho && zap)) L.filaPlanilha('Envio;' + [apelido, zap ? '+' + zap : '', v.nome, cpf ? cpf.replace(/(\d{3})(\d{3})(\d{3})(\d{2})/, '$1.$2.$3-$4') : '', v.cep ? soD(v.cep).replace(/(\d{5})(\d{3})/, '$1-$2') : '', end, '', '', 'pelo menu'].map(mnLimpa).join('|'));
+    L.ev({ tipo: velho ? 'MENU: cadastro completado' : 'MENU: cliente cadastrado', cli: apelido });
+    let r = `✅ ${apelido} ${velho ? 'completado' : 'cadastrado'}. Entra na planilha em até 5 minutos.`;
+    if (!velho && v.agenda && zap) { try { const s = await U.__hidetag.salvarContato(zap, apelido); r += s === 'salvo' ? '\nContato salvo no WhatsApp.' : '\nContato: ' + s + '.'; } catch (e) { r += `\n⚠️ Não salvei o contato no WhatsApp (${e}).`; } }
+    return r; },
+  filaN: () => jL('malori_leilao_fila', []).length };
+// liberado depois da hora: ganha horário novo no resto do dia (igual ao /divulga ok)
+const mnRemarca = (g, e, dv) => { if (e.t >= Date.now() + 2 * 60000 || e.forcado) return; const o = L.divOpcao(mnParc(g, e), dv, e.g && e.g !== g ? (dv.plano[e.g] || {}).tema : undefined); if (o && o.tema === e.tema) e.t = Math.round(o.a + Math.random() * (o.b - o.a)); };
 // v3.15: /liga — lê a página da carta na Liga (HTML) e resume preço por idioma/estado
 const ligaJson = (h, nome) => {
   const m = h.match(new RegExp('var\\s+' + nome + '\\s*=\\s*([\\[{])')); if (!m) return null;
@@ -4870,8 +4959,10 @@ A.tick=async()=>{if(A.rodando){if(agora()-(A.rodandoDesde||0)>3*60000){A.rodando
   if(!checarConta())return why('conta: login ou bloqueio');
   const n=N();if(!n){A.ultimoErro='sem Núcleo';return why('sem Núcleo');}
   if(n.pausado())return why('scripts em /pausa');
+  if(n.parado('avisos'))return why('desligado no menu (ou /pausa avisos)'); // v3.47: o que chegar fica na planilha e sai ao religar
   if(agora()<+(localStorage.getItem(K.prox)||0))return why('esperando o intervalo entre mensagens');
   let lista;try{lista=await Promise.race([baixar(),sleep(45000).then(()=>{throw 'planilha não respondeu em 45 s';})]);A.ultimoErro='';}catch(e){A.ultimoErro=String(e);log('planilha: '+e);return why('erro ao ler a planilha');}
+  if(n.pausado()||n.parado('avisos'))return why('desligado no menu (ou /pausa avisos)'); // desligou enquanto lia a planilha
   A.vistos=lista.length;
   const f=feitos();
   const turma=new Set(CFG.TURMA.map(dig));
@@ -4951,7 +5042,7 @@ A.continuar=async()=>{const e=jget(K.estado,null);if(!e)return;
 // ---------- /avisos no seu chat ----------
 A.textoStatus=()=>{const p=A.parado(),e=jget(K.estado,null),prox=+(localStorage.getItem(K.prox)||0);
  return ['🤖 *Avisos da apostila* v'+A.VER,
-  p?'⛔ Parado desde '+hora(p.ts)+': '+p.motivo+'\nPra religar: /avisos volta':'▶️ Rodando (olha a planilha a cada 1 min)',
+  p?'⛔ Parado desde '+hora(p.ts)+': '+p.motivo+'\nPra religar: /avisos volta':N()&&N().parado('avisos')?'⏸️ Desligado no menu. Pra religar: /avisos volta':'▶️ Rodando (olha a planilha a cada 1 min)',
   'Enviados hoje: '+contDia()+' de '+CFG.LIMITE_DIA,
   'Último ciclo: '+A.motivo,
   (jget(K.log,[]).slice(-3).length?'Log:\n'+jget(K.log,[]).slice(-3).join('\n'):''),
@@ -4965,7 +5056,7 @@ A.cmdTick=async()=>{const n=N();if(!n||!n.previaSelf||A.cmdRodando)return;
  if(!cmd){if(ult)localStorage.removeItem(K.cmd);return;}
  const sig=cmd+' @'+(pv.find(t=>/^\d{1,2}:\d{2}$/.test(t))||'');if(sig===ult)return;localStorage.setItem(K.cmd,sig);
  A.cmdRodando=true;
- try{let resp;if(/^\/avisos\s+volta/i.test(cmd))resp=A.voltar()?'🤖 ▶️ Avisos da apostila religados.':'🤖 Os avisos já estavam rodando.';
+ try{let resp;if(/^\/avisos\s+volta/i.test(cmd))resp=[A.voltar(),n.voltarParte('avisos','comando')].some(Boolean)?'🤖 ▶️ Avisos da apostila religados.':'🤖 Os avisos já estavam rodando.';
   else resp=A.textoStatus();
   await n.com('nucleo',0,()=>n.pv(resp),{esperar:true,timeout:5*60000});}
  catch(e){log('cmd erro '+e);}finally{A.cmdRodando=false;}};
@@ -5023,79 +5114,241 @@ PS.tick=async()=>{if(ocup)return;ocup=true;try{
  }catch(e){PS.erro=String(e);}finally{ocup=false;}};
 setInterval(PS.tick,20000);
 });
-// ======== PARTE: Menu na tela (v1.0, 22/12/2026) ========
-// Botão 🎴 no WhatsApp Web (dá pra arrastar) que abre um painel com chavinhas pra ligar/desligar cada parte, pausar tudo e ver o status.
-// Usa as mesmas pausas do /pausa e /volta: o que muda aqui aparece no /status e o contrário também, e fica salvo ao recarregar.
-// Não manda mensagem pra ninguém. A trava do leilão fica fora daqui de propósito.
+// ======== PARTE: Menu na tela (v2.0, 22/12/2026) ========
+// Botão 🎴 no WhatsApp Web (dá pra arrastar) com: chavinhas de liga/desliga, pausar tudo, divulgação do dia, ofertas, cobrança, live,
+// ficha do cliente da conversa aberta e cadastro. Passar o mouse mostra o comando que faz a mesma coisa pelo chat.
+// As chavinhas são as mesmas pausas do /pausa e /volta. Tudo que manda mensagem pede confirmação. A trava do leilão fica fora daqui de propósito.
+// Bolinha vermelha no botão = alguma coisa falhou hoje e você ainda não viu.
 // Fica dentro de um shadow DOM: o resto do script (que procura botões e janelas na página) não enxerga o painel.
 quandoPronto(()=>parte('Menu na tela',()=>{
-const W=U,D=document,KPOS='malori_menu_pos';if(W.__menu)return;
-const M=W.__menu={v:'1.0',aberto:false};
+const W=U,D=document,KPOS='malori_menu_pos',KVIU='malori_menu_viu';if(W.__menu)return;
+const M=W.__menu={v:'2.0',aberto:false,tela:'inicio'};
 const ITENS=[
  ['Grupo da loja',[['oferta','Ofertas do grupo','3x por dia. Junto vai a divulgação do leilão no grupo.'],['boasvindas','Boas-vindas','Mensagem pra quem entra no grupo.']]],
  ['Parceiros',[['divulga','Divulgação nos parceiros','Posts do dia nos grupos parceiros.']]],
  ['Clientes no privado',[['pix','Pix e envio automático','Responde quem pede a chave ou o envio.']]],
- ['Jogos e consultas',[['caca','Caça Pokémon','Pokémon que aparece no grupo.'],['kdpkm','Quem é esse Pokémon','O jogo do /kdpkm.'],['liga','/liga nos grupos','Preço da Liga pra quem pedir.']]]];
-const N=()=>W.__nucleo;
-const hm=t=>new Date(t).toLocaleTimeString('pt-BR',{hour:'2-digit',minute:'2-digit'});
+ ['Jogos e consultas',[['caca','Caça Pokémon','Pokémon que aparece no grupo.'],['kdpkm','Quem é esse Pokémon','O jogo do /kdpkm.'],['liga','/liga nos grupos','Preço da Liga pra quem pedir.']]],
+ ['Krav Maga',[['avisos','Avisos da apostila','Mensagens pros alunos. Desligado, elas esperam e saem quando você religar.']]]];
+const N=()=>W.__nucleo,L=()=>W.__leilao,O=()=>W.__ofertas,sleep=x=>new Promise(r=>setTimeout(r,x));
+const jg=(k,d)=>{try{const v=JSON.parse(localStorage[k]||'null');return v==null?d:v;}catch(e){return d;}};
+const hm=t=>new Date(t).toLocaleTimeString('pt-BR',{hour:'2-digit',minute:'2-digit'}),rs=v=>'R$ '+Number(v||0).toFixed(2).replace('.',','),so=t=>String(t||'').replace(/\D/g,'');
+const semBot=t=>String(t||'').replace(/^\s*🤖\s*/,'').replace(/\*/g,'').trim(),erroTxt=e=>semBot(e&&e.message||e);
 const el=(tag,css,txt)=>{const e=D.createElement(tag);if(css)e.style.cssText=css;if(txt!=null)e.textContent=txt;return e;};
 const host=el('div','position:fixed;left:0;top:0;width:0;height:0;z-index:2147483000');host.id='malori-menu';
 const R=host.attachShadow({mode:'open'});M.raiz=R;
-// o que se digita ou clica no menu não chega nos atalhos do WhatsApp
-for(const t of ['keydown','keyup','keypress','click','mousedown','mouseup','pointerdown','pointerup','wheel'])host.addEventListener(t,e=>e.stopPropagation());
-const FONTE='font-family:Segoe UI,Helvetica,Arial,sans-serif;',BTN=FONTE+'border:0;border-radius:8px;padding:8px 10px;font-size:13px;cursor:pointer;color:#e9edef;background:#2a3942;flex:1;white-space:nowrap;';
-const bola=el('button',FONTE+'position:fixed;width:44px;height:44px;border-radius:50%;border:2px solid #00a884;background:#111b21;color:#fff;font-size:20px;line-height:1;padding:0;cursor:pointer;box-shadow:0 2px 8px rgba(0,0,0,.4);touch-action:none;','🎴');
-bola.title='Menu do script malori';bola.setAttribute('aria-label','Menu do script malori');
-const caixa=el('div',FONTE+'position:fixed;width:320px;box-sizing:border-box;max-height:calc(100vh - 24px);overflow-y:auto;background:#111b21;color:#e9edef;border:1px solid #2a3942;border-radius:12px;box-shadow:0 8px 28px rgba(0,0,0,.5);padding:14px;display:none;font-size:14px;');
-R.append(bola,caixa);
-// posição do botão (guardada); sempre dentro da janela
-let pos;try{pos=JSON.parse(localStorage[KPOS]||'null');}catch(e){}if(!pos||!isFinite(pos.x)||!isFinite(pos.y))pos={x:10,y:Math.round(innerHeight*0.55)};
+// o que se digita, cola ou clica no menu não chega nos atalhos do WhatsApp
+for(const t of ['keydown','keyup','keypress','paste','copy','cut','beforeinput','input','focusin','click','mousedown','mouseup','pointerdown','pointerup','wheel'])host.addEventListener(t,e=>e.stopPropagation());
+for(const t of ['keydown','keyup','keypress','paste','copy','cut'])W.addEventListener(t,e=>{if(!e.composedPath().includes(host))return;e.stopImmediatePropagation();if(t==='keydown'&&e.key==='Escape')M.tela==='inicio'?M.abrir(false):M.ir('inicio');},true);
+const FONTE='font-family:Segoe UI,Helvetica,Arial,sans-serif;',CINZA='#2a3942',VERDE='#00a884',VERM='#f15c6d';
+const BTN=FONTE+'border:0;border-radius:8px;padding:8px 10px;font-size:13px;cursor:pointer;color:#e9edef;background:'+CINZA+';flex:1 1 auto;white-space:nowrap;';
+const CARD='background:#202c33;border-radius:8px;padding:9px 10px;font-size:13px;line-height:1.45;margin-bottom:8px;overflow-wrap:anywhere;',FRACO='font-size:12px;color:#8696a0;line-height:1.35;';
+const bola=el('button',FONTE+'position:fixed;width:44px;height:44px;border-radius:50%;border:2px solid '+VERDE+';background:#111b21;color:#fff;font-size:20px;line-height:1;padding:0;cursor:pointer;box-shadow:0 2px 8px rgba(0,0,0,.4);touch-action:none;');
+const icone=el('span','','🎴'),ponto=el('span','position:absolute;top:-3px;right:-3px;width:13px;height:13px;border-radius:50%;background:'+VERM+';border:2px solid #111b21;display:none');bola.append(icone,ponto);
+bola.setAttribute('aria-label','Menu do script malori');
+const caixa=el('div',FONTE+'position:fixed;width:340px;box-sizing:border-box;max-height:calc(100vh - 24px);overflow-y:auto;background:#111b21;color:#e9edef;border:1px solid '+CINZA+';border-radius:12px;box-shadow:0 8px 28px rgba(0,0,0,.5);padding:14px;display:none;font-size:14px;color-scheme:dark;');
+const balao=el('div',FONTE+'position:fixed;display:none;max-width:300px;background:#e9edef;color:#111b21;border-radius:6px;padding:5px 8px;font-size:12px;line-height:1.3;pointer-events:none;box-shadow:0 2px 8px rgba(0,0,0,.4);white-space:pre-line');
+R.append(bola,caixa,balao);
+// ---- balão com o comando ----
+const mostraCmd=e=>{const a=e.target&&e.target.closest?e.target.closest('[data-cmd]'):null;if(!a||!a.dataset.cmd){balao.style.display='none';return;}
+ balao.textContent='Pelo chat: '+a.dataset.cmd;balao.style.display='block';const r=a.getBoundingClientRect(),b=balao.getBoundingClientRect();
+ balao.style.left=Math.max(6,Math.min(innerWidth-b.width-6,r.left))+'px';balao.style.top=(r.top-b.height-6>4?r.top-b.height-6:r.bottom+6)+'px';};
+R.addEventListener('mouseover',mostraCmd);R.addEventListener('focusin',mostraCmd);caixa.addEventListener('mouseleave',()=>{balao.style.display='none';});caixa.addEventListener('scroll',()=>{balao.style.display='none';});
+// ---- posição do botão (guardada); sempre dentro da janela ----
+let pos=jg(KPOS,null);if(!pos||!isFinite(pos.x)||!isFinite(pos.y))pos={x:10,y:Math.round(innerHeight*0.55)};
 const lugar=()=>{const x=Math.max(4,Math.min(innerWidth-48,pos.x)),y=Math.max(4,Math.min(innerHeight-48,pos.y));bola.style.left=x+'px';bola.style.top=y+'px';
- if(!M.aberto)return;const h=caixa.offsetHeight,dir=x+52+320<innerWidth;caixa.style.left=(dir?x+52:Math.max(4,x-328))+'px';caixa.style.top=Math.max(12,Math.min(innerHeight-h-12,y-h/2))+'px';};
+ if(!M.aberto)return;const h=caixa.offsetHeight,dir=x+52+340<innerWidth;caixa.style.left=(dir?x+52:Math.max(4,x-348))+'px';caixa.style.top=Math.max(12,Math.min(innerHeight-h-12,y-h/2))+'px';};
 let ar=null;
 bola.addEventListener('pointerdown',e=>{ar={x:e.clientX,y:e.clientY,px:parseFloat(bola.style.left),py:parseFloat(bola.style.top),andou:false};try{bola.setPointerCapture(e.pointerId);}catch(x){}});
 bola.addEventListener('pointermove',e=>{if(!ar)return;const dx=e.clientX-ar.x,dy=e.clientY-ar.y;if(!ar.andou&&Math.hypot(dx,dy)<6)return;ar.andou=true;pos={x:ar.px+dx,y:ar.py+dy};lugar();});
 const largou=()=>{if(ar&&ar.andou){M.arrastou=Date.now();try{localStorage[KPOS]=JSON.stringify(pos);}catch(e){}}ar=null;};
 bola.addEventListener('pointerup',largou);bola.addEventListener('pointercancel',largou);
 bola.addEventListener('click',()=>{if(Date.now()-(M.arrastou||0)<300)return;M.abrir(!M.aberto);});
-// ---- painel ----
-const topo=el('div','display:flex;align-items:center;justify-content:space-between;margin-bottom:8px');
-const fecha=el('button',FONTE+'border:0;background:none;color:#aebac1;font-size:18px;cursor:pointer;padding:4px 8px','✕');fecha.setAttribute('aria-label','Fechar menu');fecha.onclick=()=>M.abrir(false);
-topo.append(el('strong','font-size:15px','malori TCG · v'+TUDO.versao),fecha);
-const agora=el('div','background:#202c33;border-radius:8px;padding:9px 10px;font-size:13px;line-height:1.45;white-space:pre-line;margin-bottom:8px');
-const pausas=el('div','display:flex;gap:6px;margin-bottom:4px');
-const bVolta=el('button',BTN+'background:#00a884;color:#0b141a;font-weight:600','▶️ Voltar a rodar');bVolta.onclick=()=>{const n=N();if(n)n.voltar('menu');M.pinta();};
-const bPausa=[[30,'⏸️ 30 min'],[60,'⏸️ 1 hora'],[180,'⏸️ 3 horas']].map(([m,t])=>{const b=el('button',BTN,t);b.title='Pausa tudo';b.onclick=()=>{const n=N();if(n)n.pausar(m,'menu');M.pinta();};return b;});
+// ---- peças ----
+const botao=(txt,fn,o={})=>{const b=el('button',BTN+(o.css||''),txt);if(o.cor==='verde')b.style.cssText+=';background:'+VERDE+';color:#0b141a;font-weight:600';if(o.cor==='verm')b.style.color=VERM;if(o.cmd)b.dataset.cmd=o.cmd;b.onclick=fn;return b;};
+const linha=(...bs)=>{const d=el('div','display:flex;flex-wrap:wrap;gap:6px;margin:6px 0');d.append(...bs.filter(Boolean));return d;};
+const titulo=t=>el('div','font-size:12px;color:'+VERDE+';margin:10px 0 2px',t);
+const bloco=(t,css)=>el('div',CARD+'white-space:pre-line;'+(css||''),t);
+const topo=el('div','display:flex;align-items:center;gap:6px;margin-bottom:8px'),volta=el('button',FONTE+'border:0;background:none;color:#aebac1;font-size:18px;cursor:pointer;padding:4px 8px 4px 0','←'),nomeTela=el('strong','font-size:15px;flex:1;min-width:0'),fecha=el('button',FONTE+'border:0;background:none;color:#aebac1;font-size:18px;cursor:pointer;padding:4px 8px','✕');
+volta.setAttribute('aria-label','Voltar');volta.onclick=()=>M.ir('inicio');fecha.setAttribute('aria-label','Fechar menu');fecha.onclick=()=>M.abrir(false);topo.append(volta,nomeTela,fecha);
+const aviso=el('div',CARD+'display:none;white-space:pre-line;border-left:3px solid '+VERDE);aviso.setAttribute('role','status');
+const ini=el('div'),corpo=el('div');caixa.append(topo,aviso,ini,corpo);
+const diz=(t,tipo)=>{aviso.textContent=t||'';aviso.style.display=t?'block':'none';aviso.style.borderLeftColor=tipo==='erro'?VERM:tipo==='espera'?'#ffb02e':VERDE;if(t)caixa.scrollTop=0;lugar();};
+// ---- faz uma ação por vez, com a tela livre. quieto=true: a resposta do script aparece só aqui, não vai pro seu chat ----
+M.faz=async(txt,fn,o={})=>{
+ if(M.fazendo){diz('Ainda estou terminando: '+M.fazendo,'espera');return null;}
+ const n=N(),l=L();if(!n||!l||!l.mn){diz('O script ainda está carregando. Tenta de novo em alguns segundos.','erro');return null;}
+ M.fazendo=txt;diz('⏳ '+txt+'…','espera');
+ try{
+  if(!o.solto){
+   if(n.pausado())throw 'está tudo pausado. Clica em "Voltar a rodar" no começo do menu e tenta de novo';
+   if(n.parado('leilao'))throw 'a parte do leilão está parada (/volta leilao) e é ela que faz isso';
+   const ocupada=()=>l.running||l.tickDesde||n.trava||l.busyOthers()||(O()&&O().rodando),t0=Date.now();
+   while(ocupada()){if(Date.now()-t0>120000)throw 'a tela está ocupada'+(n.trava?' com '+n.nome(n.trava.dono):'')+' faz 2 minutos. Tenta daqui a pouco';if(Date.now()-t0>1500)diz('⏳ '+txt+'… esperando a tela ficar livre','espera');await sleep(300);}
+  }
+  const cap=o.solto?{txts:[]}:(n.captura={txts:[],so:!!o.quieto});
+  let r;try{r=await fn();}finally{if(n.captura===cap)n.captura=null;}
+  const falas=cap.txts.map(semBot).filter(Boolean),t=o.fala===false?'':(typeof o.fala==='function'?o.fala(r,falas):typeof r==='string'&&o.usaR?r:falas.join('\n\n'));
+  diz(t,/^(❌|⚠️|erro)|não consegui|não achei/i.test(t)?'erro':'');return {r,falas};
+ }catch(e){diz('⚠️ '+erroTxt(e),'erro');return null;}
+ finally{M.fazendo=null;M.pinta();}};
+// roda um comando do chat por dentro, sem escrever no seu chat
+const comando=(cmd,quem)=>N().injeta(cmd,quem);
+// pergunta antes de mandar qualquer coisa
+const confirma=(onde,txt,rotulo,fn,previa)=>{onde.querySelectorAll('[data-confirma]').forEach(x=>x.remove());const c=el('div',CARD+'border:1px solid '+VERDE+';margin-top:8px');c.dataset.confirma='1';c.append(el('div','font-weight:600;white-space:pre-line',txt));
+ if(previa)c.append(el('div','white-space:pre-wrap;font-size:12px;max-height:220px;overflow-y:auto;background:#111b21;border-radius:6px;padding:8px;margin-top:6px',previa));
+ const sim=botao(rotulo,()=>{c.remove();fn();},{cor:'verde'});c.append(linha(sim,botao('Não',()=>{c.remove();lugar();})));onde.append(c);lugar();c.scrollIntoView({block:'nearest'});return c;};
+// ================= INÍCIO =================
+const agora=el('div',CARD+'white-space:pre-line'),pausas=el('div','display:flex;gap:6px;margin-bottom:4px');
+const bVolta=botao('▶️ Voltar a rodar',()=>{const n=N();if(n)n.voltar('menu');diz('');M.pinta();},{cor:'verde',cmd:'/volta'});
+const bPausa=[[30,'⏸️ 30 min','30min'],[60,'⏸️ 1 hora','1h'],[180,'⏸️ 3 horas','3h']].map(([m,t,c])=>botao(t,()=>{const n=N();if(n)n.pausar(m,'menu');M.pinta();},{cmd:'/pausa '+c}));
 pausas.append(...bPausa,bVolta);
-const dica=el('div','font-size:12px;color:#8696a0;margin-bottom:6px','Pausar tudo: o que estiver no meio termina, nada novo começa.');
-caixa.append(topo,agora,pausas,dica);
+const grade=el('div','display:grid;grid-template-columns:1fr 1fr 1fr;gap:6px;margin-top:10px');
+for(const [id,ic,t,c] of [['cliente','👤','Cliente','/guardado fulano · /frete fulano'],['cadastro','📝','Cadastrar',''],['divulga','📣','Divulgação','/divulga ok · /parceiros'],['oferta','🔥','Ofertas','/oferta'],['cobranca','💰','Cobrança','/cobranca · /cobrar'],['live','🔴','Live','/live hoje 20h']]){
+ const b=el('button',BTN+'display:flex;flex-direction:column;align-items:center;gap:3px;padding:9px 4px');b.append(el('span','font-size:18px;line-height:1.1',ic),el('span','font-size:12px',t));b.dataset.ir=id;if(c)b.dataset.cmd=c;b.onclick=()=>M.ir(id);grade.append(b);}
+ini.append(agora,pausas,el('div',FRACO,'Pausar tudo: o que estiver no meio termina, nada novo começa.'),grade);
+// os avisos da apostila também param sozinhos (WhatsApp pedindo login ou bloqueio)
+const parou=id=>{const n=N();return !!n&&(n.parado(id)||(id==='avisos'&&!!W.__avisos&&!!W.__avisos.parado()));};
 const chaves={};
-for(const [grupo,its] of ITENS){caixa.append(el('div','font-size:12px;color:#00a884;margin:10px 0 2px',grupo));
+for(const [grupo,its] of ITENS){ini.append(titulo(grupo));
  for(const [id,nome,exp] of its){
   const l=el('button',FONTE+'display:flex;align-items:center;gap:10px;width:100%;border:0;background:none;color:inherit;text-align:left;padding:7px 0;cursor:pointer');l.setAttribute('role','switch');l.setAttribute('aria-label',nome);l.dataset.parte=id;
-  const t=el('span','flex:1;min-width:0'),e=el('span','display:block;font-size:12px;color:#8696a0;line-height:1.3',exp);t.append(el('span','display:block;font-size:14px',nome),e);
+  const t=el('span','flex:1;min-width:0'),e=el('span','display:block;'+FRACO,exp);t.append(el('span','display:block;font-size:14px',nome),e);
   const tr=el('span','position:relative;flex:none;width:38px;height:22px;border-radius:11px;transition:background .15s'),p=el('span','position:absolute;top:3px;width:16px;height:16px;border-radius:50%;background:#fff;transition:left .15s');tr.append(p);l.append(t,tr);
-  l.onclick=()=>{const n=N();if(!n)return;if(n.parado(id))n.voltarParte(id,'menu');else n.pararParte(id,null,'menu');M.pinta();};
-  chaves[id]={l,tr,p,e,exp};caixa.append(l);}}
-const verSt=el('button',BTN+'width:100%;margin-top:10px','Ver status completo'),txSt=el('div','display:none;white-space:pre-wrap;overflow-wrap:anywhere;font-size:12px;line-height:1.45;background:#202c33;border-radius:8px;padding:10px;margin-top:8px;user-select:text');
-verSt.onclick=()=>{const ab=txSt.style.display==='none';txSt.style.display=ab?'block':'none';verSt.textContent=ab?'Esconder status':'Ver status completo';M.pinta();lugar();};
-caixa.append(verSt,txSt);
-M.pinta=()=>{const n=N(),p=n&&n.pausa(),ps=n?n.pausas():{},des=Object.keys(chaves).filter(d=>ps[d]);
- bola.style.borderColor=!n||p?'#f15c6d':des.length?'#ffb02e':'#00a884';bola.textContent=p?'⏸️':'🎴';if(!M.aberto)return;
- for(const d in chaves){const c=chaves[d],on=!ps[d];c.l.setAttribute('aria-checked',String(on));c.tr.style.background=on?'#00a884':'#54656f';c.p.style.left=on?'19px':'3px';c.e.textContent=ps[d]&&ps[d].ate?'Desligado até '+hm(ps[d].ate):c.exp;c.l.disabled=!n;}
+  l.onclick=()=>{const n=N();if(!n)return;if(parou(id)){n.voltarParte(id,'menu');if(id==='avisos'&&W.__avisos&&W.__avisos.parado())W.__avisos.voltar();}else n.pararParte(id,null,'menu');M.pinta();};
+  chaves[id]={l,tr,p,e,exp};ini.append(l);}}
+const txSt=el('div','display:none;white-space:pre-wrap;overflow-wrap:anywhere;font-size:12px;line-height:1.45;background:#202c33;border-radius:8px;padding:10px;margin-top:8px;user-select:text');
+const verSt=botao('Ver status completo',()=>{const ab=txSt.style.display==='none';txSt.style.display=ab?'block':'none';verSt.textContent=ab?'Esconder status':'Ver status completo';M.pinta();lugar();},{cmd:'/status'});
+ini.append(linha(verSt,botao('Todos os comandos',()=>M.ir('comandos'),{cmd:'/cmd'})),txSt);
+// ================= o que falhou hoje (bolinha) =================
+M.falhas=()=>{const f=[],l=L(),o=O();try{if(l&&l.mn)for(const x of l.mn.div())if(x.st==='falhou')f.push('divulgação: '+x.g);}catch(e){}
+ try{if(o&&o.plano)for(const s of o.plano())if(s.st.pulado==='erro')f.push('oferta da '+s.id);}catch(e){}
+ if(localStorage.malori_leilao_form_erro&&l&&l.mn&&l.mn.filaN())f.push('envio pra planilha');
+ for(const k in TUDO.partes)if(TUDO.partes[k]!=='ok')f.push('parte '+k+' não carregou');return f;};
+const assina=f=>new Date().toDateString()+'|'+f.slice().sort().join('|');
+// ================= TELAS =================
+const TELAS={};
+const carregando=t=>{corpo.replaceChildren(el('div',FRACO+'padding:8px 0',t||'Carregando…'));lugar();};
+// só desenha se a pessoa ainda está nessa tela e nesse pedido
+const pedido=()=>{const id=M.pedido=(M.pedido||0)+1;return ()=>M.pedido===id;};
+TELAS.divulga=['Divulgação de hoje',()=>{const l=L().mn,its=l.div(),EST={feito:['✅','postado'],liberado:['⏰','sai às'],previa:['⏳','esperando liberar'],falhou:['❌','falhou'],tirado:['➖','tirado hoje']};
+ M.divSig=JSON.stringify(its);const c=el('div'),n=s=>its.filter(x=>x.st===s).length;
+ c.append(bloco((its.length?`✅ ${n('feito')} de ${its.length} postados`+(n('falhou')?` · ❌ ${n('falhou')} falharam`:'')+(n('previa')?`\n⏳ ${n('previa')} esperando (liberam sozinhos 30 min depois da prévia)`:''):'Nada planejado pra hoje ainda.')+(N().parado('divulga')?'\n⏸️ A divulgação está desligada no menu.':'')));
+ const fim=()=>M.ir('divulga',true);
+ if(n('previa'))c.append(linha(botao('Liberar todos',async()=>{await M.faz('Liberando',async()=>l.divOkTudo(),{usaR:true});fim();},{cor:'verde',cmd:'/divulga ok'})));
+ for(const x of its){const d=el('div',CARD),nm=el('div','display:flex;justify-content:space-between;gap:8px');nm.append(el('strong','min-width:0',x.g),el('span','flex:none;color:#aebac1',x.ico+' '+x.tema));
+  d.append(nm,el('div',FRACO+(x.st==='falhou'?'color:'+VERM:''),EST[x.st][0]+' '+EST[x.st][1]+(x.st==='feito'||x.st==='liberado'?' '+x.hora:x.st==='previa'?' · '+x.hora:'')+(x.motivo?': '+x.motivo:'')+(x.erros&&x.st!=='falhou'?` · ${x.erros} tentativa${x.erros>1?'s':''} sem sucesso`:'')));
+  const ag=()=>{let p;try{if(N().parado('divulga'))throw 'A divulgação está desligada. Liga no começo do menu primeiro.';p=l.divPreve(x.g);}catch(e){return diz('⚠️ '+erroTxt(e),'erro');}
+   confirma(d,`Postar ${p.nome} em ${x.g} agora?`+(p.avisos.length?'\n⚠️ '+p.avisos.join('; ')+'.':''),'Postar agora',async()=>{await M.faz('Postando em '+x.g,()=>l.divJa(x.g,p.tema),{usaR:true});fim();},p.texto);};
+  const nc=x.g.replace(/[^\p{L}\p{N} ]/gu,'').trim().toLowerCase(),tira=()=>M.faz('Tirando',async()=>l.divTira(x.g),{usaR:true}).then(fim),ok=()=>M.faz('Liberando',async()=>l.divOk(x.g),{usaR:true}).then(fim);
+  if(x.st==='previa')d.append(linha(botao('Liberar',ok,{cor:'verde',cmd:`/divulga ${nc} ok`}),botao('Postar agora',ag),botao('Tirar',tira,{cmd:`/divulga ${nc} cancelar`})));
+  if(x.st==='liberado')d.append(linha(botao('Postar agora',ag),botao('Tirar',tira,{cmd:`/divulga ${nc} cancelar`})));
+  if(x.st==='falhou')d.append(linha(botao('Tentar de novo agora',ag,{cor:'verde'})));
+  if(x.st==='tirado')d.append(linha(botao('Pôr de volta',ok,{cmd:`/divulga ${nc} ok`})));
+  c.append(d);}
+ const fora=l.divSemPost();if(fora.length&&its.length)c.append(el('div',FRACO+'margin:4px 0 8px','Sem post hoje (dia ou horário do grupo): '+fora.join(', ')+'.'));
+ const div=cmd=>()=>comando(cmd,()=>L().divCmdTick());
+ c.append(titulo('Todos de uma vez'),linha(
+  botao('Postar os que faltam',()=>confirma(c,'Postar em todos os parceiros que ainda não receberam hoje, 1 por minuto?','Postar em todos',()=>M.faz('Montando a fila',div('/divulga tudo agora')).then(fim)),{cmd:'/divulga tudo agora'}),
+  botao('Refazer plano',()=>M.faz('Refazendo',div('/divulga refazer'),{quieto:true}).then(fim),{cmd:'/divulga refazer'}),
+  botao('Cancelar hoje',()=>confirma(c,'Cancelar o resto da divulgação de hoje?','Cancelar',()=>M.faz('Cancelando',div('/divulga cancelar'),{quieto:true}).then(fim)),{cor:'verm',cmd:'/divulga cancelar'})));
+ corpo.replaceChildren(c);}];
+TELAS.oferta=['Ofertas do grupo',()=>{const o=O();if(!o||!o.plano){corpo.replaceChildren(bloco('As ofertas não carregaram.'));return;}const c=el('div');
+ c.append(bloco('Hoje:\n'+o.plano().map(x=>`${x.st.ok?'✅':x.st.pulado?'⏭️':x.st.erros?'⚠️':'⏳'} ${x.id}: ${x.st.ok?'postada '+x.st.ok:x.st.pulado?'pulada ('+x.st.pulado+')':hm(x.t)}${x.todos?' · com @todos':''}`).join('\n')+(N().parado('oferta')?'\n⏸️ As ofertas estão desligadas no menu.':'')));
+ const area=el('div'),manda=todos=>()=>{if(N().parado('oferta'))return diz('⚠️ As ofertas estão desligadas. Liga no começo do menu primeiro.','erro');confirma(area,'Postar as ofertas no grupo da loja agora'+(todos?', marcando todo mundo':'')+'?','Postar agora',()=>M.faz('Postando as ofertas',()=>comando(todos?'/oferta todos':'/oferta agora',()=>O().cmdTick())).then(r=>{if(r&&M.tela==='oferta')M.ir('oferta',true);}));};
+ c.append(linha(botao('Ver prévia',async()=>{const vale=pedido();const r=await M.faz('Montando a prévia',async()=>{const s=await o.selecao(o.slotAtual()),t=await o.texto(0,s);let f=null;try{f=await o.imagem(s);}catch(e){}return {t,f};},{solto:true,fala:false});if(!r||!vale())return;
+   if(M.url)URL.revokeObjectURL(M.url);area.replaceChildren();if(r.r.f){const i=el('img','width:100%;border-radius:8px;display:block;margin-bottom:6px');i.alt='Imagem das ofertas';i.src=M.url=URL.createObjectURL(r.r.f);i.onload=lugar;area.append(i);}
+   area.append(el('div',CARD+'white-space:pre-wrap;font-size:12px',semBot(r.r.t)));lugar();},{cor:'verde',cmd:'/oferta'}),
+  botao('Postar',manda(false),{cmd:'/oferta agora'}),botao('Postar com @todos',manda(true),{cmd:'/oferta todos'})),area);corpo.replaceChildren(c);}];
+// cobrança: usada na tela Cobrança e na ficha do cliente
+const cobra=(onde,quem)=>async()=>{const l=L().mn;const r=await M.faz('Montando a mensagem',()=>l.cobPrevia(quem),{quieto:true,fala:(x,f)=>x?'':f.join('\n')||'Não consegui montar a cobrança.'});if(!r||!r.r)return;
+ confirma(onde,`Mandar essa cobrança pra ${quem}? A chave Pix vai junto, em outra mensagem.`,'Mandar cobrança',()=>M.faz('Mandando pra '+quem,()=>l.cobManda(quem,r.r.ts)),r.r.texto);};
+TELAS.cobranca=['Leilões em aberto',async()=>{const vale=pedido();carregando('Lendo a aba Leilões…');let ls;try{ls=await L().mn.cobAbertos();}catch(e){if(vale())corpo.replaceChildren(bloco('⚠️ Não consegui ler a planilha: '+erroTxt(e)));return;}if(!vale())return;
+ const c=el('div');c.append(bloco(ls.length?`${ls.length} pessoa${ls.length>1?'s':''} devendo · ${rs(ls.reduce((s,x)=>s+x.total,0))}`:'Ninguém devendo na aba Leilões. ✅'));
+ for(const x of ls){const d=el('div',CARD),nm=el('div','display:flex;justify-content:space-between;gap:8px');nm.append(el('strong','min-width:0',x.quem),el('strong','flex:none',rs(x.total)));d.append(nm,el('div',FRACO,x.cartas.join(' · ')),linha(botao('Ver cobrança',cobra(d,x.quem),{cmd:'/cobrar '+x.quem.replace(/^~\s*/,'')})));c.append(d);}
+ corpo.replaceChildren(c);lugar();}];
+const CAMPO=FONTE+'width:100%;box-sizing:border-box;border:1px solid #3b4a54;border-radius:8px;background:#202c33;color:#e9edef;font-size:14px;padding:8px;margin-top:2px;outline-color:'+VERDE+';';
+const entrada=(rot,tipo,css)=>{const w=el('label','display:block;font-size:12px;color:#aebac1;margin-bottom:8px;min-width:0;'+(css||''),rot),i=el(tipo==='area'?'textarea':'input',CAMPO);if(tipo&&tipo!=='area')i.type=tipo;if(tipo==='area')i.rows=3;i.autocomplete='off';w.append(i);return [w,i];};
+TELAS.live=['Live',()=>{const c=el('div'),lv=L().live();const d0=new Date(),iso=d0.getFullYear()+'-'+String(d0.getMonth()+1).padStart(2,'0')+'-'+String(d0.getDate()).padStart(2,'0');
+ c.append(bloco(lv?'🔴 Live marcada: '+new Date(lv.ts).toLocaleDateString('pt-BR',{weekday:'long',day:'2-digit',month:'2-digit'})+' às '+hm(lv.ts):'Nenhuma live marcada.'));
+ const [w1,dia]=entrada('Dia','date','flex:1'),[w2,h]=entrada('Hora','time','flex:1');dia.value=iso;dia.min=iso;h.value='20:00';const l=el('div','display:flex;gap:8px');l.append(w1,w2);
+ const roda=(txt,cmd)=>M.faz(txt,()=>comando(cmd,()=>L().liveCmdTick()),{quieto:true}).then(()=>{if(M.tela==='live')M.ir('live',true);});
+ c.append(l,linha(botao(lv?'Trocar pra esse horário':'Marcar live',()=>{const a=dia.value.split('-'),t=h.value.split(':');if(a.length!==3||t.length<2)return diz('⚠️ Escolhe o dia e a hora.','erro');roda('Marcando',`/live ${a[2]}/${a[1]}/${a[0]} ${+t[0]}h${t[1]}`);},{cor:'verde',cmd:'/live hoje 20h · /live 05/12 19h30'}),lv?botao('Desmarcar',()=>roda('Desmarcando','/live cancela'),{cor:'verm',cmd:'/live cancela'}):null),el('div',FRACO,'A divulgação da live sai nos parceiros de 1 a 2 horas antes.'));
+ corpo.replaceChildren(c);}];
+TELAS.comandos=['Comandos do chat',()=>{corpo.replaceChildren(el('div','white-space:pre-wrap;overflow-wrap:anywhere;font-size:12px;line-height:1.5;user-select:text',N().textoCmds().replace(/[*_]/g,'').replace(/^🤖 Comandos dos scripts\s*/,'')));}];
+// ================= CLIENTE =================
+// quem está na conversa aberta: {id, titulo, tel, nome} ou null (grupo, seu chat, nada aberto)
+M.conversa=()=>{try{const n=N(),c=n&&n.ativo();if(!c||!c.id||/@(g\.us|newsletter|broadcast)$/.test(c.id._serialized||''))return null;const s=n.selfChat();if(s&&s.id._serialized===c.id._serialized)return null;
+ const k=c.contact||{},pn=k.phoneNumber,tel=so((pn&&(pn.user||String(pn._serialized||pn).replace(/@.*/,'')))||(c.id.server==='c.us'||/@c\.us$/.test(c.id._serialized)?c.id.user:''));
+ const salvo=(k.isAddressBookContact||k.isMyContact)&&k.name?String(k.name).trim():'';return {id:c.id._serialized,titulo:String(c.formattedTitle||'').trim(),tel,salvo,nome:salvo||String(k.pushname||k.notifyName||k.verifiedName||'').trim(),chat:c};}catch(e){return null;}};
+const fone=t=>{let d=so(t);if(d.startsWith('55')&&d.length>=12)d=d.slice(2);return d.length>=10&&d.length<=11?`(${d.slice(0,2)}) ${d.slice(2,-4)}-${d.slice(-4)}`:t?'+'+so(t):'';};
+TELAS.cliente=['Cliente',async()=>{const vale=pedido(),cv=M.conversa();M.cvId=cv?cv.id:'';
+ if(!cv){corpo.replaceChildren(bloco('Abre a conversa de um cliente no WhatsApp que a ficha dele aparece aqui.'),linha(botao('Cadastrar cliente',()=>{M.novo={};M.ir('cadastro');})));return;}
+ carregando('Procurando '+(cv.titulo||'o cliente')+' na planilha…');const l=L().mn;let cs;try{cs=await l.clientes();}catch(e){if(vale())corpo.replaceChildren(bloco('⚠️ Não consegui ler a planilha: '+erroTxt(e)));return;}if(!vale())return;
+ let ach=cv.tel?l.achaTel(cs,cv.tel):[];if(!ach.length)ach=l.achaNome(cs,cv.titulo).filter(x=>!so(x.zap));const cl=ach[0],c=el('div');
+ if(!cl){const mandou=Object.entries(jg('malori_menu_cad',{})).find(([,x])=>cv.tel&&W.__auto&&x.k===W.__auto.key(cv.tel));
+  c.append(bloco(`${cv.titulo||fone(cv.tel)}${cv.tel&&cv.titulo!==fone(cv.tel)?'\n'+fone(cv.tel):''}\n\n`+(mandou?'⏳ Cadastro mandado às '+hm(mandou[1].ts)+'. Aparece aqui quando entrar na planilha.':'Não está na aba Clientes.')));
+  if(!mandou)c.append(linha(botao('Cadastrar esse cliente',()=>{M.novo={conversa:cv};M.ir('cadastro');},{cor:'verde'})));corpo.replaceChildren(c);lugar();return;}
+ const fal=l.falta(cl),cab=el('div',CARD);cab.append(el('strong','font-size:15px',cl.apelido),el('div',FRACO,[cl.nome,fone(cl.zap)].filter(Boolean).join(' · ')||'sem telefone na planilha'),el('div',FRACO,fal.length?'⚠️ Falta no cadastro: '+fal.join(', '):'✅ Cadastro completo'+(cl.cid?' · '+cl.cid:'')));
+ if(fal.length)cab.append(linha(botao('Completar cadastro',()=>{M.novo={velho:cl,conversa:cv};M.ir('cadastro');})));
+ const gu=el('div',CARD+'white-space:pre-line','🛍️ Vendo o que está guardado…'),co=el('div',CARD+'white-space:pre-line','💰 Vendo os leilões…'),area=el('div');
+ const nz=!so(cl.zap);
+ c.append(cab,gu,co,linha(botao('Cotar frete',async()=>{const r=await M.faz('Cotando o frete',()=>l.fretePrevia(cl),{quieto:true,fala:false});if(r&&vale())confirma(area,r.r.resumo+`\n\nMandar pra ${cl.apelido}?`,'Mandar pro cliente',()=>M.faz('Mandando pra '+cl.apelido,()=>l.freteManda(cl,r.r.ts)),r.r.texto);},{cmd:'/frete '+cl.apelido}),
+  botao('Mandar o que está guardado',async()=>{const r=await M.faz('Montando a lista',()=>l.guardPrevia(cl),{solto:true,fala:false});if(r&&vale())confirma(area,nz?'Sem WhatsApp na planilha: completa o cadastro pra poder mandar.':`Mandar essa lista pra ${cl.apelido}?`,'Mandar pro cliente',()=>M.faz('Mandando pra '+cl.apelido,()=>l.guardManda(cl,r.r),{usaR:true}),r.r.txt);},{cmd:'/guardado '+cl.apelido})),
+  area,el('div',FRACO,'Etiqueta, pelo chat: /etiqueta '+cl.apelido));corpo.replaceChildren(c);lugar();
+ l.guardado(cl).then(g=>{gu.textContent=g.itens.length?'🛍️ Guardado:\n'+g.itens.map(x=>'• '+x).join('\n')+(g.total>0?'\nTotal: '+rs(g.total):'')+(g.falta>0.004?'\n❗ Falta pagar: '+rs(g.falta):g.total>0?'\n✅ Tudo pago':'')+(g.reservado>0?'\nReservado, falta pagar: '+rs(g.reservado):''):'🛍️ Nada guardado.';},e=>{gu.textContent='⚠️ Não consegui ler o que está guardado: '+erroTxt(e);}).then(()=>{if(vale())lugar();});
+ l.cobAbertos().then(ls=>{const nn=t=>N().norm(t).replace(/~/g,'').trim(),m=ls.filter(x=>nn(x.quem)===nn(cl.apelido));if(!m.length){co.textContent='💰 Nenhum leilão em aberto.';return;}co.replaceChildren(el('div','',`💰 Leilões em aberto: ${rs(m[0].total)}\n`+m[0].cartas.map(x=>'• '+x).join('\n')),linha(botao('Ver cobrança',cobra(co,m[0].quem),{cmd:'/cobrar '+cl.apelido})));},e=>{co.textContent='⚠️ Não consegui ler os leilões: '+erroTxt(e);}).then(()=>{if(vale())lugar();});}];
+// ================= CADASTRO =================
+TELAS.cadastro=['Cadastrar cliente',()=>{const l=L().mn,nv=M.novo||{conversa:M.conversa()};M.novo=null;const cv=nv.conversa||null,ve=nv.velho||null,c=el('div'),I={},W_={};
+ if(ve)nomeTela.textContent='Completar cadastro';
+ c.append(bloco(ve?`${ve.apelido}: preenche só o que falta. O que já está na planilha não muda.`:cv?'Dados da conversa com '+(cv.titulo||fone(cv.tel))+'. Confere antes de salvar.':'Cliente novo. Se abrir a conversa dele antes, eu já puxo o telefone.'));
+ const [wc,cola]=entrada('Cola aqui a mensagem com os dados que eu preencho','area');
+ const preenche=(texto,vazio)=>{const {g,avisos}=l.lerDados(texto),m={nome:g.nome,cpf:g.cpf,cep:g.cep,rua:g.rua,num:g.num,compl:g.compl,bairro:g.bairro,cid:g.cid,uf:g.uf,zap:g.zap&&!ve?fone(g.zap):''};let n=0;for(const k in m)if(m[k]&&I[k]&&!I[k].disabled){I[k].value=m[k];n++;}
+  if(!n)return diz(vazio,'erro');diz(`Preenchi ${n} campo${n>1?'s':''}. Confere antes de salvar.`+(avisos.length?'\n⚠️ '+avisos.join('; '):''));sugere();if(g.cep)buscaCep();};
+ c.append(wc,linha(botao('Preencher com o texto',()=>preenche(cola.value,'Não achei nome, CPF, CEP nem endereço nesse texto.')),
+  cv&&cv.chat&&cv.chat.msgs?botao('Ler da conversa',()=>{const RX=W.__auto&&W.__auto.RX_DADOS,ms=cv.chat.msgs.getModelsArray().filter(m=>m.id&&!m.id.fromMe&&m.type==='chat'&&m.body&&m.t*1000>Date.now()-30*864e5).slice(-40),i=ms.map(m=>!!(RX&&RX.test(m.body))).lastIndexOf(true);
+   if(i<0)return diz('Não achei mensagem com dados nessa conversa. Rola a conversa pra cima pra carregar as antigas ou cola o texto.','erro');const base=ms[i].t;cola.value=ms.filter(m=>Math.abs(m.t-base)<=600).map(m=>m.body).join('\n');preenche(cola.value,'Achei uma mensagem, mas não entendi os dados. Confere o texto.');}):null));
+ const add=(k,rot,css,tipo)=>{const [w,i]=entrada(rot,tipo||'text',css);I[k]=i;W_[k]=w;i.dataset.campo=k;return w;},lado=(...ws)=>{const d=el('div','display:flex;gap:8px');d.append(...ws);return d;};
+ if(!ve)c.append(add('apelido','Como salvar (nome + 4 últimos números)'));
+ c.append(add('zap','WhatsApp com DDD'),add('nome','Nome completo'),lado(add('cpf','CPF','flex:1'),add('cep','CEP','flex:1')),add('rua','Rua'),lado(add('num','Número','flex:1'),add('compl','Complemento','flex:2')),add('bairro','Bairro'),lado(add('cid','Cidade','flex:3'),add('uf','Estado','flex:1')));
+ if(!ve)c.append(add('obs','Observação (opcional)'));I.uf.maxLength=2;
+ let mexeu=false;const sugere=()=>{if(I.apelido&&!mexeu)I.apelido.value=(cv&&cv.salvo)||l.apelido(I.nome.value||(cv&&cv.nome),I.zap.value)||'';};
+ if(cv&&cv.tel)I.zap.value=fone(cv.tel);
+ if(ve){const trava=(k,v)=>{if(!String(v||'').trim())return;I[k].value=v;I[k].disabled=true;I[k].style.opacity='.55';};trava('zap',fone(ve.zap));trava('nome',ve.nome);trava('cpf',ve.cpf);
+  if(ve.end&&ve.cid&&ve.cep){trava('cep',ve.cep);trava('rua',ve.end);trava('cid',ve.cid);for(const k of ['num','compl','bairro','uf'])W_[k].style.display='none';}else{trava('cep',ve.cep);if(ve.end||ve.cid)c.append(el('div',FRACO+'margin-bottom:8px',`Na planilha já tem: ${[ve.end,ve.cid].filter(Boolean).join(' · ')}. Preenche o endereço inteiro que eu ponho só a parte que está vazia.`));}}
+ else{I.apelido.addEventListener('input',()=>{mexeu=true;});I.nome.addEventListener('input',sugere);I.zap.addEventListener('input',sugere);sugere();}
+ let ultCep='';const buscaCep=async()=>{const d=so(I.cep.value);if(d.length!==8||d===ultCep||I.rua.disabled)return;ultCep=d;const v=await l.cep(d);if(so(I.cep.value)!==d)return;if(v&&v.erro)return diz('⚠️ Esse CEP não existe nos Correios.','erro');if(!v)return;for(const k of ['rua','bairro','cid','uf'])if(v[k]&&!I[k].value.trim())I[k].value=v[k];};
+ I.cep.addEventListener('input',buscaCep);
+ let ag=null;if(!ve){const w=el('label','display:flex;align-items:center;gap:8px;font-size:13px;margin:4px 0 8px;cursor:pointer');ag=el('input','width:16px;height:16px;accent-color:'+VERDE);ag.type='checkbox';ag.checked=!(cv&&cv.salvo);w.append(ag,el('span','','Salvar também nos contatos do WhatsApp'));c.append(w);}
+ const salva=botao(ve?'Salvar o que falta':'Cadastrar',async()=>{const f={agenda:!!(ag&&ag.checked),telChat:cv?cv.tel:''};for(const k in I)if(!I[k].disabled)f[k]=I[k].value;salva.disabled=true;
+  const r=await M.faz('Conferindo e salvando',()=>l.cadastrar(f,ve),{solto:true,usaR:true});if(!r){salva.disabled=false;return;}corpo.replaceChildren(linha(botao('Ver a ficha',()=>M.ir('cliente')),botao('Cadastrar outro',()=>{M.novo={};M.ir('cadastro');})));lugar();},{cor:'verde',css:'width:100%;padding:11px'});
+ c.append(salva);corpo.replaceChildren(c);}];
+// ================= navegação e atualização =================
+M.ir=(t,fica)=>{if(!L()||!L().mn||!N()){if(t!=='inicio')return diz('O script ainda está carregando. Tenta de novo em alguns segundos.','erro');}
+ const rol=caixa.scrollTop;M.tela=t;pedido();balao.style.display='none';if(!fica)diz('');volta.style.display=t==='inicio'?'none':'';ini.style.display=t==='inicio'?'':'none';corpo.replaceChildren();nomeTela.textContent=t==='inicio'?'malori TCG · v'+TUDO.versao:TELAS[t][0];
+ if(t!=='inicio')try{Promise.resolve(TELAS[t][1]()).catch(e=>diz('⚠️ '+erroTxt(e),'erro'));}catch(e){diz('⚠️ '+erroTxt(e),'erro');}
+ M.pinta();lugar();caixa.scrollTop=fica?rol:0;};
+M.pinta=()=>{const n=N(),p=n&&n.pausa(),ps=n?n.pausas():{},des=Object.keys(chaves).filter(parou),fl=M.falhas();
+ bola.style.borderColor=!n||p?VERM:des.length?'#ffb02e':VERDE;icone.textContent=p?'⏸️':'🎴';
+ if(M.aberto&&fl.length)try{localStorage[KVIU]=assina(fl);}catch(e){}
+ ponto.style.display=fl.length&&localStorage[KVIU]!==assina(fl)?'block':'none';bola.title='Menu do script malori'+(fl.length?'\nFalhou hoje: '+fl.join(', '):'');
+ if(!M.aberto)return;
+ if(M.tela==='cliente'&&!M.fazendo&&!corpo.querySelector('[data-confirma]')){const cv=M.conversa();if((cv?cv.id:'')!==M.cvId)return M.ir('cliente');}
+ if(M.tela==='divulga'&&!M.fazendo&&!corpo.querySelector('[data-confirma]')&&JSON.stringify(L().mn.div())!==M.divSig)return M.ir('divulga',true);
+ if(M.tela!=='inicio')return;
+ for(const d in chaves){const c=chaves[d],on=!parou(d);c.l.setAttribute('aria-checked',String(on));c.l.dataset.cmd=(on?'/pausa ':'/volta ')+d;c.tr.style.background=on?VERDE:'#54656f';c.p.style.left=on?'19px':'3px';c.e.textContent=ps[d]&&ps[d].ate?'Desligado até '+hm(ps[d].ate):!on&&!ps[d]?'Parou sozinho: '+W.__avisos.parado().motivo:c.exp;c.l.disabled=!n;}
  bVolta.style.display=p?'':'none';for(const b of bPausa)b.style.display=p?'none':'';
  if(!n){agora.textContent='⏳ O script ainda está carregando.';return;}
  n.livre();const t=n.trava,ls=[p?'⏸️ Tudo pausado até '+hm(p.ate):'▶️ Rodando'+(des.length?' ('+des.length+(des.length>1?' partes desligadas)':' parte desligada)'):'')];
  if(t)ls.push('🔒 Usando a tela: '+n.nome(t.dono)+', desde '+hm(t.desde));
  for(const d of ['leilao','sorteio','spoiler'])if(ps[d])ls.push('⏸️ '+n.nome(d)+' parado (/volta '+d+')');
  if(ps.leilao)ls.push('Com o leilão parado, a divulgação e o /liga também param.');
- try{ls.push(TUDO.divResumo(false));}catch(e){}
+ if(fl.length)ls.push('❌ Falhou hoje: '+fl.join(', '));
  agora.textContent=ls.join('\n');
  if(txSt.style.display!=='none'&&!(R.getSelection&&String(R.getSelection()||''))){let s;try{s=n.textoStatus().replace(/\*/g,'').replace(/\n+Todos os comandos:.*$/,'');}catch(e){s='Erro ao ler o status: '+e;}if(txSt.textContent!==s)txSt.textContent=s;}};
-M.abrir=v=>{M.aberto=!!v;caixa.style.display=v?'block':'none';M.pinta();lugar();};
-caixa.addEventListener('keydown',e=>{if(e.key==='Escape')M.abrir(false);});
-D.addEventListener('pointerdown',e=>{if(M.aberto&&e.isTrusted&&!e.composedPath().includes(host))M.abrir(false);},true); // só clique de verdade fecha; os do robô não
-W.addEventListener('resize',lugar);
+M.abrir=v=>{M.aberto=!!v;caixa.style.display=v?'block':'none';balao.style.display='none';M.pinta();lugar();};
+// clicar fora fecha (só clique de verdade; os do robô não). Na ficha e no cadastro fica aberto, pra você poder mexer na conversa
+D.addEventListener('pointerdown',e=>{if(M.aberto&&e.isTrusted&&!M.fazendo&&M.tela!=='cliente'&&M.tela!=='cadastro'&&!e.composedPath().includes(host))M.abrir(false);},true);
+W.addEventListener('resize',lugar);M.ir('inicio');
 const poe=()=>{if(D.body&&!host.isConnected&&D.querySelector('#pane-side')){D.body.appendChild(host);lugar();}};
 poe();setInterval(()=>{try{poe();if(host.isConnected)M.pinta();}catch(e){}},2000);
 }));
@@ -5109,7 +5362,7 @@ quandoPronto(()=>parte('Atualização',()=>{
 const W=U,RAW='https://raw.githubusercontent.com/gabmaloristore-ops/malori-whatsapp/main/malori-whatsapp-codigo.js',K='malori_atualiza';
 // v2.90: a versão "rodando" vem do próprio cabeçalho (@version) que o carregador 4.0 leu; o número fixo abaixo é só reserva.
 // (10/12: a v2.89 subiu o @version mas esqueceu este número → achava que estava velha e recarregava sem parar.)
-let AQUI='3.46';{const cc=(U.__maloriCarregador||{}).codigo;if(cc&&cc!=='?')AQUI=cc;}
+let AQUI='3.47';{const cc=(U.__maloriCarregador||{}).codigo;if(cc&&cc!=='?')AQUI=cc;}
 const sleep=x=>new Promise(r=>setTimeout(r,x));
 const jg=()=>{try{return JSON.parse(localStorage[K]||'{}')}catch(e){return {}}},js=o=>{try{localStorage[K]=JSON.stringify(o)}catch(e){}};
 const num=v=>String(v||'0').split('.').map(x=>parseInt(x)||0),maior=(a,b)=>{const x=num(a),y=num(b);for(let i=0;i<Math.max(x.length,y.length);i++){if((x[i]||0)!==(y[i]||0))return (x[i]||0)>(y[i]||0);}return false;};
