@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         malori TCG · WhatsApp (tudo num script só)
 // @namespace    malori-tcg
-// @version      3.45
+// @version      3.46
 // @description  Todos os scripts do WhatsApp da malori TCG num arquivo só: Núcleo (um por vez, /pausa, /status, /cmd), spoiler + Pix/envio + dados de envio, ajuste Pix/frete, lista de clientes, status na planilha, leilão automático, ofertas do grupo (10h, 15h, 19h), Caça Pokémon e /kdpkm.
 // @match        https://web.whatsapp.com/*
 // @grant        GM_xmlhttpRequest
@@ -25,6 +25,7 @@
 // v2.76 (09/12/2026): abrir conversa — se a busca pelo nome inteiro não acha (emoji, "/" no nome, ex.: "🌊 Mar de Cartas/Grifo Geek", "VIT STORE TCG 💎🔥"), busca pelo pedaço de texto do nome e confere pelo título.
 // v2.75 (09/12/2026): atualização sem o Tampermonkey checar — o script instalado vira um carregador (v3.0) que puxa este arquivo (malori-whatsapp-codigo.js) por @require; com "Recursos externos → Intervalo de atualizações: Sempre" no Tampermonkey, a versão nova entra na próxima recarga.
 // v2.74 (09/12/2026): divulgação — no dia da live, a live passa na frente do leilão; VIT, PJ (2 posts/dia) e Biludo (até 5) recebem live E o outro tema no mesmo dia.
+// v3.46 (22/12/2026): menu na tela: botão 🎴 com chavinhas pra ligar/desligar cada parte, pausar tudo e ver o status (mesmas pausas do /pausa); boas-vindas também pode ser desligada.
 // v3.45 (22/12/2026): tela travada e grupo não encontrado: abre conversa, manda aviso no seu chat e posta texto nos parceiros pelos módulos do WhatsApp (sem busca na tela, vale com a janela escondida); rascunho esquecido e ciclo preso não param mais tudo; o status da planilha diz por que cada grupo falhou.
 // v3.44 (22/12/2026): correção de bugs: pedidos de Pix/frete da v3.04 que nunca eram reconhecidos, cobrança indo pra conversa parecida ou repetida, celular lido como CPF, CEP com ponto, post de parceiro sumindo no fim do horário, itens perdidos na fila da planilha.
 // v3.43 (22/12/2026): lista de clientes e endereços saíram do código; lê das abas Clientes zap e Clientes com o seu login do Google, sem link público.
@@ -172,7 +173,7 @@ const __corpo=function(){
 
 const U=typeof unsafeWindow!=='undefined'?unsafeWindow:window;
 if(U.__maloriTudo)return;
-const TUDO=U.__maloriTudo={versao:((U.__maloriCarregador||{}).codigo)||'3.45',partes:{}};
+const TUDO=U.__maloriTudo={versao:((U.__maloriCarregador||{}).codigo)||'3.46',partes:{}};
 const parte=(nome,fn)=>{try{fn();TUDO.partes[nome]='ok';}catch(e){TUDO.partes[nome]='ERRO: '+e;try{console.error('[malori] parte '+nome+' falhou',e);}catch(x){}}};
 // v2.13: nome que aparece no GRUPO = só o primeiro nome ("Bruna trubby 0770 Ramos" → "Bruna"; "~ João" → "João"; só número → reserva)
 const pNome=(n,reserva)=>{if(n==='Você')return 'Gabriel';const w=String(n||'').replace(/^[~\s]+/,'').split(/\s+/).map(x=>x.replace(/[^\p{L}'-]/gu,'')).find(x=>x.length>=2);return w?w[0].toUpperCase()+w.slice(1).toLowerCase():(reserva||'Alguém');};
@@ -335,7 +336,7 @@ const ms=W.__ms=W.__ms||{};
 ms.__nucleo=true;
 const PRIO={nucleo:0,leilao:1,spoiler:2,pix:3,kdpkm:4,caca:4};
 const MAXMIN={nucleo:15,leilao:90,spoiler:10,pix:5,kdpkm:8,caca:12};
-const NOME={nucleo:'núcleo',leilao:'leilão',sorteio:'sorteio automático do leilão',spoiler:'spoiler',pix:'Pix/envio',kdpkm:'jogo /kdpkm',liga:'/liga nos grupos',caca:'Caça Pokémon',divulga:'divulgação nos parceiros',oferta:'ofertas do grupo'};
+const NOME={nucleo:'núcleo',leilao:'leilão',sorteio:'sorteio automático do leilão',spoiler:'spoiler',pix:'Pix/envio',kdpkm:'jogo /kdpkm',liga:'/liga nos grupos',caca:'Caça Pokémon',divulga:'divulgação nos parceiros',oferta:'ofertas do grupo',boasvindas:'boas-vindas'};
 const DESEJO_MS=45000; // quem pediu a tela e não conseguiu fica na fila por 45 s (renova a cada tentativa)
 const agora=()=>Date.now();
 const sleep=x=>new Promise(r=>setTimeout(r,x));
@@ -358,8 +359,8 @@ const naFrente=(dono,prio)=>{const t=agora();for(const d of Object.keys(N.desejo
 N.pausa=()=>{const p=jget('malori_nucleo_pausa',null);if(p&&p.ate>agora())return p;if(p)localStorage.removeItem('malori_nucleo_pausa');return null;};
 N.pausado=()=>!!N.pausa();
 // v1.2: pausa por parte. {dono:{desde,ate(null = até /volta),via}}
-const ALIAS={liga:'liga',leilao:'leilao',leiloes:'leilao',divulga:'divulga',divulgacao:'divulga',parceiros:'divulga',oferta:'oferta',ofertas:'oferta',spoiler:'spoiler',pix:'pix',envio:'pix',auto:'sorteio',sorteio:'sorteio',sorteioauto:'sorteio',leilaoauto:'sorteio',automatico:'sorteio',caca:'caca',cacapokemon:'caca',kdpkm:'kdpkm',jogo:'kdpkm',quemeessepokemon:'kdpkm'};
-N.PARTES=['leilao','sorteio','divulga','oferta','spoiler','pix','caca','kdpkm','liga'];
+const ALIAS={boasvindas:'boasvindas',liga:'liga',leilao:'leilao',leiloes:'leilao',divulga:'divulga',divulgacao:'divulga',parceiros:'divulga',oferta:'oferta',ofertas:'oferta',spoiler:'spoiler',pix:'pix',envio:'pix',auto:'sorteio',sorteio:'sorteio',sorteioauto:'sorteio',leilaoauto:'sorteio',automatico:'sorteio',caca:'caca',cacapokemon:'caca',kdpkm:'kdpkm',jogo:'kdpkm',quemeessepokemon:'kdpkm'};
+N.PARTES=['leilao','sorteio','divulga','oferta','spoiler','pix','caca','kdpkm','liga','boasvindas'];
 N.parteDe=t=>ALIAS[String(t||'').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g,'').replace(/[^a-z]/g,'')]||null;
 N.pausas=()=>{const p=jget('malori_nucleo_pausas',{}),o={};let mudou=false;for(const d in p){if(p[d]&&(p[d].ate==null||p[d].ate>agora()))o[d]=p[d];else mudou=true;}if(mudou)jset('malori_nucleo_pausas',o);return o;};
 N.parado=d=>!!N.pausas()[d];
@@ -555,7 +556,8 @@ N.textoCmds=()=>['🤖 *Comandos dos scripts*','',
  '• /status · como estão os scripts',
  '• /pausa · /pausa 30min · /pausa 2h · pausa tudo (padrão 1 h)',
  '• /pausa caca · /pausa leilao 2h · para só uma parte (sem tempo = até /volta dela)',
- '   partes: leilao, sorteio (só o leilão automático: não sorteia leilão novo), divulga, spoiler, pix, caca, kdpkm, liga',
+ '   partes: leilao, sorteio (só o leilão automático: não sorteia leilão novo), divulga, oferta, spoiler, pix, caca, kdpkm, liga, boasvindas',
+ '   no PC dá pra clicar: botão 🎴 na tela do WhatsApp Web',
  '• /volta caca · religa só essa parte',
  '• /volta · religa tudo',
  '• /cmd · esta lista',
@@ -4397,6 +4399,8 @@ if (typeof document !== 'undefined' && !W.__leilaoNoAuto) (async () => { await w
       if (novos && !o.desde) o.desde = Date.now(); jset(o); return true;
     } catch (e) { return false; } };
   const tick = async () => { const nu = W.__nucleo; if (rodando || !nu || !document.querySelector('#pane-side')) return;
+    // v3.46: desligada (menu ou /pausa boasvindas): quem entrar nesse tempo não recebe nada depois, ao religar
+    if (nu.parado && nu.parado('boasvindas')) { const o = jget(); o.gp2Ult = Date.now() / 1000; o.fila = []; o.desde = 0; if (noGrupo()) { o.vistos = [...new Set([...(o.vistos || []), ...sistemas()])].slice(-300); } o.ini = true; jset(o); return; }
     // 0) v2.66: pelos módulos; se funcionou, pula a leitura pela tela (evita boas-vindas em dobro)
     if (pelosModulos()) {}
     // 1) grupo aberto: lê as mensagens de sistema
@@ -4422,6 +4426,7 @@ if (typeof document !== 'undefined' && !W.__leilaoNoAuto) (async () => { await w
   const cmdTick = async () => { const nu = W.__nucleo; if (rodando || !nu || !nu.previaSelf) return;
     const ls = nu.previaSelf(), cmd = ls.find(t => /^\/boas-?vindas\b/i.test(t)); if (!cmd) return;
     const sig = cmd + ' @' + (ls.find(t => /^\d{1,2}:\d{2}$/.test(t)) || ''); if (sig === localStorage.malori_bv_cmdult) return; localStorage.malori_bv_cmdult = sig;
+    if (nu.parado && nu.parado('boasvindas')) { await nu.com('nucleo', 0, () => nu.pv('🤖 As boas-vindas estão desligadas. Religa no menu 🎴 ou manda /volta boasvindas.'), { esperar: true, timeout: 60000 }); return; }
     const nomes = cmd.replace(/^\/boas-?vindas\s*/i, '').split(/,| e /).map(primeiro).filter(Boolean); rodando = true;
     try { const r = await nu.com('boasvindas', 3, async () => { if (!await nu.abrir(GRUPO, GRUPO)) throw 'não abri o grupo'; await sleep(1000); await nu.colarEnviar(texto(nomes.length ? nomes : ['?']), { check: GRUPO, limparRobo: true }); return 'ok'; }, { esperar: true, timeout: 5 * 60000 });
       await nu.com('boasvindas', 3, () => nu.pv('🤖 Boas-vindas no grupo: ' + (r === 'ok' ? 'mandei' + (nomes.length ? ' (' + nomes.join(', ') + ')' : '') : 'não consegui (' + r + ')')), { esperar: true, timeout: 60000 }); }
@@ -5018,6 +5023,82 @@ PS.tick=async()=>{if(ocup)return;ocup=true;try{
  }catch(e){PS.erro=String(e);}finally{ocup=false;}};
 setInterval(PS.tick,20000);
 });
+// ======== PARTE: Menu na tela (v1.0, 22/12/2026) ========
+// Botão 🎴 no WhatsApp Web (dá pra arrastar) que abre um painel com chavinhas pra ligar/desligar cada parte, pausar tudo e ver o status.
+// Usa as mesmas pausas do /pausa e /volta: o que muda aqui aparece no /status e o contrário também, e fica salvo ao recarregar.
+// Não manda mensagem pra ninguém. A trava do leilão fica fora daqui de propósito.
+// Fica dentro de um shadow DOM: o resto do script (que procura botões e janelas na página) não enxerga o painel.
+quandoPronto(()=>parte('Menu na tela',()=>{
+const W=U,D=document,KPOS='malori_menu_pos';if(W.__menu)return;
+const M=W.__menu={v:'1.0',aberto:false};
+const ITENS=[
+ ['Grupo da loja',[['oferta','Ofertas do grupo','3x por dia. Junto vai a divulgação do leilão no grupo.'],['boasvindas','Boas-vindas','Mensagem pra quem entra no grupo.']]],
+ ['Parceiros',[['divulga','Divulgação nos parceiros','Posts do dia nos grupos parceiros.']]],
+ ['Clientes no privado',[['pix','Pix e envio automático','Responde quem pede a chave ou o envio.']]],
+ ['Jogos e consultas',[['caca','Caça Pokémon','Pokémon que aparece no grupo.'],['kdpkm','Quem é esse Pokémon','O jogo do /kdpkm.'],['liga','/liga nos grupos','Preço da Liga pra quem pedir.']]]];
+const N=()=>W.__nucleo;
+const hm=t=>new Date(t).toLocaleTimeString('pt-BR',{hour:'2-digit',minute:'2-digit'});
+const el=(tag,css,txt)=>{const e=D.createElement(tag);if(css)e.style.cssText=css;if(txt!=null)e.textContent=txt;return e;};
+const host=el('div','position:fixed;left:0;top:0;width:0;height:0;z-index:2147483000');host.id='malori-menu';
+const R=host.attachShadow({mode:'open'});M.raiz=R;
+// o que se digita ou clica no menu não chega nos atalhos do WhatsApp
+for(const t of ['keydown','keyup','keypress','click','mousedown','mouseup','pointerdown','pointerup','wheel'])host.addEventListener(t,e=>e.stopPropagation());
+const FONTE='font-family:Segoe UI,Helvetica,Arial,sans-serif;',BTN=FONTE+'border:0;border-radius:8px;padding:8px 10px;font-size:13px;cursor:pointer;color:#e9edef;background:#2a3942;flex:1;white-space:nowrap;';
+const bola=el('button',FONTE+'position:fixed;width:44px;height:44px;border-radius:50%;border:2px solid #00a884;background:#111b21;color:#fff;font-size:20px;line-height:1;padding:0;cursor:pointer;box-shadow:0 2px 8px rgba(0,0,0,.4);touch-action:none;','🎴');
+bola.title='Menu do script malori';bola.setAttribute('aria-label','Menu do script malori');
+const caixa=el('div',FONTE+'position:fixed;width:320px;box-sizing:border-box;max-height:calc(100vh - 24px);overflow-y:auto;background:#111b21;color:#e9edef;border:1px solid #2a3942;border-radius:12px;box-shadow:0 8px 28px rgba(0,0,0,.5);padding:14px;display:none;font-size:14px;');
+R.append(bola,caixa);
+// posição do botão (guardada); sempre dentro da janela
+let pos;try{pos=JSON.parse(localStorage[KPOS]||'null');}catch(e){}if(!pos||!isFinite(pos.x)||!isFinite(pos.y))pos={x:10,y:Math.round(innerHeight*0.55)};
+const lugar=()=>{const x=Math.max(4,Math.min(innerWidth-48,pos.x)),y=Math.max(4,Math.min(innerHeight-48,pos.y));bola.style.left=x+'px';bola.style.top=y+'px';
+ if(!M.aberto)return;const h=caixa.offsetHeight,dir=x+52+320<innerWidth;caixa.style.left=(dir?x+52:Math.max(4,x-328))+'px';caixa.style.top=Math.max(12,Math.min(innerHeight-h-12,y-h/2))+'px';};
+let ar=null;
+bola.addEventListener('pointerdown',e=>{ar={x:e.clientX,y:e.clientY,px:parseFloat(bola.style.left),py:parseFloat(bola.style.top),andou:false};try{bola.setPointerCapture(e.pointerId);}catch(x){}});
+bola.addEventListener('pointermove',e=>{if(!ar)return;const dx=e.clientX-ar.x,dy=e.clientY-ar.y;if(!ar.andou&&Math.hypot(dx,dy)<6)return;ar.andou=true;pos={x:ar.px+dx,y:ar.py+dy};lugar();});
+const largou=()=>{if(ar&&ar.andou){M.arrastou=Date.now();try{localStorage[KPOS]=JSON.stringify(pos);}catch(e){}}ar=null;};
+bola.addEventListener('pointerup',largou);bola.addEventListener('pointercancel',largou);
+bola.addEventListener('click',()=>{if(Date.now()-(M.arrastou||0)<300)return;M.abrir(!M.aberto);});
+// ---- painel ----
+const topo=el('div','display:flex;align-items:center;justify-content:space-between;margin-bottom:8px');
+const fecha=el('button',FONTE+'border:0;background:none;color:#aebac1;font-size:18px;cursor:pointer;padding:4px 8px','✕');fecha.setAttribute('aria-label','Fechar menu');fecha.onclick=()=>M.abrir(false);
+topo.append(el('strong','font-size:15px','malori TCG · v'+TUDO.versao),fecha);
+const agora=el('div','background:#202c33;border-radius:8px;padding:9px 10px;font-size:13px;line-height:1.45;white-space:pre-line;margin-bottom:8px');
+const pausas=el('div','display:flex;gap:6px;margin-bottom:4px');
+const bVolta=el('button',BTN+'background:#00a884;color:#0b141a;font-weight:600','▶️ Voltar a rodar');bVolta.onclick=()=>{const n=N();if(n)n.voltar('menu');M.pinta();};
+const bPausa=[[30,'⏸️ 30 min'],[60,'⏸️ 1 hora'],[180,'⏸️ 3 horas']].map(([m,t])=>{const b=el('button',BTN,t);b.title='Pausa tudo';b.onclick=()=>{const n=N();if(n)n.pausar(m,'menu');M.pinta();};return b;});
+pausas.append(...bPausa,bVolta);
+const dica=el('div','font-size:12px;color:#8696a0;margin-bottom:6px','Pausar tudo: o que estiver no meio termina, nada novo começa.');
+caixa.append(topo,agora,pausas,dica);
+const chaves={};
+for(const [grupo,its] of ITENS){caixa.append(el('div','font-size:12px;color:#00a884;margin:10px 0 2px',grupo));
+ for(const [id,nome,exp] of its){
+  const l=el('button',FONTE+'display:flex;align-items:center;gap:10px;width:100%;border:0;background:none;color:inherit;text-align:left;padding:7px 0;cursor:pointer');l.setAttribute('role','switch');l.setAttribute('aria-label',nome);l.dataset.parte=id;
+  const t=el('span','flex:1;min-width:0'),e=el('span','display:block;font-size:12px;color:#8696a0;line-height:1.3',exp);t.append(el('span','display:block;font-size:14px',nome),e);
+  const tr=el('span','position:relative;flex:none;width:38px;height:22px;border-radius:11px;transition:background .15s'),p=el('span','position:absolute;top:3px;width:16px;height:16px;border-radius:50%;background:#fff;transition:left .15s');tr.append(p);l.append(t,tr);
+  l.onclick=()=>{const n=N();if(!n)return;if(n.parado(id))n.voltarParte(id,'menu');else n.pararParte(id,null,'menu');M.pinta();};
+  chaves[id]={l,tr,p,e,exp};caixa.append(l);}}
+const verSt=el('button',BTN+'width:100%;margin-top:10px','Ver status completo'),txSt=el('div','display:none;white-space:pre-wrap;overflow-wrap:anywhere;font-size:12px;line-height:1.45;background:#202c33;border-radius:8px;padding:10px;margin-top:8px;user-select:text');
+verSt.onclick=()=>{const ab=txSt.style.display==='none';txSt.style.display=ab?'block':'none';verSt.textContent=ab?'Esconder status':'Ver status completo';M.pinta();lugar();};
+caixa.append(verSt,txSt);
+M.pinta=()=>{const n=N(),p=n&&n.pausa(),ps=n?n.pausas():{},des=Object.keys(chaves).filter(d=>ps[d]);
+ bola.style.borderColor=!n||p?'#f15c6d':des.length?'#ffb02e':'#00a884';bola.textContent=p?'⏸️':'🎴';if(!M.aberto)return;
+ for(const d in chaves){const c=chaves[d],on=!ps[d];c.l.setAttribute('aria-checked',String(on));c.tr.style.background=on?'#00a884':'#54656f';c.p.style.left=on?'19px':'3px';c.e.textContent=ps[d]&&ps[d].ate?'Desligado até '+hm(ps[d].ate):c.exp;c.l.disabled=!n;}
+ bVolta.style.display=p?'':'none';for(const b of bPausa)b.style.display=p?'none':'';
+ if(!n){agora.textContent='⏳ O script ainda está carregando.';return;}
+ n.livre();const t=n.trava,ls=[p?'⏸️ Tudo pausado até '+hm(p.ate):'▶️ Rodando'+(des.length?' ('+des.length+(des.length>1?' partes desligadas)':' parte desligada)'):'')];
+ if(t)ls.push('🔒 Usando a tela: '+n.nome(t.dono)+', desde '+hm(t.desde));
+ for(const d of ['leilao','sorteio','spoiler'])if(ps[d])ls.push('⏸️ '+n.nome(d)+' parado (/volta '+d+')');
+ if(ps.leilao)ls.push('Com o leilão parado, a divulgação e o /liga também param.');
+ try{ls.push(TUDO.divResumo(false));}catch(e){}
+ agora.textContent=ls.join('\n');
+ if(txSt.style.display!=='none'&&!(R.getSelection&&String(R.getSelection()||''))){let s;try{s=n.textoStatus().replace(/\*/g,'').replace(/\n+Todos os comandos:.*$/,'');}catch(e){s='Erro ao ler o status: '+e;}if(txSt.textContent!==s)txSt.textContent=s;}};
+M.abrir=v=>{M.aberto=!!v;caixa.style.display=v?'block':'none';M.pinta();lugar();};
+caixa.addEventListener('keydown',e=>{if(e.key==='Escape')M.abrir(false);});
+D.addEventListener('pointerdown',e=>{if(M.aberto&&e.isTrusted&&!e.composedPath().includes(host))M.abrir(false);},true); // só clique de verdade fecha; os do robô não
+W.addEventListener('resize',lugar);
+const poe=()=>{if(D.body&&!host.isConnected&&D.querySelector('#pane-side')){D.body.appendChild(host);lugar();}};
+poe();setInterval(()=>{try{poe();if(host.isConnected)M.pinta();}catch(e){}},2000);
+}));
 // ======== PARTE: Atualização (v1.0, 05/12/2026) ========
 // O Tampermonkey baixa a versão nova do GitHub sozinho (@updateURL). Esta parte:
 //  - a cada 30 min lê a versão publicada no GitHub; se for mais nova que a que está rodando, recarrega o WhatsApp quando a tela
@@ -5028,7 +5109,7 @@ quandoPronto(()=>parte('Atualização',()=>{
 const W=U,RAW='https://raw.githubusercontent.com/gabmaloristore-ops/malori-whatsapp/main/malori-whatsapp-codigo.js',K='malori_atualiza';
 // v2.90: a versão "rodando" vem do próprio cabeçalho (@version) que o carregador 4.0 leu; o número fixo abaixo é só reserva.
 // (10/12: a v2.89 subiu o @version mas esqueceu este número → achava que estava velha e recarregava sem parar.)
-let AQUI='3.45';{const cc=(U.__maloriCarregador||{}).codigo;if(cc&&cc!=='?')AQUI=cc;}
+let AQUI='3.46';{const cc=(U.__maloriCarregador||{}).codigo;if(cc&&cc!=='?')AQUI=cc;}
 const sleep=x=>new Promise(r=>setTimeout(r,x));
 const jg=()=>{try{return JSON.parse(localStorage[K]||'{}')}catch(e){return {}}},js=o=>{try{localStorage[K]=JSON.stringify(o)}catch(e){}};
 const num=v=>String(v||'0').split('.').map(x=>parseInt(x)||0),maior=(a,b)=>{const x=num(a),y=num(b);for(let i=0;i<Math.max(x.length,y.length);i++){if((x[i]||0)!==(y[i]||0))return (x[i]||0)>(y[i]||0);}return false;};
