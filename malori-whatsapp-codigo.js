@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         malori TCG · WhatsApp (tudo num script só)
 // @namespace    malori-tcg
-// @version      3.43
+// @version      3.44
 // @description  Todos os scripts do WhatsApp da malori TCG num arquivo só: Núcleo (um por vez, /pausa, /status, /cmd), spoiler + Pix/envio + dados de envio, ajuste Pix/frete, lista de clientes, status na planilha, leilão automático, ofertas do grupo (10h, 15h, 19h), Caça Pokémon e /kdpkm.
 // @match        https://web.whatsapp.com/*
 // @grant        GM_xmlhttpRequest
@@ -25,6 +25,7 @@
 // v2.76 (09/12/2026): abrir conversa — se a busca pelo nome inteiro não acha (emoji, "/" no nome, ex.: "🌊 Mar de Cartas/Grifo Geek", "VIT STORE TCG 💎🔥"), busca pelo pedaço de texto do nome e confere pelo título.
 // v2.75 (09/12/2026): atualização sem o Tampermonkey checar — o script instalado vira um carregador (v3.0) que puxa este arquivo (malori-whatsapp-codigo.js) por @require; com "Recursos externos → Intervalo de atualizações: Sempre" no Tampermonkey, a versão nova entra na próxima recarga.
 // v2.74 (09/12/2026): divulgação — no dia da live, a live passa na frente do leilão; VIT, PJ (2 posts/dia) e Biludo (até 5) recebem live E o outro tema no mesmo dia.
+// v3.44 (22/12/2026): correção de bugs: pedidos de Pix/frete da v3.04 que nunca eram reconhecidos, cobrança indo pra conversa parecida ou repetida, celular lido como CPF, CEP com ponto, post de parceiro sumindo no fim do horário, itens perdidos na fila da planilha.
 // v3.43 (22/12/2026): lista de clientes e endereços saíram do código; lê das abas Clientes zap e Clientes com o seu login do Google, sem link público.
 // v3.42 (22/12/2026): /venda (teste) entende "a custo" / "preço de custo".
 // v3.41 (22/12/2026): /venda no seu chat, em MODO TESTE — lê cliente + itens, acha os produtos no Estoque/cartas, mostra preço, estoque e lucro. Não grava nada.
@@ -170,7 +171,7 @@ const __corpo=function(){
 
 const U=typeof unsafeWindow!=='undefined'?unsafeWindow:window;
 if(U.__maloriTudo)return;
-const TUDO=U.__maloriTudo={versao:((U.__maloriCarregador||{}).codigo)||'3.43',partes:{}};
+const TUDO=U.__maloriTudo={versao:((U.__maloriCarregador||{}).codigo)||'3.44',partes:{}};
 const parte=(nome,fn)=>{try{fn();TUDO.partes[nome]='ok';}catch(e){TUDO.partes[nome]='ERRO: '+e;try{console.error('[malori] parte '+nome+' falhou',e);}catch(x){}}};
 // v2.13: nome que aparece no GRUPO = só o primeiro nome ("Bruna trubby 0770 Ramos" → "Bruna"; "~ João" → "João"; só número → reserva)
 const pNome=(n,reserva)=>{if(n==='Você')return 'Gabriel';const w=String(n||'').replace(/^[~\s]+/,'').split(/\s+/).map(x=>x.replace(/[^\p{L}'-]/gu,'')).find(x=>x.length>=2);return w?w[0].toUpperCase()+w.slice(1).toLowerCase():(reserva||'Alguém');};
@@ -834,13 +835,13 @@ A.handle=async(title,k,tipo,n)=>{
   await A.send(title,g.txt);A.ev('ENVIADO guardado → '+title+' ('+ap+')');
   await ms.pv('🤖 Auto: mandei pra *'+title+'* ('+ap+') o que tem guardado:\n'+g.itens.map(x=>'• '+x).join('\n')+(g.total?'\nTotal: R$ '+g.total.toFixed(2).replace('.',','):'')+'\nEscreveu: "'+hit.txt.slice(0,120)+'"');
   return 'enviado';}
- if(tipo==='envio'&&comEnd&&localStorage.malori_sf_token&&window.__leilao&&window.__leilao.sfCotarTexto){const cep=(String(c.e||'').match(/\b\d{5}-?\d{3}\b/)||[])[0];if(cep){const t=await window.__leilao.sfCotarTexto(cep,c.n||title,title,{end:c.e,guardado:c.s});if(t&&/etiqueta ok/.test(t)){await ms.pv('📦 *'+title+'* ('+(c.n||'?')+') pediu envio: "'+hit.txt.slice(0,80)+'"\n\n'+t);A.ev('COTAÇÃO no PV (envio) → '+title);return 'cotação no seu PV (esperando /etiqueta ok)';}}} // v3.03: uma mensagem só, depois do seu ok
+ if(tipo==='envio'&&comEnd&&localStorage.malori_sf_token&&window.__leilao&&window.__leilao.sfCotarTexto){const cep=A.achaCep(c.e);if(cep){const t=await window.__leilao.sfCotarTexto(cep,c.n||title,title,{end:c.e,guardado:c.s});if(t&&/etiqueta ok/.test(t)){await ms.pv('📦 *'+title+'* ('+(c.n||'?')+') pediu envio: "'+hit.txt.slice(0,80)+'"\n\n'+t);A.ev('COTAÇÃO no PV (envio) → '+title);return 'cotação no seu PV (esperando /etiqueta ok)';}}} // v3.03: uma mensagem só, depois do seu ok
  let txt=tipo==='pix'?A.MSG_PIX:(comEnd?A.msgEnvOk(c):A.MSG_ENV_NEW);
  const temLista=!!c.temLista,sac=(c.s||[]);
  if(tipo==='envio')txt=A.comSacolinha(txt,c);
  await A.send(title,txt);if(tipo==='pix'){await ms.sleep(1200);try{await A.send(title,A.PIX_KEY);}catch(e){A.ev('chave Pix separada falhou: '+e);}}
  A.ev('ENVIADO '+tipo+' → '+title+' ('+c.n+') · pediu: '+hit.txt.slice(0,60));
- if(tipo==='envio'&&comEnd){try{const Lz=window.__leilao,cep=(String(c.e||'').match(/\b\d{5}-?\d{3}\b/)||[])[0];if(Lz&&Lz.sfCotarTexto&&cep){const t=await Lz.sfCotarTexto(cep,c.n||title,title);if(t)await ms.pv(t);}}catch(e){A.ev('cotação falhou: '+e);}} // v2.98
+ if(tipo==='envio'&&comEnd){try{const Lz=window.__leilao,cep=A.achaCep(c.e);if(Lz&&Lz.sfCotarTexto&&cep){const t=await Lz.sfCotarTexto(cep,c.n||title,title);if(t)await ms.pv(t);}}catch(e){A.ev('cotação falhou: '+e);}} // v2.98
  const sacNota=tipo!=='envio'?'':(!temLista?'\n(lista da planilha ainda não carregou, não sei o que tem guardado)':sac.length?'\n🛍️ Guardado: '+sac.join(' | '):'\n⚠️ *Não tem nada guardado pra '+c.n+'* na planilha (sacolinha/separado). Confere se falta lançar a venda.');
  await ms.pv('🤖 Auto: mandei '+(tipo==='pix'?'a chave Pix':(comEnd?'o pedido de confirmação de envio (com o endereço salvo)':'o pedido de dados de envio'))+' pra *'+title+'* ('+c.n+').\nEscreveu: "'+hit.txt.slice(0,120)+'"'+sacNota);
  return 'enviado';};
@@ -900,14 +901,20 @@ A.MSG_ACK=`🤖 _Mensagem automática da malori TCG_
 
 Recebi seus dados, valeu! 📦
 Já já te mando as opções e o valor do frete 😉`;
-A.RX_DADOS=/(\b\d{3}\.?\d{3}\.?\d{3}-?\d{2}\b)|(\b\d{5}-?\d{3}\b)|\b(rua|avenida|av\.|travessa|estrada|alameda|rodovia|bairro|apto|apartamento|casa \d|n[º°o]\s?\d)/i;
+A.RX_DADOS=/(\b\d{3}\.?\d{3}\.?\d{3}-?\d{2}\b)|(\b\d{2}\.?\d{3}-?\d{3}\b)|\b(rua|avenida|av\.|travessa|estrada|alameda|rodovia|bairro|apto|apartamento|casa \d|n[º°o]\s?\d)/i;
 A.RX_CONF=/\b(sim|isso|mesmo|mesma|continua|pode ser|correios|pac|sedex|loggi|uber|retir|tanto faz|o mais barato|qualquer)\b/;
 A.pend=()=>A.log().pendentes||{};
 // v1.5: separa os dados que o cliente mandou (pode vir em várias mensagens)
+// v3.44: CEP com ponto ("76.387-050") também vale; devolve sempre 00000-000
+A.achaCep=s=>{const m=String(s||'').match(/\b(\d{2})\.?(\d{3})-?(\d{3})\b/);return m?m[1]+m[2]+'-'+m[3]:'';};
+// v3.44: celular de 11 dígitos não é CPF. Ganha o que fecha a conta, tem pontuação ou vem depois de "CPF"
+A.cpfFecha=c=>{const d=String(c).replace(/\D/g,'');if(d.length!==11||/^(\d)\1+$/.test(d))return false;const dv=n=>{let s=0;for(let i=0;i<n;i++)s+=+d[i]*(n+1-i);return s*10%11%10;};return dv(9)===+d[9]&&dv(10)===+d[10];};
+A.achaCpf=t=>{let melhor='',nota=-1;for(const m of String(t||'').matchAll(/\b\d{3}\.?\d{3}\.?\d{3}-?\d{2}\b/g)){
+ const claro=/\D/.test(m[0])||/cpf\W*$/i.test(t.slice(0,m.index)),fone=/^[1-9][1-9]9\d{8}$/.test(m[0]),n=(A.cpfFecha(m[0])?4:0)+(claro?2:0)-(fone&&!claro?3:0);if(n>nota){nota=n;melhor=m[0];}}return melhor;};
 A.parseDados=t=>{const L=t.split(/\n| \| /).map(x=>x.replace(/^[\s•*_\-–👤🪪📮🏠🚚📍]+/u,'').trim()).filter(Boolean);const o={};
  const tira=(x,re)=>x.replace(re,'').replace(/^[:\-–\s]+/,'').trim();
- const cpf=t.match(/\b\d{3}\.?\d{3}\.?\d{3}-?\d{2}\b/);if(cpf)o.cpf=cpf[0];
- const cep=t.replace(cpf?cpf[0]:'#','').match(/\b\d{2}\.?\d{3}-?\d{3}\b/);if(cep)o.cep=cep[0];
+ const cpf=A.achaCpf(t);if(cpf)o.cpf=cpf;
+ const cep=t.replace(cpf||'#','').match(/\b\d{2}\.?\d{3}-?\d{3}\b/);if(cep)o.cep=cep[0];
  const env=A.norm(t).match(/\b(sedex|pac|loggi|uber|retirada|retirar|retiro|em maos|correios|mais barato)\b/);if(env)o.envio=env[1];
  const end=[];for(const l0 of L){const l=l0,n=A.norm(l);
   if(/^nome\b/.test(n)){o.nome=tira(l,/^nome( completo)?/i);continue;}
@@ -946,7 +953,7 @@ A.handleDados=async(title)=>{const s=[...document.querySelectorAll('#pane-side s
  A.filaPlanilha(c.n||'',title,dados,(c.s||[]).join(' / '),txt.slice(0,400));
  const sac=c.temLista?(c.s&&c.s.length?'\n\n🛍️ Guardado: '+c.s.join(' | '):'\n\n⚠️ Não tem nada guardado pra ele na planilha.'):'';
  await ms.pv('📦 Auto: *'+title+'*'+(c.n?' ('+c.n+')':'')+' mandou os dados de envio. Respondi que já já passo o frete.\n\n'+A.fmtDados(dados)+sac+'\n\nTexto original: "'+txt.slice(0,300)+'"\n📊 Vai pra aba Dados recebidos da planilha.');
- try{const Lz=window.__leilao,cep=(JSON.stringify(dados).match(/\b\d{5}-?\d{3}\b/)||String(c.e||'').match(/\b\d{5}-?\d{3}\b/)||[])[0];if(Lz&&Lz.sfCotarTexto&&cep){const t=await Lz.sfCotarTexto(cep,c.n||title,title);if(t)await ms.pv(t);}}catch(e){A.ev('cotação falhou: '+e);}
+ try{const Lz=window.__leilao,novoSemCep=temNovos&&!!dados.endereco&&!A.achaCep(dados.cep)&&!A.achaCep(dados.endereco),cep=A.achaCep(dados.cep)||A.achaCep(dados.endereco)||(novoSemCep?'':A.achaCep(c.e));if(novoSemCep)await ms.pv('💰 Frete: *'+title+'* mandou endereço sem CEP, então não cotei (o CEP antigo podia ser de outro lugar). Pede o CEP e manda /frete.');if(Lz&&Lz.sfCotarTexto&&cep){const t=await Lz.sfCotarTexto(cep,c.n||title,title);if(t)await ms.pv(t);}}catch(e){A.ev('cotação falhou: '+e);}
  return 'ack';};
 A.tickDados=async()=>{if(ms.busy||!document.querySelector('#pane-side'))return;const p=A.pend();
  for(const r of [...document.querySelectorAll('#pane-side [role=row]')]){const title=r.querySelector('span[title]')?.getAttribute('title');if(!title||!p[title]||p[title].status!=='aguardando dados')continue;
@@ -963,7 +970,9 @@ A.ev('modulo de dados de envio instalado');window.__installResult.dados=true;
 // ===== Ajustes de reconhecimento (17/11 00:20) =====
 (async()=>{await new Promise(r=>{const i=setInterval(()=>{if(window.__installResult&&window.__auto?.RX_PIX_NO){clearInterval(i);r()}},300)});const A=window.__auto;
 A.RX_PIX_NO=new RegExp(A.RX_PIX_NO.source.slice(0,-1)+'|\\bmeu pix\\b|\\bminha chave\\b|\\bte passar (o |é |e )?meu)');
-A.RX_ENV=new RegExp(A.RX_ENV.source+'|\\b(manda|mande|passa|passe|me passa|me fala|fala|e o|cade o|qual e o|quanto e o) (o )?frete\\b'); A.RX_ENV=new RegExp(A.RX_ENV.source+'|\\b(faz|faca|fazer|pode fazer|pode faze|bora fazer|vamos fazer|quero fazer|ja faz|da pra fazer|consegue fazer) (o |um |meu )?envio\\b|^\\s*(o )?(envio|enviar|envia|envia ai|manda ai|pode mandar|pode enviar|despacha|bora enviar|bora mandar)[\\s!.?]*$|\\b(e o|cade o|como fica o|como faz o|e sobre o) envio\\b'); // v3.02: "Envio", "Faz envio" (Ney 10/12) A.RX_ENV=new RegExp(A.RX_ENV.source+'|'+"\\b(quero|queria|gostaria de|preciso|vou querer|bora) (receber|que (envie|mande|envia|manda|despache|poste))\\b|\\b(como|quando) (eu )?(recebo|faco pra receber|faz pra receber|vai ser o envio|fica o envio)\\b|\\b(me envia|me envie|me manda|me mande) (as cartas|o pedido|minhas coisas|tudo|o que ta guardado|o que esta guardado|o box|os boosters|minha compra)\\b|\\b(manda|envia|mande|envie) (as minhas|o que ta guardado|o que esta guardado|minha compra|meus itens|minhas cartas)\\b|\\b(pode|consegue|da pra|ja pode|ja da pra) (postar|despachar|entregar|mandar pelos correios|enviar pelos correios|mandar pra mim|enviar pra mim)\\b|\\b(fecha|fechar|fechamos|vamos fechar|bora fechar) (o|meu)? ?(envio|pacote|frete)\\b|\\b(quanto|qual o valor|qual valor|quanto custa|quanto sai|quanto fica|quanto da|quanto vai ficar|quanto ficaria) (pra|para) (mandar|enviar|postar|despachar|entregar)\\b|\\b(quanto custa|preco|pre\u00e7o|custo|valor) (do|de|pro) (frete|envio|sedex|pac)\\b|\\b(frete|envio) (pro|pra|para o|para) (meu )?(cep|endereco|cidade|estado|casa)\\b|\\bcalcula(r)? (o )?(frete|envio)\\b|\\b(cota|cotar|cotacao|orcamento) (do |de )?(frete|envio)\\b|^\\s*(e )?(o )?(frete|envio|sedex|pac|correios|frete \\?)\\s*\\??\\s*$|\\b(e|cade|como fica|como faz|e sobre) o frete\\b|\\b(tira|tirar|libera|liberar) (da|minha) sacolinha\\b|\\bpode (mandar|enviar|despachar|postar) (tudo|o pacote|o que tem|as cartas)\\b"); A.RX_PAGAR=new RegExp(A.RX_PAGAR.source+'|'+"\\b(quanto (eu )?te devo|quanto (que )?(deu|ficou|fica|da) (tudo|o total|no total|minha conta|meu pedido)|me (manda|passa|fala) (o )?total|qual (e )?(o )?total|fecha (a )?(conta|minha conta|meu pedido|pra mim)|faz (a )?conta|manda (os )?dados (pra|para|de) (pagar|pagamento|transferencia|deposito)|qual (a |o |e o |e a )?(conta|cnpj|chave)|^\\s*cnpj\\s*\\??\\s*$|(posso|vou|ja vou|quero) (te )?(pagar|transferir|depositar|mandar o dinheiro|fazer a transferencia|fazer o pagamento)|(como|onde) (eu )?(te )?(pago|transfiro|deposito|fa\u00e7o o pagamento|faco o pagamento)|(quero|vou|bora) (acertar|quitar|pagar) (tudo|a conta|o que devo|o leilao|os leiloes|as cartas)?|(manda|passa|me da|me passa) (os )?dados (bancarios|pra transferencia)|aceita (pix|transferencia))\\b"); // v3.04: muitas formas de pedir frete/envio e Pix
+A.RX_ENV=new RegExp(A.RX_ENV.source+'|\\b(manda|mande|passa|passe|me passa|me fala|fala|e o|cade o|qual e o|quanto e o) (o )?frete\\b'); A.RX_ENV=new RegExp(A.RX_ENV.source+'|\\b(faz|faca|fazer|pode fazer|pode faze|bora fazer|vamos fazer|quero fazer|ja faz|da pra fazer|consegue fazer) (o |um |meu )?envio\\b|^\\s*(o )?(envio|enviar|envia|envia ai|manda ai|pode mandar|pode enviar|despacha|bora enviar|bora mandar)[\\s!.?]*$|\\b(e o|cade o|como fica o|como faz o|e sobre o) envio\\b'); // v3.02: "Envio", "Faz envio" (Ney 10/12)
+A.RX_ENV=new RegExp(A.RX_ENV.source+'|'+"\\b(quero|queria|gostaria de|preciso|vou querer|bora) (receber|que (envie|mande|envia|manda|despache|poste))\\b|\\b(como|quando) (eu )?(recebo|faco pra receber|faz pra receber|vai ser o envio|fica o envio)\\b|\\b(me envia|me envie|me manda|me mande) (as cartas|o pedido|minhas coisas|tudo|o que ta guardado|o que esta guardado|o box|os boosters|minha compra)\\b|\\b(manda|envia|mande|envie) (as minhas|o que ta guardado|o que esta guardado|minha compra|meus itens|minhas cartas)\\b|\\b(pode|consegue|da pra|ja pode|ja da pra) (postar|despachar|entregar|mandar pelos correios|enviar pelos correios|mandar pra mim|enviar pra mim)\\b|\\b(fecha|fechar|fechamos|vamos fechar|bora fechar) (o|meu)? ?(envio|pacote|frete)\\b|\\b(quanto|qual o valor|qual valor|quanto custa|quanto sai|quanto fica|quanto da|quanto vai ficar|quanto ficaria) (pra|para) (mandar|enviar|postar|despachar|entregar)\\b|\\b(quanto custa|preco|pre\u00e7o|custo|valor) (o|do|de|pro) (frete|envio|sedex|pac)\\b|\\b(frete|envio) (pro|pra|para o|para) (meu )?(cep|endereco|cidade|estado|casa)\\b|\\bcalcula(r)? (o )?(frete|envio)\\b|\\b(cota|cotar|cotacao|orcamento) (do |de )?(frete|envio)\\b|^\\s*(e )?(o )?(frete|envio)\\s*\\??\\s*$|\\b(e|cade|como fica|como faz|e sobre) o frete\\b|\\b(tira|tirar|libera|liberar) (da|minha) sacolinha\\b|\\bpode (mandar|enviar|despachar|postar) (tudo|o pacote|o que tem|as cartas)\\b"); A.RX_PAGAR=new RegExp(A.RX_PAGAR.source+'|'+"\\b(quanto (eu )?te devo|quanto (que )?(deu|ficou|fica|da) (tudo|o total|no total|minha conta|meu pedido)|me (manda|passa|fala) (o )?total|qual (e )?(o )?total|fecha (a )?(conta|minha conta|meu pedido|pra mim)|faz (a )?conta|manda (os )?dados (pra|para|de) (pagar|pagamento|transferencia|deposito)|qual (a |o |e o |e a )?(conta|cnpj|chave)|^\\s*cnpj(?=\\s*\\??\\s*$)|(posso|vou|ja vou|quero) (te )?(pagar|transferir|depositar|mandar o dinheiro|fazer a transferencia|fazer o pagamento)|(como|onde) (eu )?(te )?(pago|transfiro|deposito|fa\u00e7o o pagamento|faco o pagamento)|(quero|vou|bora) (acertar|quitar|pagar) (tudo|a conta|o que devo|o leilao|os leiloes|as cartas)?|(manda|passa|me da|me passa) (os )?dados (bancarios|pra transferencia)|aceita (pix|transferencia))\\b"); // v3.04: muitas formas de pedir frete/envio e Pix
+// v3.44: essas duas listas da v3.04 estavam na mesma linha de um comentário e nunca rodavam. Só "sedex"/"pac" sozinho ficou de fora: é a resposta da cotação.
 })();
 
  }
@@ -1138,7 +1147,7 @@ const send=()=>{let s=null,nu=null;try{s=JSON.parse(localStorage.malori_status||
   'Último evento do jogo: '+((()=>{try{return (JSON.parse(localStorage.malori_kdpkm_log||'{}').eventos||[]).slice(-3).join(' | ')}catch(e){return ''}})()||'nenhum'),
   'Leilão: '+lei,'🔥 Ofertas: '+(U.__ofertas&&U.__ofertas.resumo?U.__ofertas.resumo():'NÃO carregou'),divResumo(false)].join('\n'):'—';
  const body=E_SIT+'='+encodeURIComponent(sit)+'&'+E_DET+'='+encodeURIComponent(det);
- GM_xmlhttpRequest({method:'POST',url:FORM,headers:{'Content-Type':'application/x-www-form-urlencoded'},data:body,
+ GM_xmlhttpRequest({method:'POST',url:FORM,headers:{'Content-Type':'application/x-www-form-urlencoded'},data:body,timeout:60000,
   onload:r=>{if(r.status===200)localStorage.malori_status_envio=String(Date.now());}});};
 setTimeout(send,90000);setInterval(send,15*60000);
 
@@ -1172,12 +1181,14 @@ setTimeout(baixarLista,20000);setInterval(baixarLista,6*3600000);
 // ---------------- jogo /kdpkm: vitórias para o formulário ----------------
 const VFORM='https://docs.google.com/forms/d/e/1FAIpQLSeAiaramtXEqzSBP9x7HSqg-4353RZujmdhVD9ZFZbx-CwWfA/formResponse',E_VIT='entry.1578805240';
 let enviando=false;
+// v3.44: tira da fila só o item que foi enviado (dois com o mesmo horário sumiam juntos e um nunca chegava na planilha)
+const semItem=(f,v)=>{const k=JSON.stringify(v),i=f.findIndex(x=>JSON.stringify(x)===k);return i<0?f:[...f.slice(0,i),...f.slice(i+1)];};
 const enviarVitorias=()=>{if(enviando)return;let fila=[];try{fila=JSON.parse(localStorage.malori_kdpkm_fila||'[]')}catch(e){}
  if(!fila.length)return;const v=fila[0];enviando=true;
  const txt=[v.autor,v.pts,v.pk].map(s=>String(s).replace(/\|/g,'/').trim()).join('|');
- GM_xmlhttpRequest({method:'POST',url:VFORM,headers:{'Content-Type':'application/x-www-form-urlencoded'},data:E_VIT+'='+encodeURIComponent(txt),
+ GM_xmlhttpRequest({method:'POST',url:VFORM,headers:{'Content-Type':'application/x-www-form-urlencoded'},data:E_VIT+'='+encodeURIComponent(txt),timeout:60000,
   onload:r=>{enviando=false;if(r.status===200){let f=[];try{f=JSON.parse(localStorage.malori_kdpkm_fila||'[]')}catch(e){}
-   localStorage.malori_kdpkm_fila=JSON.stringify(f.filter(x=>x.ts!==v.ts));}},onerror:()=>{enviando=false;},ontimeout:()=>{enviando=false;}});};
+   localStorage.malori_kdpkm_fila=JSON.stringify(semItem(f,v));}},onerror:()=>{enviando=false;},ontimeout:()=>{enviando=false;}});};
 setInterval(enviarVitorias,30000);
 
 // ---------------- leilão: resultados para a planilha (v1.5) ----------------
@@ -1188,7 +1199,7 @@ const enviarLeilao=()=>{if(enviandoL)return;let cfg=null,fila=[];
  if(!cfg||!cfg.url||!cfg.entry||!fila.length)return;const v=fila[0];enviandoL=true;
  GM_xmlhttpRequest({method:'POST',url:cfg.url,headers:{'Content-Type':'application/x-www-form-urlencoded'},data:cfg.entry+'='+encodeURIComponent(v.txt),timeout:60000,
   onload:r=>{enviandoL=false;if(r.status===200){let f=[];try{f=JSON.parse(localStorage.malori_leilao_fila||'[]')}catch(e){}
-   localStorage.malori_leilao_fila=JSON.stringify(f.filter(x=>x.ts!==v.ts));delete localStorage.malori_leilao_form_erro;}
+   localStorage.malori_leilao_fila=JSON.stringify(semItem(f,v));delete localStorage.malori_leilao_form_erro;}
    else localStorage.malori_leilao_form_erro='status '+r.status;},
   onerror:()=>{enviandoL=false;localStorage.malori_leilao_form_erro='erro de rede';},ontimeout:()=>{enviandoL=false;localStorage.malori_leilao_form_erro='timeout';}});};
 setInterval(enviarLeilao,20000);
@@ -1415,6 +1426,9 @@ L.closePanel = async () => {
 };
 // v0.14.4: confere a conversa pelo núcleo (emoji no nome vira imagem no cabeçalho; "Trubby x Malori 🧬" dava 'chat errado')
 const noChatL = check => W.__nucleo && W.__nucleo.noChat ? W.__nucleo.noChat(check) : header().startsWith(check);
+// v3.44: deu errado depois de colar → tira da caixa o texto que o próprio script colou (ficava lá e travava todos os envios seguintes)
+const tiraColado = async txt => { const nu = W.__nucleo, b = document.querySelector('footer [contenteditable=true]'); if (!nu || !b) return;
+  const ini = nu.limpa(b.innerText).slice(0, 20); if (ini && nu.limpa(txt).includes(ini)) await nu.limparCaixa(false); };
 L.sendHere = async (txt, check) => {
   if (!noChatL(check)) throw 'chat errado';
   const box = document.querySelector('footer [contenteditable=true]');
@@ -1422,9 +1436,9 @@ L.sendHere = async (txt, check) => {
   box.focus(); const dt = new DataTransfer(); dt.setData('text/plain', txt);
   box.dispatchEvent(new ClipboardEvent('paste', { clipboardData: dt, bubbles: true, cancelable: true }));
   await sleep(800);
-  if (box.children.length !== txt.split('\n').length) throw 'colagem errada (' + box.children.length + ' linhas)';
-  if (!noChatL(check)) throw 'chat mudou';
-  const b = document.querySelector('footer [aria-label="Enviar"]'); (b.closest('button,[role=button]') || b).click();
+  if (box.children.length !== txt.split('\n').length) { const n = box.children.length; await tiraColado(txt); throw 'colagem errada (' + n + ' linhas)'; }
+  if (!noChatL(check)) { await tiraColado(txt); throw 'chat mudou'; }
+  const b = document.querySelector('footer [aria-label="Enviar"]'); if (!b) { await tiraColado(txt); throw 'sem botão enviar'; } (b.closest('button,[role=button]') || b).click();
   await sleep(1500); return true;
 };
 L.sendGroup = async txt => { const c = L.cfg(); await L.closePanel(); if (!await L.openChat(c.grupo, c.gchk)) throw 'nao abriu o grupo'; return L.sendHere(txt, c.gchk); };
@@ -1439,15 +1453,26 @@ L.pv = async txt => {
   finally { await L.openChat(c.grupo, c.gchk); }
 };
 // v0.3: PV de um arrematante (só com pvDireto). Título do chat = contatos[nome] ou o nome que aparece no voto.
+// v3.44: o cabeçalho tem que ser o nome INTEIRO ("Ana" não serve pra "Ana Paula"): aqui vai cobrança e Pix
+const tituloExato = t => { const h = header().split('\n')[0].trim(); if (h && h === t) return true; const nu = W.__nucleo; if (!nu) return false; const a = nu.limpa(h), b = nu.limpa(t); return !!b && a === b; };
+// v3.44: a chave Pix é uma etapa separada: se só ela falhar, tenta de novo e avisa; não repete a cobrança
+const mandaPix = async (nome, envia) => { let err; for (let i = 0; i < 2; i++) { try { await sleep(1200); await envia(); return true; } catch (e) { err = e; } }
+  L.ev({ tipo: 'chave Pix não foi', nome, msg: String(err) }); await L.pv(`🤖 ⚠️ A mensagem foi pra *${nome}*, mas a chave Pix não. Manda você: ${PIX}`); return false; };
 L.pvPara = async (nome, txt) => {
   const c = L.cfg(), title = (c.contatos || {})[nome] || nome;
   // v2.65: primeiro pelos módulos (funciona com contato não salvo, "~ Nome"); se falhar, jeito antigo pela tela
   const comPix = /a chave vai na mensagem de baixo/.test(txt); // v2.97: chave Pix sempre sozinha, logo depois
-  if (U.__hidetag && U.__hidetag.pvMembro && U.__hidetag.ok()) { try { await U.__hidetag.pvMembro(c.grupo, nome, txt); if (comPix) { await sleep(1200); await U.__hidetag.pvMembro(c.grupo, nome, PIX); } return true; } catch (e) { L.ev({ tipo: 'PV pelos módulos falhou', nome, msg: String(e) }); } }
+  const H = U.__hidetag;
+  if (H && H.pvMembro && H.ok()) { let foi = false; try { await H.pvMembro(c.grupo, nome, txt); foi = true; } catch (e) { L.ev({ tipo: 'PV pelos módulos falhou', nome, msg: String(e) }); }
+    if (foi) { if (comPix) await mandaPix(nome, () => H.pvMembro(c.grupo, nome, PIX)); return true; } }
   await L.closePanel();
   try {
+    if (!tituloExato(title)) await L.openChat(c.grupo, c.gchk); // sai de um chat parecido que esteja aberto
     if (!await L.openChat(title, title)) return false;
-    await L.sendHere(txt, title); if (comPix) { await sleep(1200); await L.sendHere(PIX, title); } return true;
+    if (!tituloExato(title)) { L.ev({ tipo: 'PV arrematante: abriu outra conversa, não mandei', nome }); return false; }
+    await L.sendHere(txt, title);
+    if (comPix) await mandaPix(nome, async () => { if (!tituloExato(title)) throw 'chat mudou'; await L.sendHere(PIX, title); });
+    return true;
   } catch (e) { L.ev({ tipo: 'ERRO PV arrematante', nome, msg: String(e) }); return false; }
   finally { await L.openChat(c.grupo, c.gchk); }
 };
@@ -2341,6 +2366,8 @@ L.tirar = async nums => {
   return 'trocado';
 };
 // ---------- v0.6: comandos no seu chat — /iniciarleilao [qtde] [quando] [duração] [teste|valendo] [semspoiler] · /cancelarleilao N ----------
+// v3.44: data sem ano que já passou = ano que vem, se for logo ali (em dezembro, "05/01 20h" dava "já passou")
+const viraAno = d => { if (d.getTime() > Date.now()) return d; const x = new Date(d); x.setFullYear(x.getFullYear() + 1); return x.getTime() - Date.now() < 90 * 864e5 ? x : d; };
 const DIA_N = { domingo: 0, segunda: 1, terca: 2, quarta: 3, quinta: 4, sexta: 5, sabado: 6, dom: 0, seg: 1, ter: 2, qua: 3, qui: 4, sex: 5, sab: 6 };
 const AJUDA_CMD = ['Exemplos:', '/iniciarleilao 10 agora 30min', '/iniciarleilao 20 21h', '/iniciarleilao 15 amanha 20h', '/iniciarleilao 20 sexta 20h 24h valendo', '/iniciarleilao 8 05/12 19h30 2h teste semspoiler', '/iniciarleilao 10 agora 10h + brock henrique; 199/165; linha 87', '/iniciarleilao 24 quinta 20h 24h valendo malori + todas consignado ney', '/iniciarleilao 15 sexta 20h valendo chines -20% +10%',
   '', 'qtde = nº de cartas (padrão 20) · quando = agora, 21h, hoje 21h, amanha 20h, sexta 20h ou 05/12 20h · duração = 30min, 2h, 24h (padrão 24h) · teste/valendo (padrão: ' + (AUTO_DEF.teste ? 'teste' : 'valendo') + ') · idioma: chines, ingles, japones, portugues (só cartas desse idioma) · lances: -20% +10% (início e fim em % da Liga; padrão -15% a +15%, consignado -20% a 0%) · malori = no grupo da loja · semspoiler · depois de "+": cartas fixas (nome, código, origem ou "linha N" da Compras Cartas), separadas por ; ("todas ..." pega todas as que batem)'].join('\n');
@@ -2350,7 +2377,7 @@ L.parseIniciar = txt => {
   const A = L.auto(), toks = String(txt).toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/^\s*\/iniciarleilao/, '').trim().split(/\s+/).filter(Boolean);
   const o = { total: 20, teste: undefined, durMin: null, agora: false, semSpoiler: false, fixas }, pcts = [];
   const IDI = { chines: 'CN', chinesa: 'CN', chinesas: 'CN', cn: 'CN', ingles: 'EN', inglesa: 'EN', en: 'EN', japones: 'JP', japonesa: 'JP', jp: 'JP', portugues: 'PT', pt: 'PT', ptbr: 'PT', coreano: 'KR', coreana: 'KR', kr: 'KR' };
-  let totalOk = false, dataT = null, diaOff = null, wd = null, hh = null, mm = 0;
+  let totalOk = false, dataT = null, semAno = false, diaOff = null, wd = null, hh = null, mm = 0;
   for (let t of toks) {
     t = t.replace(/-feira$/, '').replace(/[.,;]$/, '');
     let m;
@@ -2366,7 +2393,7 @@ L.parseIniciar = txt => {
     if (t === 'hoje') { diaOff = 0; continue; }
     if (t === 'amanha') { diaOff = 1; continue; }
     if (t in DIA_N) { wd = DIA_N[t]; continue; }
-    if ((m = t.match(/^(\d{1,2})\/(\d{1,2})(?:\/(\d{2,4}))?$/))) { const y = m[3] ? (+m[3] < 100 ? 2000 + +m[3] : +m[3]) : new Date().getFullYear(); dataT = new Date(y, +m[2] - 1, +m[1]); continue; }
+    if ((m = t.match(/^(\d{1,2})\/(\d{1,2})(?:\/(\d{2,4}))?$/))) { const y = m[3] ? (+m[3] < 100 ? 2000 + +m[3] : +m[3]) : new Date().getFullYear(); dataT = new Date(y, +m[2] - 1, +m[1]); semAno = !m[3]; continue; }
     if ((m = t.match(/^(\d+)(?:min|m)$/))) { o.durMin = +m[1]; continue; }
     if ((m = t.match(/^(\d{1,2})(?:h|:)(\d{2})?$/)) && hh === null && !o.agora) { hh = +m[1]; mm = +(m[2] || 0); continue; }
     if ((m = t.match(/^(\d+)h$/))) { o.durMin = +m[1] * 60; continue; }
@@ -2389,6 +2416,7 @@ L.parseIniciar = txt => {
   else if (diaOff !== null) { d = new Date(); d.setDate(d.getDate() + diaOff); }
   else { d = new Date(); d.setHours(hh, mm, 0, 0); if (d.getTime() <= agoraT) d.setDate(d.getDate() + 1); }
   d.setHours(hh, mm, 0, 0);
+  if (dataT && semAno) d = viraAno(d);
   o.inicio = d.getTime();
   if (o.inicio < agoraT + 5 * 60000) return { erro: 'esse horário já passou ou é daqui a menos de 5 min (use "agora").' };
   if (o.inicio - agoraT < 3 * 3600000) o.semSpoiler = true; // começa em menos de 3 h: sem spoiler
@@ -2690,9 +2718,15 @@ L.checaFechado = async nome => { await L.closePanel();
   if (!aberto || !(W.__nucleo ? W.__nucleo.noChat(nome) : header().startsWith(nome))) throw 'nao abriu ' + nome; if (!document.querySelector('footer [contenteditable=true]') && /somente (os )?admin|apenas (os )?admin|only admins/i.test((document.querySelector('#main footer') || document.querySelector('#main')).innerText || '')) throw 'FECHADO'; };
 // atualiza o plano do dia (sem mexer na tela). Devolve true se mudou algo.
 const SEG2 = ' (2º post)';
+// v3.44: divOpcao só oferece horário 15 min pra frente; nos últimos minutos da janela o post já marcado era apagado (ou trocado) sem sair. Agora ele fica.
+L.divSegura = (p, e, o, dv) => { if (!e || !e.tema || !PRIO.includes(e.tema)) return false; if (o && PRIO.indexOf(o.tema) <= PRIO.indexOf(e.tema)) return false;
+  const agora = Date.now(), j = L.divJanela(e.tema), sem = jL('malori_div_semana', {})[p.t] || {}; if (!j || (p.dias && !p.dias.includes(new Date().getDay()))) return false;
+  if (!(p.pode || '').includes(LETRA[e.tema]) || ((p.semana || '').includes(LETRA[e.tema]) && agora - (sem[e.tema] || 0) < 7 * 864e5) || (e.tema === 'lacrado' && !(dv.lacrados || []).length)) return false;
+  const lim = Math.min(j[1], horaHoje(p.ate || 21.5)); return e.t <= lim && agora + 15 * 60000 >= lim && agora <= lim + 15 * 60000; };
 L.divAtualizar = dv => { let mud = false; dv.plano = dv.plano || {};
   for (const p of PARCEIROS) { const e = dv.plano[p.t]; if (e && (e.feito || e.desistiu || e.forcado || e.tudo)) continue;
     const o = L.divOpcao(p, dv);
+    if (L.divSegura(p, e, o, dv)) continue;
     if (!o) { if (e) { delete dv.plano[p.t]; mud = true; } continue; }
     if (e && e.tema === o.tema && e.t <= o.b) continue; // continua igual
     dv.plano[p.t] = { tema: o.tema, t: Math.round(o.a + Math.random() * (o.b - o.a)), ok: false }; mud = true; }
@@ -2700,6 +2734,7 @@ L.divAtualizar = dv => { let mud = false; dv.plano = dv.plano || {};
   for (const p of PARCEIROS) { if ((p.max || 1) < 2) continue; const k2 = p.t + SEG2, e1 = dv.plano[p.t], e2 = dv.plano[k2];
     if (e2 && (e2.feito || e2.desistiu || e2.forcado)) continue;
     let o = null; if (e1 && !e1.desistiu) { if (e1.tema === 'live') o = L.divOpcao(p, dv, 'live'); else { const o1 = L.divOpcao(p, dv); if (o1 && o1.tema === 'live') o = o1; } } // 1º já foi outro tema (ex.: leilão postado antes do /live) → o 2º é a live
+    if (e2 && e1 && !e1.desistiu && e1.tema !== e2.tema && (e1.tema === 'live' || e2.tema === 'live') && L.divSegura(p, e2, o, dv)) continue;
     if (!o) { if (e2) { delete dv.plano[k2]; mud = true; } continue; }
     if (e2 && e2.tema === o.tema && e2.t <= o.b) continue;
     let tt = 0; for (let i = 0; i < 8; i++) { tt = Math.round(o.a + Math.random() * (o.b - o.a)); if (Math.abs(tt - e1.t) >= 90 * 60000) break; }
@@ -2742,7 +2777,7 @@ L.divTick = async () => {
       let rem = 0;
       for (const g in d2.plano) { const e = d2.plano[g]; if (e.pv && !e.ok && !e.feito && !e.desistiu) { e.ok = now(); n++;
         // v0.14.7: ok atrasado → o que já passou da hora ganha horário novo espalhado no resto do dia (não sai tudo de uma vez)
-        if (e.t < Date.now() + 2 * 60000 && !e.forcado) { const o = L.divOpcao(parceiroDe(g) || { t: g }, d2); if (o && o.tema === e.tema) { e.t = Math.round(o.a + Math.random() * (o.b - o.a)); rem++; } } } }
+        if (e.t < Date.now() + 2 * 60000 && !e.forcado) { const o = L.divOpcao(parceiroDe(e.g || g) || { t: g }, d2, e.g && e.g !== g ? (d2.plano[e.g] || {}).tema : undefined); if (o && o.tema === e.tema) { e.t = Math.round(o.a + Math.random() * (o.b - o.a)); rem++; } } } }
       L.divSet(d2); L.ev({ tipo: auto ? 'DIVULGAÇÃO liberada sozinha (30 min)' : 'DIVULGAÇÃO aprovada', grupos: n });
       return L.lock(() => L.pv(`🤖 ✅ Divulgação liberada${auto ? ' (sozinha, 30 min depois da prévia)' : ''}: ${n} post${n === 1 ? '' : 's'} hoje.` + (rem ? ` ${rem} já tinha${rem === 1 ? '' : 'm'} passado da hora e ganhou horário novo, espalhado pelo resto do dia.` : '') + ' Acompanha no /status.')); }
   }
@@ -2765,7 +2800,7 @@ L.divPostar = async g => {
       if (e.tema === 'leilao') { await L.checaFechado(nome); await L.preparar(); await L.sendFoto(await L.grade(Date.now() >= T(L.cfg().inicio) ? 'abertura' : 'spoiler'), L.divTexto(), { t: nome, chk: nome }); }
       else await L.sendTextoPara(nome, L.divTextoDe(e.tema, dv, pp));
       const d2 = L.divGet(); if (d2.plano[g]) d2.plano[g].feito = now(); L.divSet(d2);
-      if ((pp.semana || '').includes(LETRA[e.tema])) { const s = jL('malori_div_semana', {}); s[gn] = { ...(s[g] || {}), [e.tema]: Date.now() }; localStorage.malori_div_semana = JSON.stringify(s); }
+      if ((pp.semana || '').includes(LETRA[e.tema])) { const s = jL('malori_div_semana', {}); s[gn] = { ...(s[gn] || {}), [e.tema]: Date.now() }; localStorage.malori_div_semana = JSON.stringify(s); }
       L.ev({ tipo: 'DIVULGAÇÃO postada', grupo: gn, tema: e.tema, forcado: !!e.forcado });
       const r = resumo(d2); if (r) await L.pv(r);
       return 'divulgação: ' + g + ' (' + e.tema + ')'; }
@@ -2828,7 +2863,7 @@ L.divCmdTick = async () => {
     for (const p of PARCEIROS) { const e = dv.plano[p.t];
       if (e && e.feito) { fora.push(`${p.t} (já recebeu hoje)`); continue; }
       if (e && e.desistiu === 'cancelado por você') { fora.push(`${p.t} (você tirou hoje)`); continue; }
-      let o = null; for (const tema of TEMAS) { if (!(p.pode || '').includes(LETRA[tema])) continue;
+      let o = null; for (const tema of PRIO) { if (!(p.pode || '').includes(LETRA[tema])) continue;
         if ((p.semana || '').includes(LETRA[tema]) && ag - ((jL('malori_div_semana', {})[p.t] || {})[tema] || 0) < 7 * 864e5) continue;
         if (tema === 'lacrado' && !(dv.lacrados || []).length) continue;
         const j = L.divJanela(tema); if (!j || j[0] > ag + 60000 || j[1] < ag) continue; o = tema; break; }
@@ -2906,10 +2941,10 @@ L.parcCmdTick = async () => {
   const dv = L.divGet(), hoje = dv.dia === hojeKey() ? dv.plano || {} : {};
   const linhasP = PARCEIROS.map(p => { const lib = TEMAS.filter(t => (p.pode || '').includes(LETRA[t])).map(t => TEMA_ICO[t] + ' ' + TEMA_NOME[t].toLowerCase() + ((p.semana || '').includes(LETRA[t]) ? ' (1x/sem)' : '')).join(' · ');
     const e = hoje[p.t], st = !e ? '' : e.feito ? ' ✅ hoje: postado' : e.desistiu ? ` ❌ hoje: ${e.desistiu}` : e.ok ? ` ⏰ hoje: ${TEMA_NOME[e.tema] || e.tema} ${hm(e.t)}` : ` ⏳ hoje: esperando liberar`;
-    return `• *${p.t}* (${p.k})\n   ${lib || 'nada liberado'}\n   📅 ${dias(p.dias)} · 🕒 ${hh(p.de || 10)}–${hh(p.ate || 21.5)} · 1 post/dia${st}`; });
+    return `• *${p.t}* (${p.k})\n   ${lib || 'nada liberado'}\n   📅 ${dias(p.dias)} · 🕒 ${hh(p.de || 10)}–${hh(p.ate || 21.5)} · 1 post/dia${(p.max || 1) > 1 ? ' (2 em dia de live)' : ''}${st}`; });
   return L.lock(() => L.pv([`🤖 *Parceiros da divulgação* (${PARCEIROS.length})`, '', ...linhasP, '',
     'Entre parênteses: a palavra que o script procura no nome do grupo (use ela no /divulga, ex.: /divulga vit cancelar).',
-    'Ordem do tema do dia: leilão > live > nosso grupo > lacrados.'].join('\n'))); };
+    'Ordem do tema do dia: live > leilão > nosso grupo > lacrados.'].join('\n'))); };
 L.liveCmdTick = async () => {
   const linhas = L.previaSelf(), cmd = linhas.find(t => /^\/live\b/i.test(t)); if (!cmd) return null;
   const sig = cmd + ' @' + (linhas.find(t => /^\d{1,2}:\d{2}$/.test(t)) || '');
@@ -2918,19 +2953,19 @@ L.liveCmdTick = async () => {
   if (toks.some(t => /^(cancela|cancelar|cancelada|nao|desmarca)$/.test(t))) { const tinha = L.live(); delete localStorage.malori_live;
     const dv = L.divGet(); for (const g in dv.plano || {}) if (dv.plano[g].tema === 'live' && !dv.plano[g].feito) delete dv.plano[g]; L.divSet(dv);
     return L.lock(() => L.pv(tinha ? '🤖 Live desmarcada. Não vou divulgar live.' : '🤖 Não tinha live marcada.')); }
-  let diaOff = null, wd = null, dt = null, hh = null, mm = 0;
+  let diaOff = null, wd = null, dt = null, hh = null, mm = 0, semAno = false;
   const raw = String(cmd).toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/^\s*\/live\s*/, '').split(/\s+/).filter(Boolean);
   for (let t of raw) { t = t.replace(/-feira$/, '').replace(/[.,;]$/, ''); let m;
     if (t === 'hoje') diaOff = 0; else if (t === 'amanha') diaOff = 1; else if (t in DIA_N) wd = DIA_N[t];
-    else if ((m = t.match(/^(\d{1,2})\/(\d{1,2})(?:\/(\d{2,4}))?$/))) dt = new Date(m[3] ? (+m[3] < 100 ? 2000 + +m[3] : +m[3]) : new Date().getFullYear(), +m[2] - 1, +m[1]);
+    else if ((m = t.match(/^(\d{1,2})\/(\d{1,2})(?:\/(\d{2,4}))?$/))) dt = new Date(m[3] ? (+m[3] < 100 ? 2000 + +m[3] : +m[3]) : new Date().getFullYear(), +m[2] - 1, +m[1]), semAno = !m[3];
     else if ((m = t.match(/^(\d{1,2})(?:h|:)(\d{2})?$/))) { hh = +m[1]; mm = +(m[2] || 0); }
     else if (t !== 'as' && t !== 'a' && t !== 'de') return L.lock(() => L.pv(`🤖 /live: não entendi "${t}". Ex.: /live hoje 20h · /live sexta 19h30 · /live 05/12 20h · /live cancela`)); }
   if (hh === null) return L.lock(() => L.pv('🤖 /live: falta a hora. Ex.: /live hoje 20h · /live sexta 19h30 · /live 05/12 20h'));
-  const d = dt || new Date(); if (!dt) { d.setDate(d.getDate() + (diaOff || 0)); if (wd !== null) { const off = (wd - new Date().getDay() + 7) % 7; d.setTime(Date.now()); d.setDate(d.getDate() + off); } }
-  d.setHours(hh, mm, 0, 0); if (d.getTime() <= Date.now()) return L.lock(() => L.pv('🤖 /live: esse horário já passou.'));
+  let d = dt || new Date(); if (!dt) { d.setDate(d.getDate() + (diaOff || 0)); if (wd !== null) { const off = (wd - new Date().getDay() + 7) % 7; d.setTime(Date.now()); d.setDate(d.getDate() + off); } }
+  d.setHours(hh, mm, 0, 0); if (dt && semAno) d = viraAno(d); if (d.getTime() <= Date.now()) return L.lock(() => L.pv('🤖 /live: esse horário já passou.'));
   localStorage.malori_live = JSON.stringify({ ts: d.getTime(), marcada: now() });
   const libera = PARCEIROS.filter(p => (p.pode || '').includes('v')).map(p => p.t);
-  return L.lock(() => L.pv(`🤖 🔴 Live marcada: ${fmtDia(d.getTime())}.\nNo dia, a divulgação sai entre ${hm(d.getTime() - 2 * 3600000)} e ${hm(d.getTime() - 3600000)} nos grupos que liberam live (${libera.join(', ')}), dentro do horário de cada um e se não tiver leilão pra divulgar. Libera sozinho 30 min depois da prévia (ou /divulga cancelar).\nPra desmarcar: /live cancela`)); };
+  return L.lock(() => L.pv(`🤖 🔴 Live marcada: ${fmtDia(d.getTime())}.\nNo dia, a divulgação sai entre ${hm(d.getTime() - 2 * 3600000)} e ${hm(d.getTime() - 3600000)} nos grupos que liberam live (${libera.join(', ')}), dentro do horário de cada um na frente do leilão. Libera sozinho 30 min depois da prévia (ou /divulga cancelar).\nPra desmarcar: /live cancela`)); };
 
 // ---------- leitura das enquetes ----------
 const val = s => { const m = String(s).match(/R\$\s*([\d.]+(?:,\d+)?)/); return m ? parseFloat(m[1].replace(/\./g, '').replace(',', '.')) : null; };
@@ -3158,7 +3193,11 @@ L.pixTick = async () => {
     vistos[chave] = Date.now(); const ks = Object.keys(vistos); if (ks.length > 300) delete vistos[ks[0]]; localStorage.malori_pix_vistos = JSON.stringify(vistos);
     if (sit === 'avisar') return L.lock(async () => {
       let ok = ''; try { if (!H || !H.pvNumero) throw 'envio pelo WhatsApp não está pronto'; await H.pvNumero(zap, msg); ok = 'mandei pro cliente'; L.filaPlanilha('PixAvisado;' + id); }
-      catch (e) { ok = '⚠️ não consegui mandar (' + e + '). Mensagem pra copiar:\n\n' + msg; delete vistos[chave]; localStorage.malori_pix_vistos = JSON.stringify(vistos); }
+      catch (e) { // v3.44: tenta 3 vezes (a cada 2 min) e só então te avisa, uma vez. Antes repetia o aviso no seu PV sem parar, por até 3 dias
+        const tn = jLS('malori_pix_tent', {}), n = (tn[chave] || 0) + 1; tn[chave] = n; const kt = Object.keys(tn); if (kt.length > 100) delete tn[kt[0]]; localStorage.malori_pix_tent = JSON.stringify(tn);
+        L.ev({ tipo: 'PIX: aviso ao cliente falhou', cli, tentativa: n, msg: String(e) });
+        if (n < 3) { delete vistos[chave]; localStorage.malori_pix_vistos = JSON.stringify(vistos); return 'pix: tento de novo'; }
+        ok = '⚠️ não consegui mandar em 3 tentativas (' + e + '). Mensagem pra copiar:\n\n' + msg; }
       L.ev({ tipo: 'PIX', cli, valor, ok: ok.slice(0, 40) });
       await L.pv(`💰 Pix de *${pagador}* (${valor}) → *${cli}*\nBaixa: ${onde || '—'}${sobra ? `\nSobrou: ${sobra}` : ''}\n${ok}`); return 'pix: ' + cli; });
     return L.lock(async () => {
@@ -3382,7 +3421,8 @@ L.msgCobrar = (quem, xs) => {
 L.cobrarEnviar = async (quem, txt) => {
   const H = U.__hidetag, nome = String(quem).replace(/^~\s*/, '').trim();
   let zap = ''; try { const cs = L.sfAchar(await L.sfClientes(), nome).filter(c => c.zap); if (cs.length === 1) zap = cs[0].zap; } catch (e) {}
-  if (zap && H && H.pvNumero && H.ok()) { try { await H.pvNumero(zap, txt); await sleep(1200); await H.pvNumero(zap, PIX); return 'no PV (' + zap + ')'; } catch (e) { L.ev({ tipo: 'cobrar: PV pelo número falhou', quem, msg: String(e) }); } }
+  if (zap && H && H.pvNumero && H.ok()) { let foi = false; try { await H.pvNumero(zap, txt); foi = true; } catch (e) { L.ev({ tipo: 'cobrar: PV pelo número falhou', quem, msg: String(e) }); }
+    if (foi) return 'no PV (' + zap + ')' + (await mandaPix(quem, () => H.pvNumero(zap, PIX)) ? '' : ', sem a chave Pix'); }
   return (await L.pvPara(nome, txt)) ? 'no PV (pelo grupo)' : '';
 };
 L.cobrarComando = async arg => {
@@ -4473,7 +4513,7 @@ O.imgCarta=async c=>{const k=c.carta+'|'+c.cod;if(k in cacheCarta)return cacheCa
  try{const h=await gmTxt('https://www.ligapokemon.com.br/?view=cards/card&tipo=1&card='+encodeURIComponent(`${c.carta} (${c.cod})`));
   const m=h.match(/id="container-zoom"[^>]*background-image:\s*url\(\s*['"]?([^'")]+)/)||h.match(/(\/\/repositorio\.sbrauble\.com\/arquivos\/in\/[^'")\s]+\.(?:jpg|png|webp))/i);
   if(m)bmp=await createImageBitmap(await gmBlob(m[1].startsWith('//')?'https:'+m[1]:m[1]));}catch(e){ev('imagem da carta '+c.carta+': '+e);}
- return cacheCarta[k]=bmp;};
+ if(bmp)cacheCarta[k]=bmp;return bmp;}; // v3.44: falha não fica guardada (com a Liga fora do ar uma vez, a carta sumia das ofertas até recarregar)
 const F=(w,s)=>`${w} ${s}px Arial, Helvetica, sans-serif`;
 const rr=(x,X,Y,w,h,r)=>{x.beginPath();x.moveTo(X+r,Y);x.arcTo(X+w,Y,X+w,Y+h,r);x.arcTo(X+w,Y+h,X,Y+h,r);x.arcTo(X,Y+h,X,Y,r);x.arcTo(X,Y,X+w,Y,r);x.closePath();};
 const caber=(x,t,maxW,maxL,sizes,peso)=>{for(const s of sizes){x.font=F(peso,s);const ls=quebra(x,t,maxW);if(ls.length<=maxL)return {s,ls};}
@@ -4942,7 +4982,7 @@ quandoPronto(()=>parte('Atualização',()=>{
 const W=U,RAW='https://raw.githubusercontent.com/gabmaloristore-ops/malori-whatsapp/main/malori-whatsapp-codigo.js',K='malori_atualiza';
 // v2.90: a versão "rodando" vem do próprio cabeçalho (@version) que o carregador 4.0 leu; o número fixo abaixo é só reserva.
 // (10/12: a v2.89 subiu o @version mas esqueceu este número → achava que estava velha e recarregava sem parar.)
-let AQUI='3.43';{const cc=(U.__maloriCarregador||{}).codigo;if(cc&&cc!=='?')AQUI=cc;}
+let AQUI='3.44';{const cc=(U.__maloriCarregador||{}).codigo;if(cc&&cc!=='?')AQUI=cc;}
 const sleep=x=>new Promise(r=>setTimeout(r,x));
 const jg=()=>{try{return JSON.parse(localStorage[K]||'{}')}catch(e){return {}}},js=o=>{try{localStorage[K]=JSON.stringify(o)}catch(e){}};
 const num=v=>String(v||'0').split('.').map(x=>parseInt(x)||0),maior=(a,b)=>{const x=num(a),y=num(b);for(let i=0;i<Math.max(x.length,y.length);i++){if((x[i]||0)!==(y[i]||0))return (x[i]||0)>(y[i]||0);}return false;};
