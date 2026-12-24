@@ -1,8 +1,8 @@
 // ==UserScript==
 // @name         malori TCG · WhatsApp (tudo num script só)
 // @namespace    malori-tcg
-// @version      3.53
-// @description  Todos os scripts do WhatsApp da malori TCG num arquivo só: Núcleo (um por vez, /pausa, /status, /cmd), spoiler + Pix/envio + dados de envio, ajuste Pix/frete, lista de clientes, status na planilha, leilão automático, ofertas do grupo (10h, 15h, 19h), Caça Pokémon e /kdpkm.
+// @version      3.54
+// @description  Todos os scripts do WhatsApp da malori TCG num arquivo só: Núcleo (um por vez, /pausa, /status, /cmd), spoiler + Pix/envio + dados de envio, ajuste Pix/frete, lista de clientes, status na planilha, leilão automático, oferta do dia no grupo (19h), Caça Pokémon e /kdpkm.
 // @match        https://web.whatsapp.com/*
 // @grant        GM_xmlhttpRequest
 // @grant        unsafeWindow
@@ -25,6 +25,7 @@
 // v2.76 (09/12/2026): abrir conversa — se a busca pelo nome inteiro não acha (emoji, "/" no nome, ex.: "🌊 Mar de Cartas/Grifo Geek", "VIT STORE TCG 💎🔥"), busca pelo pedaço de texto do nome e confere pelo título.
 // v2.75 (09/12/2026): atualização sem o Tampermonkey checar — o script instalado vira um carregador (v3.0) que puxa este arquivo (malori-whatsapp-codigo.js) por @require; com "Recursos externos → Intervalo de atualizações: Sempre" no Tampermonkey, a versão nova entra na próxima recarga.
 // v2.74 (09/12/2026): divulgação — no dia da live, a live passa na frente do leilão; VIT, PJ (2 posts/dia) e Biludo (até 5) recebem live E o outro tema no mesmo dia.
+// v3.54 (24/12/2026): ofertas do grupo viram UMA oferta do dia, às 19h (teste de 7 dias). Produto, preço e quantidade vêm da aba "Oferta do dia" da planilha; só sai com OK? = sim. Sem linha aprovada no dia, não posta nada.
 // v3.53 (23/12/2026): leilão que nunca abriu não é mais "encerrado" no grupo quando chega o horário do fim (aconteceu com o #4, sorteado antes da trava). Com o leilão travado, também não abre nem posta spoiler de um que já estava sorteado.
 // v3.52 (23/12/2026): foto própria das cartas. Leilão só entra carta com foto tirada pelo Gabriel (nunca imagem da Liga); ofertas do grupo: mesma regra (sem carta fotografada, saem só os lacrados).
 // v3.51 (23/12/2026): pedido de avaliação: quando o pacote dos Correios consta como entregue (aba Vendas ou SuperFrete), o cliente recebe a mensagem no privado, uma vez por pacote. /avaliar fulano manda na hora; chavinha no menu e /pausa avaliacao.
@@ -180,7 +181,7 @@ const __corpo=function(){
 
 const U=typeof unsafeWindow!=='undefined'?unsafeWindow:window;
 if(U.__maloriTudo)return;
-const TUDO=U.__maloriTudo={versao:((U.__maloriCarregador||{}).codigo)||'3.53',partes:{}};
+const TUDO=U.__maloriTudo={versao:((U.__maloriCarregador||{}).codigo)||'3.54',partes:{}};
 const parte=(nome,fn)=>{try{fn();TUDO.partes[nome]='ok';}catch(e){TUDO.partes[nome]='ERRO: '+e;try{console.error('[malori] parte '+nome+' falhou',e);}catch(x){}}};
 // v2.13: nome que aparece no GRUPO = só o primeiro nome ("Bruna trubby 0770 Ramos" → "Bruna"; "~ João" → "João"; só número → reserva)
 const pNome=(n,reserva)=>{if(n==='Você')return 'Gabriel';const w=String(n||'').replace(/^[~\s]+/,'').split(/\s+/).map(x=>x.replace(/[^\p{L}'-]/gu,'')).find(x=>x.length>=2);return w?w[0].toUpperCase()+w.slice(1).toLowerCase():(reserva||'Alguém');};
@@ -609,7 +610,7 @@ N.textoCmds=()=>['🤖 *Comandos dos scripts*','',
  '• /cacainfo · próxima aparição e contadores','',
  '👋 Boas-vindas: quem entra no MALORI TCG recebe uma mensagem curta sozinho (junta quem entrar em até 30 s)',
  '• /boasvindas Victor · manda as boas-vindas já (vários: /boasvindas Victor, Ana)','',
- '🔥 *Ofertas do grupo* (10h, 15h, 19h com @todos · em dia de leilão: leilão ~12h, ~17h com @todos, ~21h)',
+ '🔥 *Oferta do dia no grupo* (19h com @todos, da aba Oferta do dia · em dia de leilão: leilão ~12h, ~17h com @todos, ~21h)',
  '• /oferta · prévia da próxima',
  '• /oferta agora · posta já (sem @todos)',
  '• /oferta todos · posta já com @todos','',
@@ -4661,14 +4662,18 @@ parte('Ofertas do grupo',()=>{
 'use strict';
 const W=typeof unsafeWindow!=='undefined'?unsafeWindow:window;
 if(W.__ofertas)return;
-const O=W.__ofertas={v:'1.4'};
+const O=W.__ofertas={v:'2.0'};
 const PUB='https://docs.google.com/spreadsheets/d/e/2PACX-1vT4gw0G6BFki1o1M77xIMkXc3N6-ozP2y1bYqkEdIqLe6c8aOUQSTtcZtdMYBrOJb09hJpekU9CgLpH/pub';
 const CFG=O.CFG={
   GRUPO:'malori tcg',  // nome do grupo (maiúscula/emoji não importam)
   SITE:'https://tinyurl.com/maloritcg',
   LINK_GRUPO:'https://chat.whatsapp.com/G8LPWU0n7kE1zrQeWkbdkf',
   PV:'(11) 95297-7978',
-  HORARIOS:[{id:'manhã',h:10,m:0,todos:false},{id:'tarde',h:15,m:0,todos:false},{id:'noite',h:19,m:0,todos:true}],
+  // v3.54: uma oferta por dia, da aba "Oferta do dia". Pra voltar ao rodízio 3x por dia: UNICA:false e os horários manhã 10h, tarde 15h e noite 19h.
+  UNICA:true,
+  CSV_DIA:'https://docs.google.com/spreadsheets/d/1Ryr9-9qtVfedK3_iVlz11IJLfQyBdJWlHYa-YsyZq0E/export?format=csv&gid=1224250001',
+  LIGA_VALE_DIAS:10,   // preço da Liga conferido há mais tempo que isso não aparece na mensagem
+  HORARIOS:[{id:'noite',h:19,m:0,todos:true}],
   JITTER_MIN:25,       // até X min a mais, sorteado por dia
   ATRASO_MAX_MIN:90,   // passou disso do horário (PC desligado), pula
   N_LACRADOS:4, N_CARTAS:4, N_CARTAS_CARAS:1, CARTA_CARA:50,
@@ -4729,10 +4734,54 @@ O.dados=async()=>{
   if(c&&Date.now()-c.ts<36*3600000)return c;throw e;}
 };
 
+// ---------- oferta do dia (v3.54) ----------
+O.SEM_OFERTA='sem oferta aprovada na aba Oferta do dia';
+const dataBR=s=>{const m=String(s||'').trim().match(/^(\d{1,2})\/(\d{1,2})\/(\d{2,4})$/);return m?new Date(+m[3]<100?2000+ +m[3]:+m[3],m[2]-1,+m[1]):null;};
+O.doDia=async()=>{
+ const [td,tl]=await Promise.all([baixar(CFG.CSV_DIA),baixar(CFG.CSV_LACRADOS)]);
+ const rd=csv(td),hd=(rd[0]||[]).map(nrm),id=n=>hd.indexOf(n);
+ for(const n of ['data','produto','oferta','liga','liga conferida em','unidades','ok'])if(id(n)<0)throw 'aba Oferta do dia sem a coluna "'+n+'"';
+ const h=new Date();h.setHours(0,0,0,0);
+ const r=rd.slice(1).find(x=>{const d=dataBR(x[id('data')]);return d&&d.getTime()===h.getTime()&&nrm(x[id('ok')])==='sim';});
+ if(!r)throw O.SEM_OFERTA;
+ const nome=(r[id('produto')]||'').trim(),p=dinheiro(r[id('oferta')]);
+ if(!nome||!(p>0))throw 'oferta do dia sem produto ou sem preço';
+ const rl=csv(tl),hl=(rl[0]||[]).map(nrm),il=n=>hl.indexOf(n),e=rl.slice(1).find(x=>nrm(x[il('produto')])===nrm(nome));
+ const est=e?parseInt(e[il('qtde')])||0:0,normal=e?dinheiro(e[il('preco')]):null;
+ if(est<1)throw '"'+nome+'" está sem estoque na planilha';
+ if(!(normal>p))throw 'a oferta de "'+nome+'" não está abaixo do preço normal';
+ const lim=parseInt(r[id('unidades')])||1,lc=dataBR(r[id('liga conferida em')]),lp=dinheiro(r[id('liga')]);
+ const ligaOk=lp>p&&lc&&h-lc>=0&&h-lc<=CFG.LIGA_VALE_DIAS*864e5;
+ const tit=(r[id('nome na mensagem')]||'').trim()||O.bonito(nome);
+ return {nome,tit,p,normal,q:Math.min(lim,est),liga:ligaOk?lp:null};};
+O.textoDia=o=>['🔥 *OFERTA DO DIA – malori TCG* 🔥','',
+ `📦 *${o.tit}*`,`De ~${brl(o.normal)}~ por *${brl(o.p)}*`,
+ ...(o.liga?[`Na Liga: a partir de ${brl(o.liga)}`]:[]),'',
+ `⏳ Só hoje, até meia-noite ou acabar (${o.q>1?o.q+' unidades':'última unidade'})`,'',
+ '👉 Responde *QUERO* aqui no grupo. Vale a ordem de resposta.',
+ `🔎 Ver o produto: ${CFG.SITE}#${slug(o.nome)}`,
+ 'O preço da oferta vale pedindo por aqui e não soma com cupom. Frete à parte, e pode deixar na *sacolinha*.','',
+ '_🤖 mensagem automática_'].join('\n');
+O.imagemDia=async o=>{
+ const FT=W.__maloriFotos||{fotos:{}},k=O.fotoKey(o.nome),img=k?await bmpB64(FT.fotos[k]).catch(()=>null):null,S=1080;
+ const cv=document.createElement('canvas');cv.width=cv.height=S;const x=cv.getContext('2d');
+ const g=x.createRadialGradient(S/2,S*0.4,0,S/2,S*0.4,S*0.8);g.addColorStop(0,'#1e3a8a');g.addColorStop(1,'#0b1020');x.fillStyle=g;x.fillRect(0,0,S,S);
+ x.textAlign='center';x.textBaseline='middle';
+ x.font=F(900,44);const t='OFERTA DO DIA',tw=x.measureText(t).width+72;rr(x,(S-tw)/2,40,tw,80,40);x.fillStyle='#facc15';x.fill();x.fillStyle='#111';x.fillText(t,S/2,82);
+ desenhaLacrado(x,img,240,150,600,520);
+ x.textAlign='center';x.textBaseline='middle';x.fillStyle='#fff';
+ const n=caber(x,o.tit,S-120,2,[48,42,36],800);n.ls.forEach((l,i)=>x.fillText(l,S/2,(n.ls.length>1?718:744)+i*n.s*1.12));
+ x.font=F(400,38);x.fillStyle='rgba(255,255,255,.65)';const de='de '+brl(o.normal);x.fillText(de,S/2,828);const dw=x.measureText(de).width;x.fillRect(S/2-dw/2,828,dw,3);
+ x.font=F(900,104);x.fillStyle='#4ade80';x.fillText(brl(o.p),S/2,908);
+ x.fillStyle='rgba(0,0,0,.35)';x.fillRect(0,S-104,S,104);x.font=F(800,36);x.fillStyle='#facc15';
+ x.fillText('Só hoje · '+(o.q>1?o.q+' unidades':'última unidade')+' · responde QUERO',S/2,S-52);
+ return new Promise(res=>cv.toBlob(b=>res(new File([b],'oferta-do-dia.jpg',{type:'image/jpeg'})),'image/jpeg',0.92));};
+
 // ---------- texto (rodízio por dia e horário) ----------
 const diaN=()=>Math.floor((Date.now()-new Date().getTimezoneOffset()*60000)/864e5);
 const pega=(arr,n,seq)=>{if(!arr.length)return[];const out=[],st=(seq*n)%arr.length;for(let i=0;i<Math.min(n,arr.length);i++)out.push(arr[(st+i)%arr.length]);return out;};
 O.selecao=async(slot,d)=>{
+ if(CFG.UNICA){try{await Promise.race([W.__maloriFotosPronto||0,new Promise(r=>setTimeout(r,90000))]);}catch(e){}return {dia:await O.doDia(),lac:[],car:[]};}
  try{await Promise.race([W.__maloriFotosPronto||0,new Promise(r=>setTimeout(r,90000))]);}catch(e){} // v2.69: fotos vêm do GitHub/navegador
  d=d||await O.dados();const seq=diaN()*CFG.HORARIOS.length+slot;
  // v1.4 (05/12): só entra o que tem foto. Lacrado: foto do site (parte "Fotos dos lacrados"). Carta: foto do Gabriel (v3.52).
@@ -4746,7 +4795,8 @@ O.selecao=async(slot,d)=>{
  if(!lac.length&&!car.length)throw 'nada com foto pra oferecer (planilha vazia?)';
  return {lac,car};};
 O.texto=async(slot,sel)=>{
- const {lac,car}=sel||await O.selecao(slot);
+ sel=sel||await O.selecao(slot);if(sel.dia)return O.textoDia(sel.dia);
+ const {lac,car}=sel;
  const ls=['🔥 *OFERTAS DO DIA – malori TCG* 🔥',''];
  if(lac.length){ls.push('📦 *Lacrados*');for(const x of lac)ls.push(`• ${O.bonito(x.nome)} – *${brl(x.p)}*${x.q>1?` (${x.q} un.)`:' (última!)'}`);ls.push('');}
  if(car.length){const e0=car[0].estado,i0=car[0].idioma,igual=car.every(c=>c.estado===e0&&c.idioma===i0);
@@ -4799,6 +4849,7 @@ const desenhaLacrado=(x,img,bx,by,bw,bh)=>{sombra(x,()=>{rr(x,bx,by,bw,bh,16);x.
 const diaCurto=t=>{const d=new Date(t),w=d.toLocaleDateString('pt-BR',{weekday:'long'}).replace('-feira','');return w[0].toUpperCase()+w.slice(1)+' '+d.toLocaleDateString('pt-BR',{day:'2-digit',month:'2-digit'});};
 // mesmo visual do spoiler do leilão: fundo azul, selo amarelo + data grande, fileira de produtos com nome, código e preço em verde
 O.imagem=async sel=>{
+ if(sel.dia)return O.imagemDia(sel.dia);
  const FT=W.__maloriFotos||{fotos:{}},lacI=[],carI=[];
  for(const l of sel.lac){const k=O.fotoKey(l.nome);lacI.push(k?await bmpB64(FT.fotos[k]).catch(()=>null):null);}
  for(const c of sel.car)carI.push(await O.imgCarta(c));
@@ -4870,7 +4921,7 @@ O.enviarFoto=async(file,cap,tit,todos)=>{const nu=N();
    if(!mencao){for(let i=0;i<3&&(capBox()?.innerText||'').trim();i++){capBox().focus();document.execCommand('delete',false);await sleep(150);}}}
   const b2=capBox();b2.focus();const s=getSelection(),r=document.createRange();r.selectNodeContents(b2);r.collapse(false);s.removeAllRanges();s.addRange(r);
   const d2=new DataTransfer();d2.setData('text/plain',(mencao?' ':'')+cap);b2.dispatchEvent(new ClipboardEvent('paste',{clipboardData:d2,bubbles:true,cancelable:true}));await sleep(1200);
-  if(!nrm(capBox()?.innerText||'').includes('ofertas do dia'))throw 'legenda não entrou';
+  if(!nrm(capBox()?.innerText||'').match(/ofertas? do dia/))throw 'legenda não entrou';
   if(!(typeof tit==='function'?tit():nu.noChat(tit)))throw 'chat mudou';
   const b=[...document.querySelectorAll('[aria-label^="Enviar"]')].filter(e=>e.offsetParent&&!e.closest('footer')).pop();if(!b)throw 'sem botão enviar (foto)';
   (b.closest('button,[role=button]')||b).click();await sleep(3000);
@@ -4898,12 +4949,12 @@ O.postar=async todos=>{
  const b=caixa();if(!b)throw 'sem caixa de texto';if(b.innerText.trim())throw 'caixa com rascunho';
  if(foto){
   try{const ht=todos&&U.__hidetag&&U.__hidetag.ok();const m=await O.enviarFoto(foto,txt,tit,todos&&!ht);
-   if(ht){await sleep(1500);try{await U.__hidetag.enviar(tit,'👆 Saíram as ofertas do dia! Confere aí 🔥\n\n🤖 _Mensagem automática da malori TCG_');return 'com foto + marcação oculta';}catch(e){ev('marcação oculta falhou: '+e);}}
+   if(ht){await sleep(1500);try{await U.__hidetag.enviar(tit,'👆 Saiu a oferta do dia! Confere aí 🔥\n\n🤖 _Mensagem automática da malori TCG_');return 'com foto + marcação oculta';}catch(e){ev('marcação oculta falhou: '+e);}}
    if(!todos||m)return 'com foto'+(todos?' e @todos':'');
    // a menção não entrou na legenda: manda um @todos curto logo depois
    await sleep(2000);
    if(await mencionarTodos()){const b2=caixa();b2.focus();const s=getSelection(),r=document.createRange();r.selectNodeContents(b2);r.collapse(false);s.removeAllRanges();s.addRange(r);
-    const dt=new DataTransfer();dt.setData('text/plain',' 👆 Saíram as ofertas do dia! Confere aí 🔥');b2.dispatchEvent(new ClipboardEvent('paste',{clipboardData:dt,bubbles:true,cancelable:true}));await sleep(900);
+    const dt=new DataTransfer();dt.setData('text/plain',' 👆 Saiu a oferta do dia! Confere aí 🔥');b2.dispatchEvent(new ClipboardEvent('paste',{clipboardData:dt,bubbles:true,cancelable:true}));await sleep(900);
     const s2=document.querySelector('footer [aria-label="Enviar"]');if(s2){(s2.closest('button,[role=button]')||s2).click();await sleep(1500);return 'com foto + @todos em mensagem separada';}}
    await nu.limparCaixa(false);return 'com foto (sem @todos: o WhatsApp não ofereceu a menção)';
   }catch(e){ev('foto falhou ('+e+'), vou mandar só o texto');await sleep(1000);if(!nu.noChat(tit))await nu.abrir(tit,tit);
@@ -4916,7 +4967,7 @@ O.postar=async todos=>{
    const b2=caixa();b2.focus();const sel=getSelection(),r=document.createRange();r.selectNodeContents(b2);r.collapse(false);sel.removeAllRanges();sel.addRange(r);
    const dt=new DataTransfer();dt.setData('text/plain',' '+txt);b2.dispatchEvent(new ClipboardEvent('paste',{clipboardData:dt,bubbles:true,cancelable:true}));await sleep(1200);
    if(!nu.noChat(tit))throw 'chat mudou';
-   if(!nrm(b2.innerText).includes('ofertas do dia')){await nu.limparCaixa(false);throw 'colagem falhou depois do @todos';}
+   if(!nrm(b2.innerText).match(/ofertas? do dia/)){await nu.limparCaixa(false);throw 'colagem falhou depois do @todos';}
    const s=document.querySelector('footer [aria-label="Enviar"]');if(!s)throw 'sem botão enviar';(s.closest('button,[role=button]')||s).click();await sleep(1500);
    return 'com @todos';}
   await nu.limparCaixa(false);como='sem @todos (o WhatsApp não ofereceu a menção)';}
@@ -4939,8 +4990,11 @@ O.tick=async()=>{const nu=N();if(!nu||O.rodando||!document.querySelector('#pane-
  const agora=Date.now();
  for(const s of O.plano()){
   if(s.st.ok||s.st.pulado||agora<s.t)continue;
-  if(agora-s.t>CFG.ATRASO_MAX_MIN*60000){marca(s.id,{pulado:'atrasado'});ev('PULOU '+s.id+' (passou de 1h30 do horário)');continue;}
+  if(agora-s.t>CFG.ATRASO_MAX_MIN*60000){marca(s.id,{pulado:s.st.semOferta?'sem oferta aprovada':'atrasado'});ev('PULOU '+s.id+' (passou de 1h30 do horário)');continue;}
   if(leilaoNoGrupo()){marca(s.id,{pulado:'leilão'});ev('PULOU '+s.id+' (leilão rodando no grupo)');continue;}
+  if(CFG.UNICA){ // sem linha aprovada: não ocupa a tela nem conta como erro; olha de novo a cada 5 min até passar 1h30
+   if(agora-(O.olhou||0)<5*60000)continue;
+   try{await O.doDia();if(s.st.semOferta)marca(s.id,{semOferta:false});}catch(e){if(e===O.SEM_OFERTA){O.olhou=agora;if(!s.st.semOferta){marca(s.id,{semOferta:true});ev(s.id+': '+e);}continue;}}}
   O.rodando=true;
   try{const r=await nu.com('oferta',2,()=>O.postar(s.todos),{esperar:true,timeout:10*60000});
    if(r===nu.OCUPADO){ev(s.id+': tela ocupada, tento de novo');return;}
@@ -5248,7 +5302,7 @@ quandoPronto(()=>parte('Menu na tela',()=>{
 const W=U,D=document,KPOS='malori_menu_pos',KVIU='malori_menu_viu';if(W.__menu)return;
 const M=W.__menu={v:'2.0',aberto:false,tela:'inicio'};
 const ITENS=[
- ['Grupo da loja',[['oferta','Ofertas do grupo','3x por dia. Junto vai a divulgação do leilão no grupo.'],['boasvindas','Boas-vindas','Mensagem pra quem entra no grupo.']]],
+ ['Grupo da loja',[['oferta','Oferta do dia no grupo','1x por dia, às 19h, da aba Oferta do dia. Junto vai a divulgação do leilão no grupo.'],['boasvindas','Boas-vindas','Mensagem pra quem entra no grupo.']]],
  ['Parceiros',[['divulga','Divulgação nos parceiros','Posts do dia nos grupos parceiros.']]],
  ['Clientes no privado',[['pix','Pix e envio automático','Responde quem pede a chave ou o envio.'],['avaliacao','Pedido de avaliação','Quando os Correios entregam. Desligado, quem receber nesse tempo não ganha a mensagem.']]],
  ['Jogos e consultas',[['caca','Caça Pokémon','Pokémon que aparece no grupo.'],['kdpkm','Quem é esse Pokémon','O jogo do /kdpkm.'],['liga','/liga nos grupos','Preço da Liga pra quem pedir.']]],
@@ -5511,7 +5565,7 @@ quandoPronto(()=>parte('Atualização',()=>{
 const W=U,RAW='https://raw.githubusercontent.com/gabmaloristore-ops/malori-whatsapp/main/malori-whatsapp-codigo.js',K='malori_atualiza';
 // v2.90: a versão "rodando" vem do próprio cabeçalho (@version) que o carregador 4.0 leu; o número fixo abaixo é só reserva.
 // (10/12: a v2.89 subiu o @version mas esqueceu este número → achava que estava velha e recarregava sem parar.)
-let AQUI='3.53';{const cc=(U.__maloriCarregador||{}).codigo;if(cc&&cc!=='?')AQUI=cc;}
+let AQUI='3.54';{const cc=(U.__maloriCarregador||{}).codigo;if(cc&&cc!=='?')AQUI=cc;}
 const sleep=x=>new Promise(r=>setTimeout(r,x));
 const jg=()=>{try{return JSON.parse(localStorage[K]||'{}')}catch(e){return {}}},js=o=>{try{localStorage[K]=JSON.stringify(o)}catch(e){}};
 const num=v=>String(v||'0').split('.').map(x=>parseInt(x)||0),maior=(a,b)=>{const x=num(a),y=num(b);for(let i=0;i<Math.max(x.length,y.length);i++){if((x[i]||0)!==(y[i]||0))return (x[i]||0)>(y[i]||0);}return false;};
