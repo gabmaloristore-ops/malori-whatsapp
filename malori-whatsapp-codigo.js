@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         malori TCG · WhatsApp (tudo num script só)
 // @namespace    malori-tcg
-// @version      3.55
+// @version      3.56
 // @description  Todos os scripts do WhatsApp da malori TCG num arquivo só: Núcleo (um por vez, /pausa, /status, /cmd), spoiler + Pix/envio + dados de envio, ajuste Pix/frete, lista de clientes, status na planilha, leilão automático, oferta do dia no grupo (19h), Caça Pokémon e /kdpkm.
 // @match        https://web.whatsapp.com/*
 // @grant        GM_xmlhttpRequest
@@ -25,6 +25,7 @@
 // v2.76 (09/12/2026): abrir conversa — se a busca pelo nome inteiro não acha (emoji, "/" no nome, ex.: "🌊 Mar de Cartas/Grifo Geek", "VIT STORE TCG 💎🔥"), busca pelo pedaço de texto do nome e confere pelo título.
 // v2.75 (09/12/2026): atualização sem o Tampermonkey checar — o script instalado vira um carregador (v3.0) que puxa este arquivo (malori-whatsapp-codigo.js) por @require; com "Recursos externos → Intervalo de atualizações: Sempre" no Tampermonkey, a versão nova entra na próxima recarga.
 // v2.74 (09/12/2026): divulgação — no dia da live, a live passa na frente do leilão; VIT, PJ (2 posts/dia) e Biludo (até 5) recebem live E o outro tema no mesmo dia.
+// v3.56 (25/12/2026): menu ganha "Lançar venda": lança a venda (cliente da conversa aberta, itens do estoque, canal, pagamento, entrega e frete). Vai pra planilha como "Venda;{...}" e a mesa de Separação lança nas abas Vendas/Vendas Cartas e cria o card. Não manda mensagem pra ninguém.
 // v3.55 (25/12/2026): conserta salvar contato na agenda (erro "user must have an id, phone, username or pnJid"): o WhatsApp mudou o jeito de receber os dados.
 // v3.54 (24/12/2026): ofertas do grupo viram UMA oferta do dia, às 19h (teste de 7 dias). Produto, preço e quantidade vêm da aba "Oferta do dia" da planilha; só sai com OK? = sim. Sem linha aprovada no dia, não posta nada.
 // v3.53 (23/12/2026): leilão que nunca abriu não é mais "encerrado" no grupo quando chega o horário do fim (aconteceu com o #4, sorteado antes da trava). Com o leilão travado, também não abre nem posta spoiler de um que já estava sorteado.
@@ -182,7 +183,7 @@ const __corpo=function(){
 
 const U=typeof unsafeWindow!=='undefined'?unsafeWindow:window;
 if(U.__maloriTudo)return;
-const TUDO=U.__maloriTudo={versao:((U.__maloriCarregador||{}).codigo)||'3.55',partes:{}};
+const TUDO=U.__maloriTudo={versao:((U.__maloriCarregador||{}).codigo)||'3.56',partes:{}};
 const parte=(nome,fn)=>{try{fn();TUDO.partes[nome]='ok';}catch(e){TUDO.partes[nome]='ERRO: '+e;try{console.error('[malori] parte '+nome+' falhou',e);}catch(x){}}};
 // v2.13: nome que aparece no GRUPO = só o primeiro nome ("Bruna trubby 0770 Ramos" → "Bruna"; "~ João" → "João"; só número → reserva)
 const pNome=(n,reserva)=>{if(n==='Você')return 'Gabriel';const w=String(n||'').replace(/^[~\s]+/,'').split(/\s+/).map(x=>x.replace(/[^\p{L}'-]/gu,'')).find(x=>x.length>=2);return w?w[0].toUpperCase()+w.slice(1).toLowerCase():(reserva||'Alguém');};
@@ -4060,6 +4061,8 @@ const mnPlano = () => { const dv = L.divGet(); if (dv.dia !== hojeKey()) throw '
 const mnParc = (g, e) => parceiroDe((e && e.g) || g) || { t: (e && e.g) || g };
 const mnK8 = z => { const A = W.__auto; return (A && A.key && A.key(z)) || ''; };
 const mnLimpa = x => String(x == null ? '' : x).replace(/[|\n]/g, '/').trim();
+// carta avulsa sai 10% abaixo da Liga, menos estas três das Celebrações, com preço fixo (Gabriel, 23/12/2026)
+const VENDA_FIXO = { '03/25': 172.9, '01/25': 136.5, '11/25': 40.04 };
 L.mn = {
   brl, hm,
   // ---- divulgação do dia ----
@@ -4144,6 +4147,22 @@ L.mn = {
     let r = `✅ ${apelido} ${velho ? 'completado' : 'cadastrado'}. Entra na planilha em até 5 minutos.`;
     if (!velho && v.agenda && zap) { try { const s = await U.__hidetag.salvarContato(zap, apelido); r += s === 'salvo' ? '\nContato salvo no WhatsApp.' : '\nContato: ' + s + '.'; } catch (e) { r += `\n⚠️ Não salvei o contato no WhatsApp (${e}).`; } }
     return r; },
+  // ---- venda (v3.56): vai pra fila "Venda;{...}" e a mesa de Separação, quando está aberta, lança na planilha e cria o card ----
+  estoque: async () => {
+    const [E, C] = (await Promise.all(['777007', '961244744'].map(g => gmText(SF_BASE + g + '&t=' + Date.now())))).map(t => { if (/^\s*<!DOCTYPE|<html/i.test(t)) throw 'o Google pediu login (abre a planilha neste Chrome logado na sua conta e tenta de novo)'; return csvParse(t); });
+    const corpo = (rows, col, nome) => { const i = rows.findIndex(r => semAc(r[col]).startsWith(nome)); if (i < 0) throw 'não achei o cabeçalho do estoque na planilha'; return rows.slice(i + 1); }, n = v => dinheiro(v) || 0;
+    const out = corpo(E, 0, 'produto').filter(r => String(r[0] || '').trim() && n(r[4]) > 0).map(r => ({ t: 'l', n: r[0].trim(), cod: '', estado: '', idioma: '', est: n(r[4]), p: n(r[5]), cu: n(r[6]) })), m = {};
+    for (const r of corpo(C, 2, 'carta')) { if (!String(r[2] || '').trim() || semAc(r[9]) === 'vendida') continue; const x = { t: 'c', n: r[2].trim(), cod: String(r[3] || '').trim(), estado: String(r[4] || '').trim() || 'NM', idioma: String(r[5] || '').trim() }, k = [x.n, x.cod, x.estado, x.idioma].map(semAc).join('|'), q = n(r[6]) || 1;
+      const o = m[k] || (m[k] = { ...x, est: 0, cuT: 0, liga: n(r[8]) }); o.est += q; o.cuT += n(r[7]); }
+    for (const o of Object.values(m)) { const c2 = o.cod.replace(/[()\s]/g, ''); out.push({ ...o, cu: Math.round(o.cuT / o.est * 100) / 100, p: (o.estado === 'NM' && VENDA_FIXO[c2]) || Math.round(o.liga * 90) / 100 }); }
+    return out.map(x => ({ ...x, k: chaveN(x.n + ' ' + x.cod.replace(/[()]/g, '') + ' ' + x.idioma) })); },
+  achaItem: (es, q) => { const w = chaveN(q).split(' ').filter(Boolean); return w.length ? es.filter(x => w.every(y => x.k.includes(y))).slice(0, 12) : []; },
+  vender: v => { if (!v.cli) throw 'falta o cliente'; if (!v.its.length) throw 'falta escolher o que vendeu';
+    for (const x of v.its) { if (!(x.q >= 1)) throw 'confere a quantidade de ' + x.n; if (x.q > x.est) throw `só tem ${x.est} de ${x.n} em estoque`; if (!(x.pr >= 0) || x.pr === null) throw 'falta o preço de ' + x.n; }
+    if (!localStorage.malori_leilao_form) throw 'o envio pra planilha não está configurado neste navegador';
+    const id = Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
+    L.filaPlanilha('Venda;' + JSON.stringify({ id, ts: Date.now(), cli: v.cli, canal: v.canal, pago: !!v.pago, ent: v.ent, fr: v.fr, fc: v.fc, its: v.its.map(x => ({ t: x.t, n: x.n, cod: x.cod, estado: x.estado, idioma: x.idioma, q: x.q, pr: x.pr })) }));
+    L.ev({ tipo: 'MENU: venda lançada', cli: v.cli, itens: v.its.length }); return `✅ Venda de ${v.cli} mandada. Entra na planilha e vira card na Separação assim que a mesa estiver aberta (até 5 minutos).`; },
   filaN: () => jL('malori_leilao_fila', []).length };
 // liberado depois da hora: ganha horário novo no resto do dia (igual ao /divulga ok)
 const mnRemarca = (g, e, dv) => { if (e.t >= Date.now() + 2 * 60000 || e.forcado) return; const o = L.divOpcao(mnParc(g, e), dv, e.g && e.g !== g ? (dv.plano[e.g] || {}).tema : undefined); if (o && o.tema === e.tema) e.t = Math.round(o.a + Math.random() * (o.b - o.a)); };
@@ -5395,8 +5414,8 @@ const bVolta=botao('▶️ Voltar a rodar',()=>{const n=N();if(n)n.voltar('menu'
 const bPausa=[[30,'⏸️ 30 min','30min'],[60,'⏸️ 1 hora','1h'],[180,'⏸️ 3 horas','3h']].map(([m,t,c])=>botao(t,()=>{const n=N();if(n)n.pausar(m,'menu');M.pinta();},{cmd:'/pausa '+c}));
 pausas.append(...bPausa,bVolta);
 const grade=el('div','display:grid;grid-template-columns:1fr 1fr 1fr;gap:6px;margin-top:10px');
-for(const [id,ic,t,c] of [['cliente','👤','Cliente','/guardado fulano · /frete fulano'],['cadastro','📝','Cadastrar',''],['divulga','📣','Divulgação','/divulga ok · /parceiros'],['oferta','🔥','Ofertas','/oferta'],['cobranca','💰','Cobrança','/cobranca · /cobrar'],['live','🔴','Live','/live hoje 20h']]){
- const b=el('button',BTN+'display:flex;flex-direction:column;align-items:center;gap:3px;padding:9px 4px');b.append(el('span','font-size:18px;line-height:1.1',ic),el('span','font-size:12px',t));b.dataset.ir=id;if(c)b.dataset.cmd=c;b.onclick=()=>M.ir(id);grade.append(b);}
+for(const [id,ic,t,c] of [['venda','🛒','Lançar venda',''],['cliente','👤','Cliente','/guardado fulano · /frete fulano'],['cadastro','📝','Cadastrar',''],['divulga','📣','Divulgação','/divulga ok · /parceiros'],['oferta','🔥','Ofertas','/oferta'],['cobranca','💰','Cobrança','/cobranca · /cobrar'],['live','🔴','Live','/live hoje 20h']]){
+ const b=el('button',BTN+'display:flex;flex-direction:column;align-items:center;gap:3px;padding:9px 4px');b.append(el('span','font-size:18px;line-height:1.1',ic),el('span','font-size:12px',t));b.dataset.ir=id;if(id==='venda')b.style.gridColumn='1/-1';if(c)b.dataset.cmd=c;b.onclick=()=>M.ir(id);grade.append(b);}
 ini.append(agora,pausas,el('div',FRACO,'Pausar tudo: o que estiver no meio termina, nada novo começa.'),grade);
 // os avisos da apostila também param sozinhos (WhatsApp pedindo login ou bloqueio)
 const parou=id=>{const n=N();return !!n&&(n.parado(id)||(id==='avisos'&&!!W.__avisos&&!!W.__avisos.parado()));};
@@ -5493,7 +5512,7 @@ TELAS.cliente=['Cliente',async()=>{const vale=pedido(),cv=M.conversa();M.cvId=cv
  if(fal.length)cab.append(linha(botao('Completar cadastro',()=>{M.novo={velho:cl,conversa:cv};M.ir('cadastro');})));
  const gu=el('div',CARD+'white-space:pre-line','🛍️ Vendo o que está guardado…'),co=el('div',CARD+'white-space:pre-line','💰 Vendo os leilões…'),area=el('div');
  const nz=!so(cl.zap);
- c.append(cab,gu,co,linha(botao('Cotar frete',async()=>{const r=await M.faz('Cotando o frete',()=>l.fretePrevia(cl),{quieto:true,fala:false});if(r&&vale())confirma(area,r.r.resumo+`\n\nMandar pra ${cl.apelido}?`,'Mandar pro cliente',()=>M.faz('Mandando pra '+cl.apelido,()=>l.freteManda(cl,r.r.ts)),r.r.texto);},{cmd:'/frete '+cl.apelido}),
+ c.append(cab,linha(botao('🛒 Lançar venda',()=>{if(!M.vd||M.vd.cli!==cl.apelido)M.vd={...VD0(),cli:cl.apelido};M.ir('venda');},{cor:'verde'})),gu,co,linha(botao('Cotar frete',async()=>{const r=await M.faz('Cotando o frete',()=>l.fretePrevia(cl),{quieto:true,fala:false});if(r&&vale())confirma(area,r.r.resumo+`\n\nMandar pra ${cl.apelido}?`,'Mandar pro cliente',()=>M.faz('Mandando pra '+cl.apelido,()=>l.freteManda(cl,r.r.ts)),r.r.texto);},{cmd:'/frete '+cl.apelido}),
   botao('Mandar o que está guardado',async()=>{const r=await M.faz('Montando a lista',()=>l.guardPrevia(cl),{solto:true,fala:false});if(r&&vale())confirma(area,nz?'Sem WhatsApp na planilha: completa o cadastro pra poder mandar.':`Mandar essa lista pra ${cl.apelido}?`,'Mandar pro cliente',()=>M.faz('Mandando pra '+cl.apelido,()=>l.guardManda(cl,r.r),{usaR:true}),r.r.txt);},{cmd:'/guardado '+cl.apelido}),
   botao('Pedir avaliação',()=>confirma(area,nz?'Sem WhatsApp na planilha: completa o cadastro pra poder mandar.':`Pedir avaliação pra ${cl.apelido}?`,'Mandar pro cliente',()=>M.faz('Mandando pra '+cl.apelido,()=>l.avalManda(cl),{usaR:true}),l.avalPrevia(cl)),{cmd:'/avaliar '+cl.apelido})),
   area,el('div',FRACO,'Etiqueta, pelo chat: /etiqueta '+cl.apelido));corpo.replaceChildren(c);lugar();
@@ -5527,6 +5546,39 @@ TELAS.cadastro=['Cadastrar cliente',()=>{const l=L().mn,nv=M.novo||{conversa:M.c
   const r=await M.faz('Conferindo e salvando',()=>l.cadastrar(f,ve),{solto:true,usaR:true});if(!r){salva.disabled=false;return;}M.cad=null;corpo.replaceChildren(linha(botao('Ver a ficha',()=>M.ir('cliente')),botao('Cadastrar outro',()=>{M.novo={};M.ir('cadastro');})));lugar();},{cor:'verde',css:'width:100%;padding:11px'});
  c.append(salva);corpo.replaceChildren(c);
  if(cv&&cv.tel&&!ve)Promise.resolve(l.clientes()).then(cs=>{const cl=l.achaTel(cs,cv.tel)[0];if(cl&&M.cad===cad&&!cad.mexeu)avisa.replaceChildren(bloco('✅ '+cl.apelido+' já é cliente, não precisa cadastrar de novo.'),linha(botao('Ver a ficha',()=>M.ir('cliente')),l.falta(cl).length?botao('Completar cadastro',()=>{M.novo={velho:cl,conversa:cv};M.ir('cadastro');}):null));}).catch(()=>{});}];
+// ================= VENDA (v3.56) =================
+// Não manda nada pro cliente. A venda vai pra planilha pela fila e quem lança e cria o card é a mesa de Separação.
+const VD0=()=>({cli:'',canal:'grupo zap',pago:false,ent:'separar',fr:'',fc:'',its:[]});
+const vNum=t=>{const s=String(t).trim().replace(/[R$\s]/g,'').replace(/\.(?=\d{3}(\D|$))/g,'').replace(',','.');if(s===''||!isFinite(s)||+s<0)return null;return Math.round(+s*100)/100;};
+TELAS.venda=['Lançar venda',async()=>{const vale=pedido(),l=L().mn,v=M.vd=M.vd||VD0(),cv=M.conversa();carregando('Lendo clientes e estoque…');
+ let cs,es;try{[cs,es]=await Promise.all([l.clientes(),l.estoque()]);}catch(e){if(vale())corpo.replaceChildren(bloco('⚠️ Não consegui ler a planilha: '+erroTxt(e)),linha(botao('Tentar de novo',()=>M.ir('venda'))));return;}if(!vale())return;
+ if(!v.cli&&cv){let a=cv.tel?l.achaTel(cs,cv.tel):[];if(!a.length)a=l.achaNome(cs,cv.titulo).filter(x=>!so(x.zap));if(a[0])v.cli=a[0].apelido;}
+ const c=el('div'),cx=el('div'),ls=el('div'),its=el('div'),som=el('div',CARD+'white-space:pre-line'),area=el('div');
+ const pintaCli=()=>{cx.replaceChildren();if(v.cli){const d=el('div',CARD+'display:flex;align-items:center;gap:8px'),t=botao('Trocar',()=>{v.cli='';pintaCli();},{css:'flex:none'});d.append(el('strong','flex:1;min-width:0','👤 '+v.cli),t);cx.append(d);lugar();return;}
+  const [w,q]=entrada('Cliente (nome na aba Clientes)','text'),r=el('div','margin-bottom:8px');q.dataset.campo='cli';
+  const lista=()=>{r.replaceChildren();const k=q.value.trim();if(k.length<2)return;const a=L().sfAchar(cs,k).slice(0,8);
+   for(const x of a)r.append(botao(x.apelido+(x.nome&&x.nome!==x.apelido?' ('+x.nome+')':''),()=>{v.cli=x.apelido;pintaCli();},{css:'display:block;width:100%;text-align:left;white-space:normal;margin-bottom:4px'}));
+   if(!a.length)r.append(el('div',FRACO,'Não está na aba Clientes. Cadastra primeiro; a venda dele pode ser lançada quando o cadastro aparecer (uns 5 minutos).'),linha(botao('Cadastrar cliente',()=>{M.novo=null;M.ir('cadastro');})));lugar();};
+  q.addEventListener('input',lista);cx.append(w,r);lugar();};
+ const [wb,b]=entrada('O que vendeu (nome ou código)','text');b.dataset.campo='item';
+ const det=x=>x.t==='l'?'Lacrado':[x.cod.replace(/[()]/g,''),x.estado,x.idioma].filter(Boolean).join(' · ');
+ const acha=()=>{ls.replaceChildren();if(b.value.trim().length<2)return lugar();const a=l.achaItem(es,b.value);if(!a.length)ls.append(el('div',FRACO+'margin-bottom:8px','Nada em estoque com esse nome.'));
+  for(const x of a){const bt=el('button',BTN+'display:block;width:100%;text-align:left;white-space:normal;margin-bottom:4px');bt.append(el('span','display:block',x.n),el('span','display:block;'+FRACO,`${det(x)} · ${x.est} em estoque · ${x.p?rs(x.p):'sem preço'}`));
+   bt.onclick=()=>{const ja=v.its.find(y=>y.t===x.t&&y.n===x.n&&y.cod===x.cod&&y.estado===x.estado&&y.idioma===x.idioma);if(ja)ja.q=Math.min(ja.q+1,x.est);else v.its.push({...x,q:1,pr:x.p||null});b.value='';acha();pintaIts();};ls.append(bt);}lugar();};
+ b.addEventListener('input',acha);
+ const soma=()=>{let t=0,lu=0,pj=0;for(const x of v.its){const p=x.pr||0;t+=p*x.q;lu+=(p-x.cu)*x.q;const ruim=x.pr!==null&&x.pr<x.cu-.004;if(ruim)pj++;x.nota.textContent=[x.pr===null?'⚠️ Falta o preço':ruim?'⚠️ Prejuízo de '+rs((x.cu-x.pr)*Math.max(1,x.q)):'',x.q>x.est?'⚠️ Só tem '+x.est+' em estoque':''].filter(Boolean).join(' · ');}
+  const f=vNum(v.fr)||0,g=vNum(v.fc)||0;som.textContent=v.its.length?`Total: ${rs(t+f)}\nLucro: ${lu+f-g<0?'-':''}${rs(Math.abs(lu+f-g))}`:'Escolhe o que vendeu.';return {t:t+f,pj};};
+ const pintaIts=()=>{its.replaceChildren();v.its.forEach((x,i)=>{const d=el('div',CARD),[wq,q]=entrada('Qtd','number','flex:1;margin:6px 0 0'),[wp,p]=entrada('Preço de cada','text','flex:2;margin:6px 0 0'),lw=el('div','display:flex;gap:8px;align-items:flex-end');q.min=1;q.max=x.est;q.value=x.q;p.inputMode='decimal';p.value=x.pr===null?'':x.pr.toFixed(2).replace('.',',');q.dataset.campo='q'+i;p.dataset.campo='p'+i;
+   q.addEventListener('input',()=>{x.q=Math.floor(+q.value)||0;soma();});p.addEventListener('input',()=>{x.pr=vNum(p.value);soma();});lw.append(wq,wp,botao('Tirar',()=>{v.its.splice(i,1);pintaIts();},{css:'flex:none',cor:'verm'}));
+   x.nota=el('div','font-size:12px;color:'+VERM);d.append(el('strong','',x.n),el('div',FRACO,det(x)+' · custo '+rs(x.cu)+(x.liga?' · Liga '+rs(x.liga):'')),lw,x.nota);its.append(d);});soma();lugar();};
+ const esc=(rot,k,ops)=>{const d=linha(),p=()=>[...d.children].forEach((b,i)=>{const on=v[k]===ops[i][0];b.setAttribute('aria-pressed',String(on));b.style.background=on?VERDE:CINZA;b.style.color=on?'#0b141a':'#e9edef';});for(const [val,t] of ops)d.append(botao(t,()=>{v[k]=val;p();}));p();c.append(titulo(rot),d);};
+ c.append(cx,wb,ls,its);esc('Canal','canal',[['grupo zap','Grupo'],['site','Site'],['direto','Direto']]);esc('Pagamento','pago',[[false,'Falta pagar'],[true,'Já pagou']]);esc('Entrega','ent',[['separar','Separar'],['sacolinha','Sacolinha']]);
+ {const lf=el('div','display:flex;gap:8px;margin-top:8px');for(const [k,t] of [['fr','Frete cobrado'],['fc','Frete que paguei']]){const [w,i]=entrada(t,'text','flex:1');i.inputMode='decimal';i.value=v[k];i.dataset.campo=k;i.addEventListener('input',()=>{v[k]=i.value;soma();});lf.append(w);}c.append(lf);}
+ c.append(som,botao('Lançar venda',()=>{const s=soma();if(!v.cli)return diz('⚠️ Falta escolher o cliente.','erro');if(!v.its.length)return diz('⚠️ Falta escolher o que vendeu.','erro');
+  for(const [k,t] of [['fr','frete cobrado'],['fc','frete que você pagou']])if(String(v[k]).trim()&&vNum(v[k])===null)return diz('⚠️ Confere o '+t+'.','erro');
+  confirma(area,`Lançar ${rs(s.t)} pra ${v.cli}?`+(s.pj?`\n⚠️ ${s.pj} ite${s.pj>1?'ns dão':'m dá'} prejuízo.`:''),s.pj?'Lançar mesmo assim':'Lançar',async()=>{const r=await M.faz('Lançando',async()=>l.vender({...v,fr:vNum(v.fr),fc:vNum(v.fc)}),{solto:true,usaR:true});if(!r)return;M.vd=null;if(M.tela!=='venda')return;corpo.replaceChildren(linha(botao('Lançar outra',()=>M.ir('venda'))));lugar();},
+   v.its.map(x=>`${x.q}x ${x.n}${x.cod?' '+x.cod:''} · ${x.pr===null?'sem preço':rs(x.pr)}`).join('\n'));},{cor:'verde',css:'width:100%;padding:11px'}),area,linha(botao('Limpar',()=>{M.vd=null;M.ir('venda');})),el('div',FRACO,'Não manda mensagem pro cliente. TikTok não precisa lançar aqui: a rotina já faz.'));
+ corpo.replaceChildren(c);pintaCli();pintaIts();}];
 // ================= navegação e atualização =================
 M.ir=(t,fica)=>{if(!L()||!L().mn||!N()){if(t!=='inicio')return diz('O script ainda está carregando. Tenta de novo em alguns segundos.','erro');}
  const rol=caixa.scrollTop;M.tela=t;pedido();balao.style.display='none';if(!fica)diz('');volta.style.display=t==='inicio'?'none':'';ini.style.display=t==='inicio'?'':'none';corpo.replaceChildren();nomeTela.textContent=t==='inicio'?'malori TCG · v'+TUDO.versao:TELAS[t][0];
@@ -5556,7 +5608,7 @@ M.pinta=()=>{const n=N(),p=n&&n.pausa(),ps=n?n.pausas():{},des=Object.keys(chave
  if(txSt.style.display!=='none'&&!(R.getSelection&&String(R.getSelection()||''))){let s;try{s=n.textoStatus().replace(/\*/g,'').replace(/\n+Todos os comandos:.*$/,'');}catch(e){s='Erro ao ler o status: '+e;}if(txSt.textContent!==s)txSt.textContent=s;}};
 M.abrir=(v,fora)=>{if(v)mexeu=Date.now();ate=!v&&fora&&M.aberto?Date.now()+60000:0;M.aberto=!!v;caixa.style.display=v?'block':'none';balao.style.display='none';M.pinta();lugar();};
 // clicar fora fecha (só clique de verdade; os do robô não). Na ficha e no cadastro fica aberto, pra você poder mexer na conversa
-D.addEventListener('pointerdown',e=>{if(M.aberto&&e.isTrusted&&!M.fazendo&&M.tela!=='cliente'&&M.tela!=='cadastro'&&!e.composedPath().includes(host))M.abrir(false,true);},true);
+D.addEventListener('pointerdown',e=>{if(M.aberto&&e.isTrusted&&!M.fazendo&&M.tela!=='cliente'&&M.tela!=='cadastro'&&M.tela!=='venda'&&!e.composedPath().includes(host))M.abrir(false,true);},true);
 W.addEventListener('resize',lugar);M.ir('inicio');
 const poe=()=>{if(D.body&&!host.isConnected&&D.querySelector('#pane-side')){D.body.appendChild(host);lugar();}};
 poe();setInterval(()=>{try{poe();if(host.isConnected)M.pinta();}catch(e){}},2000);
@@ -5571,7 +5623,7 @@ quandoPronto(()=>parte('Atualização',()=>{
 const W=U,RAW='https://raw.githubusercontent.com/gabmaloristore-ops/malori-whatsapp/main/malori-whatsapp-codigo.js',K='malori_atualiza';
 // v2.90: a versão "rodando" vem do próprio cabeçalho (@version) que o carregador 4.0 leu; o número fixo abaixo é só reserva.
 // (10/12: a v2.89 subiu o @version mas esqueceu este número → achava que estava velha e recarregava sem parar.)
-let AQUI='3.55';{const cc=(U.__maloriCarregador||{}).codigo;if(cc&&cc!=='?')AQUI=cc;}
+let AQUI='3.56';{const cc=(U.__maloriCarregador||{}).codigo;if(cc&&cc!=='?')AQUI=cc;}
 const sleep=x=>new Promise(r=>setTimeout(r,x));
 const jg=()=>{try{return JSON.parse(localStorage[K]||'{}')}catch(e){return {}}},js=o=>{try{localStorage[K]=JSON.stringify(o)}catch(e){}};
 const num=v=>String(v||'0').split('.').map(x=>parseInt(x)||0),maior=(a,b)=>{const x=num(a),y=num(b);for(let i=0;i<Math.max(x.length,y.length);i++){if((x[i]||0)!==(y[i]||0))return (x[i]||0)>(y[i]||0);}return false;};
