@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         malori TCG · WhatsApp (tudo num script só)
 // @namespace    malori-tcg
-// @version      3.58
+// @version      3.59
 // @description  Todos os scripts do WhatsApp da malori TCG num arquivo só: Núcleo (um por vez, /pausa, /status, /cmd), spoiler + Pix/envio + dados de envio, ajuste Pix/frete, lista de clientes, status na planilha, leilão automático, oferta do dia no grupo (19h), Caça Pokémon e /kdpkm.
 // @match        https://web.whatsapp.com/*
 // @grant        GM_xmlhttpRequest
@@ -25,6 +25,7 @@
 // v2.76 (09/12/2026): abrir conversa — se a busca pelo nome inteiro não acha (emoji, "/" no nome, ex.: "🌊 Mar de Cartas/Grifo Geek", "VIT STORE TCG 💎🔥"), busca pelo pedaço de texto do nome e confere pelo título.
 // v2.75 (09/12/2026): atualização sem o Tampermonkey checar — o script instalado vira um carregador (v3.0) que puxa este arquivo (malori-whatsapp-codigo.js) por @require; com "Recursos externos → Intervalo de atualizações: Sempre" no Tampermonkey, a versão nova entra na próxima recarga.
 // v2.74 (09/12/2026): divulgação — no dia da live, a live passa na frente do leilão; VIT, PJ (2 posts/dia) e Biludo (até 5) recebem live E o outro tema no mesmo dia.
+// v3.59 (25/12/2026): conserta o "http 429" (Google limitando as leituras da planilha): leituras uma por vez, sem repetir aba lida há menos de 30 s, e nova tentativa sozinha; na ficha do cliente dá pra tentar de novo. Se a leitura falhar, o guardado diz que falhou em vez de dizer que não tem nada.
 // v3.58 (25/12/2026): "Mandar o que está guardado" mandava só parte da lista (ex.: só a pelúcia, sem as cartas e sem o total): usava a lista antiga dos clientes quando a 2ª leitura da planilha falhava. Agora usa o que o menu acabou de ler (memória de 60 s) e, se a planilha não responder, avisa em vez de mandar lista incompleta.
 // v3.57 (25/12/2026): "Mandar o que está guardado" dizia "não tem nada guardado" mesmo com itens na lista (a leitura da planilha voltava vazia ou falhava). Agora tenta 3 vezes e, se a planilha não responder, diz que não conseguiu ler em vez de dizer que não tem nada.
 // v3.56 (25/12/2026): menu ganha "Lançar venda": lança a venda (cliente da conversa aberta, itens do estoque, canal, pagamento, entrega e frete). Vai pra planilha como "Venda;{...}" e a mesa de Separação lança nas abas Vendas/Vendas Cartas e cria o card. Não manda mensagem pra ninguém.
@@ -185,7 +186,7 @@ const __corpo=function(){
 
 const U=typeof unsafeWindow!=='undefined'?unsafeWindow:window;
 if(U.__maloriTudo)return;
-const TUDO=U.__maloriTudo={versao:((U.__maloriCarregador||{}).codigo)||'3.56',partes:{}};
+const TUDO=U.__maloriTudo={versao:((U.__maloriCarregador||{}).codigo)||'3.59',partes:{}};
 const parte=(nome,fn)=>{try{fn();TUDO.partes[nome]='ok';}catch(e){TUDO.partes[nome]='ERRO: '+e;try{console.error('[malori] parte '+nome+' falhou',e);}catch(x){}}};
 // v2.13: nome que aparece no GRUPO = só o primeiro nome ("Bruna trubby 0770 Ramos" → "Bruna"; "~ João" → "João"; só número → reserva)
 const pNome=(n,reserva)=>{if(n==='Você')return 'Gabriel';const w=String(n||'').replace(/^[~\s]+/,'').split(/\s+/).map(x=>x.replace(/[^\p{L}'-]/gu,'')).find(x=>x.length>=2);return w?w[0].toUpperCase()+w.slice(1).toLowerCase():(reserva||'Alguém');};
@@ -877,8 +878,8 @@ A.handle=async(title,k,tipo,n)=>{
  if(tipo==='guardado'){ // v3.07
   if(A.recentMine('guardado com a gente',30))return 'lista ja enviada <30min';
   const Lz=window.__leilao;if(!Lz||!Lz.guardadoTexto)return 'modulo de etiqueta nao carregou';
-  const ap=(k&&A.CLIENTS[k])?String(c.n).split(' / ')[0].trim():'';let g=null;if(ap){try{g=await Lz.guardadoTexto(ap,c.s);}catch(e){A.ev('guardado erro '+e);}}
-  if(!g||!g.itens.length){await ms.pv('🤖 Auto: *'+title+'* perguntou o que tem guardado ("'+hit.txt.slice(0,100)+'"), mas '+(ap?'não achei nada guardado no nome de '+ap+' na planilha':'ele não está na aba Clientes')+'. Não respondi.\nSe tiver algo, lança na planilha e manda /guardado '+(ap||'apelido'));return 'nada guardado';}
+  const ap=(k&&A.CLIENTS[k])?String(c.n).split(' / ')[0].trim():'';let g=null,falhou='';if(ap){try{g=await Lz.guardadoTexto(ap,c.s);}catch(e){falhou=String(e);A.ev('guardado erro '+e);}}
+  if(!g||!g.itens.length){await ms.pv('🤖 Auto: *'+title+'* perguntou o que tem guardado ("'+hit.txt.slice(0,100)+'"), mas '+(falhou?falhou:ap?'não achei nada guardado no nome de '+ap+' na planilha':'ele não está na aba Clientes')+'. Não respondi.\nSe tiver algo, lança na planilha e manda /guardado '+(ap||'apelido'));return 'nada guardado';}
   await A.send(title,g.txt);A.ev('ENVIADO guardado → '+title+' ('+ap+')');
   await ms.pv('🤖 Auto: mandei pra *'+title+'* ('+ap+') o que tem guardado:\n'+g.itens.map(x=>'• '+x).join('\n')+(g.total?'\nTotal: R$ '+g.total.toFixed(2).replace('.',','):'')+'\nEscreveu: "'+hit.txt.slice(0,120)+'"');
   return 'enviado';}
@@ -1785,10 +1786,22 @@ L.fontes = k => {
   const site = L.fotoSiteDe(k); if (site) out.push(site);
   return out;
 };
-const gmText = url => new Promise((res, rej) => {
+const gmText0 = url => new Promise((res, rej) => {
   if (typeof GM_xmlhttpRequest === 'undefined') return rej('sem GM_xmlhttpRequest');
   GM_xmlhttpRequest({ method: 'GET', url, timeout: 30000, onload: r => r.status === 200 ? res(r.responseText) : rej('http ' + r.status), onerror: () => rej('rede'), ontimeout: () => rej('timeout') });
 });
+// v3.59: o Google responde "http 429" quando a planilha é lida muitas vezes seguidas (cada ficha do menu lê 5 abas). Agora as leituras vão
+// uma por vez, a mesma aba lida há menos de 30 s não é baixada de novo e, no 429, todas esperam e tentam mais 3 vezes.
+const PLAN = { memo: {}, indo: {}, fila: Promise.resolve(), livre: 0, espera: [4000, 10000, 20000], vale: 30000, folga: 300 };
+const dorme = ms => new Promise(r => setTimeout(r, ms));
+const planLer = async url => { for (let i = 0; ; i++) {
+  const falta = PLAN.livre - Date.now(); if (falta > 0) await dorme(falta);
+  try { const t = await gmText0(url + '&t=' + Date.now()); PLAN.livre = Date.now() + PLAN.folga; return t; }
+  catch (e) { if (!/^http (429|5\d\d)$/.test(e)) throw e; if (i >= PLAN.espera.length) throw e === 'http 429' ? 'o Google está limitando as leituras da planilha. Tenta de novo em 1 minuto' : e; PLAN.livre = Date.now() + PLAN.espera[i]; } } };
+const gmText = url => { if (!/docs\.google\.com\/spreadsheets\/d\/[^/]+\/export\?format=csv/.test(url)) return gmText0(url);
+  const k = url.replace(/&t=\d+$/, ''), m = PLAN.memo[k]; if (m && Date.now() - m.ts < PLAN.vale) return Promise.resolve(m.t); if (PLAN.indo[k]) return PLAN.indo[k];
+  const p = PLAN.indo[k] = PLAN.fila.then(() => planLer(k)).then(t => { delete PLAN.indo[k]; if (t.trim() && !/^\s*<!DOCTYPE|<html/i.test(t)) PLAN.memo[k] = { ts: Date.now(), t }; return t; }, e => { delete PLAN.indo[k]; throw e; });
+  PLAN.fila = p.catch(() => {}); return p; };
 // v0.5: link da imagem oficial na página da carta na Liga (o HTML traz o container-zoom com a imagem do repositorio.sbrauble.com)
 L.ligaPage = (carta, cod) => 'https://www.ligapokemon.com.br/?view=cards/card&tipo=1&card=' + encodeURIComponent(`${carta} (${cod})`);
 // v0.14.17 (03/12): acharParceiro: 2 títulos por linha, campo tem/busca, desempate por nome igual, erro com nomes curtos.
@@ -3264,7 +3277,8 @@ L.cadastrarArrematantes = async r => {
 const PIX_SHEET = 'https://docs.google.com/spreadsheets/d/1Ryr9-9qtVfedK3_iVlz11IJLfQyBdJWlHYa-YsyZq0E/export?format=csv&gid=686905720';
 L.pixTick = async () => {
   if (Date.now() - (L.pixUlt || 0) < 120000) return null; L.pixUlt = Date.now();
-  let t; try { t = await gmText(PIX_SHEET + '&t=' + Date.now()); } catch (e) { return null; }
+  if (PLAN.livre > Date.now() + 1000) return null; // v3.59: roda dentro do laço do leilão, então não espera o Google: tenta na próxima
+  let t; try { t = await gmText0(PIX_SHEET + '&t=' + Date.now()); } catch (e) { if (e === 'http 429') PLAN.livre = Date.now() + PLAN.espera[1]; return null; }
   if (/^\s*<!DOCTYPE|<html/i.test(t)) return null;
   const rows = csvParse(t).slice(1).filter(r => r[9]), vistos = jLS('malori_pix_vistos', {}), H = U.__hidetag;
   const recente = s => { const m = String(s || '').match(/(\d{1,2})\/(\d{1,2})\/(\d{2,4})/); if (!m) return false; const d = new Date((m[3].length === 2 ? 2000 : 0) + +m[3], m[2] - 1, m[1]); return Date.now() - d.getTime() < 3 * 864e5; };
@@ -3617,10 +3631,10 @@ const sfNum = v => { const t = String(v || '').replace(/[^\d,.-]/g, ''); return 
 L.sfSacMemo = {};
 L.sfSacolinhaTotal = async (apelido, force) => {
   const mk = semAc(apelido), mm = L.sfSacMemo[mk]; if (!force && mm && Date.now() - mm.ts < 60000) return mm.v;
-  const v = await L.sfSacolinhaTotal0(apelido); L.sfSacMemo[mk] = { ts: Date.now(), v }; return v; };
+  const v = await L.sfSacolinhaTotal0(apelido); if (!v.resErro) L.sfSacMemo[mk] = { ts: Date.now(), v }; return v; };
 L.sfSacolinhaTotal0 = async apelido => {
   const k = semAc(apelido).replace(/~/g, '').trim(), out = { total: 0, itens: [], lacrados: 0, falta: 0 }, RX = /^(sacolinha|separad[oa]|separar|embalad[oa])$/;
-  const ler = async (gid, hdr) => { const t = await gmText(SF_BASE + gid + '&t=' + Date.now()); if (/^\s*<!DOCTYPE|<html/i.test(t)) throw 'o Google pediu login'; const rows = csvParse(t), hi = rows.findIndex(hdr); return hi < 0 ? [] : rows.slice(hi + 1); };
+  const ler = async (gid, hdr) => { const t = await gmText(SF_BASE + gid + '&t=' + Date.now()); if (/^\s*<!DOCTYPE|<html/i.test(t)) throw 'o Google pediu login'; const rows = csvParse(t), hi = rows.findIndex(hdr); if (hi < 0) throw 'a planilha voltou incompleta'; return rows.slice(hi + 1); };
   const hData = r => /^data/.test(semAc(r[0])) && /cliente/.test(semAc(r[1]));
   for (const r of await ler(614636644, hData)) { if (semAc(r[1]) !== k || !RX.test(semAc(r[9])) || /^frete$/.test(semAc(r[3])) || !r[3]) continue; const v = sfNum(r[12]), np = semAc(r[7]) !== 'pago'; out.total += v; out.lacrados++; if (np) out.falta += v; out.itens.push(`${r[4] || 1}x ${r[3]}` + (np ? ' (falta pagar)' : '')); }
   let cli = '', ent = '', pag = ''; for (const r of await ler(1206548691, hData)) { if (r[1]) { cli = r[1]; ent = r[9]; pag = r[7]; } if (!r[3] || semAc(cli) !== k || !RX.test(semAc(ent))) continue; const v = sfNum(r[10]), np = semAc(pag) !== 'pago'; out.total += v; if (np) out.falta += v; out.itens.push('1x ' + r[3] + (np ? ' (falta pagar)' : '')); }
@@ -3629,7 +3643,7 @@ L.sfSacolinhaTotal0 = async apelido => {
   out.reservas = []; out.totalRes = 0;
   try { for (const r of await ler(777300, hData)) { const nome = semAc(String(r[1] || '').replace(/\(.*?\)/g, '')).replace(/~/g, '').trim();
       if (!r[4] && !r[3] || nome !== k || semAc(r[7]) !== 'reservado') continue; const q = parseInt(r[5], 10) || 1;
-      out.totalRes += sfNum(r[6]) * q; out.reservas.push(`${q}x ${r[4] || r[3]} (reservado, falta pagar)`); } } catch (e) { L.ev({ tipo: 'reservas: erro', msg: String(e) }); }
+      out.totalRes += sfNum(r[6]) * q; out.reservas.push(`${q}x ${r[4] || r[3]} (reservado, falta pagar)`); } } catch (e) { out.resErro = String(e); L.ev({ tipo: 'reservas: erro', msg: out.resErro }); }
   out.totalRes = Math.round(out.totalRes * 100) / 100;
   out.falta = Math.round(out.falta * 100) / 100; out.total = Math.round(out.total * 100) / 100; return out; };
 // ---------- v3.12: /frete e /etiqueta (sintaxe nova, só Correios) ----------
@@ -3974,13 +3988,11 @@ L.vendaTick = async () => {
     catch (x) { await L.pv('🤖 Venda (teste): não consegui ler (' + x + '). Não gravei nada.'); return 'venda: erro'; } }); };
 // v3.07: lista do que o cliente tem guardado (sacolinha/separado), pra mandar pra ele
 L.guardadoTexto = async (apelido, lista) => {
-  // v3.57: a planilha às vezes demora a devolver o que acabou de ser lançado (ou falha na leitura): tenta de novo antes de dizer que não tem nada
-  let sac = null, erro = '';
-  for (let t = 0; t < 3; t++) { try { sac = await L.sfSacolinhaTotal(apelido); erro = ''; } catch (e) { erro = String(e); L.ev({ tipo: 'guardado: erro planilha', msg: erro }); }
-    if (sac && ((sac.itens || []).length || (sac.reservas || []).length)) break; if (t < 2) { await sleep(4000); delete L.sfSacMemo[semAc(apelido)]; } }
-  if (!sac && erro) throw 'não consegui ler a planilha agora (' + erro + '). Tenta de novo em 1 minuto.';
+  // v3.59: quem insiste quando a planilha não responde é o gmText; aqui, leitura que falhou nunca vira "não tem nada" nem lista pela metade
+  let sac; try { sac = await L.sfSacolinhaTotal(apelido); if (sac.resErro) throw sac.resErro; } catch (e) { L.ev({ tipo: 'guardado: erro planilha', msg: String(e) }); throw 'não consegui ler a planilha agora (' + e + ')'; }
   const res = sac && sac.reservas ? sac.reservas : [], totalRes = sac ? sac.totalRes || 0 : 0;
-  const itens = [...(sac ? sac.itens : (lista || [])), ...res].slice(0, 30); // v3.58: a planilha manda; a lista antiga dos clientes só se a planilha não responder if (!itens.length) return { itens: [], txt: '', total: 0 };
+  const itens = [...sac.itens, ...res].slice(0, 30); // v3.58: vale a planilha, nunca a lista antiga dos clientes
+  if (!itens.length) return { itens: [], txt: '', total: 0 };
   const total = sac ? sac.total : 0, Pn = sfPrimeiro(apelido);
   const txt = ['🤖 _Mensagem automática da malori TCG_', '', `Oi${Pn ? ', ' + Pn : ''}! Isso é o que está guardado com a gente pra você 🛍️`, '', ...itens.map(x => '• ' + x),
     ...(total > 0 ? ['', `Total das compras: *${sfBrl(total)}*`] : []), ...(sac && sac.falta > 0.004 ? (sac.falta < total - 0.004 ? [`Já pago: ${sfBrl(total - sac.falta)}`, `*Falta pagar: ${sfBrl(sac.falta)}*`] : [`*Ainda falta pagar: ${sfBrl(sac.falta)}*`]) : []), ...(totalRes > 0 ? [`${total > 0 ? '' : '\n'}Reservado (falta pagar): *${sfBrl(totalRes)}*`] : []), '', 'Quando quiser receber, é só falar "pode enviar" que eu já te passo o frete 📦'].join('\n');
@@ -4121,7 +4133,7 @@ L.mn = {
   achaTel: (cs, tel) => { const k = mnK8(tel); return k ? cs.filter(c => soD(c.zap).length >= 8 && mnK8(c.zap) === k) : []; },
   achaNome: (cs, n) => cs.filter(c => semAc(c.apelido) === semAc(n)),
   falta: c => [['nome', 'nome completo'], ['cpf', 'CPF'], ['cep', 'CEP'], ['end', 'endereço'], ['cid', 'cidade']].filter(([k]) => !String(c[k] || '').trim()).map(x => x[1]),
-  guardado: async c => { const s = await L.sfSacolinhaTotal(c.apelido); return { itens: [...s.itens, ...(s.reservas || [])], total: s.total, falta: s.falta, reservado: s.totalRes || 0 }; },
+  guardado: async c => { const s = await L.sfSacolinhaTotal(c.apelido); if (s.resErro) throw s.resErro; return { itens: [...s.itens, ...(s.reservas || [])], total: s.total, falta: s.falta, reservado: s.totalRes || 0 }; },
   guardPrevia: async c => { const A = W.__auto, k = mnK8(c.zap), g = await L.guardadoTexto(c.apelido, k && A.CLIENTS[k] ? A.CLIENTS[k].s : null); if (!g.itens.length) throw 'não tem nada guardado pra ' + c.apelido; return g; },
   guardManda: (c, g) => L.lock(async () => { const H = U.__hidetag; if (!H || !H.ok()) throw 'o envio pelo WhatsApp não está pronto (recarrega a página)'; if (!soD(c.zap)) throw c.apelido + ' está sem WhatsApp na planilha';
     await H.pvNumero(c.zap, g.txt); L.ev({ tipo: 'GUARDADO enviado', cli: c.apelido }); await L.pv(`🤖 Mandei pro ${c.apelido} o que está guardado ✅ (pelo menu)\n` + g.itens.map(x => '• ' + x).join('\n')); return 'Mandei pro ' + c.apelido + ' ✅'; }),
@@ -5528,7 +5540,7 @@ TELAS.cliente=['Cliente',async()=>{const vale=pedido(),cv=M.conversa();M.cvId=cv
   botao('Mandar o que está guardado',async()=>{const r=await M.faz('Montando a lista',()=>l.guardPrevia(cl),{solto:true,fala:false});if(r&&vale())confirma(area,nz?'Sem WhatsApp na planilha: completa o cadastro pra poder mandar.':`Mandar essa lista pra ${cl.apelido}?`,'Mandar pro cliente',()=>M.faz('Mandando pra '+cl.apelido,()=>l.guardManda(cl,r.r),{usaR:true}),r.r.txt);},{cmd:'/guardado '+cl.apelido}),
   botao('Pedir avaliação',()=>confirma(area,nz?'Sem WhatsApp na planilha: completa o cadastro pra poder mandar.':`Pedir avaliação pra ${cl.apelido}?`,'Mandar pro cliente',()=>M.faz('Mandando pra '+cl.apelido,()=>l.avalManda(cl),{usaR:true}),l.avalPrevia(cl)),{cmd:'/avaliar '+cl.apelido})),
   area,el('div',FRACO,'Etiqueta, pelo chat: /etiqueta '+cl.apelido));corpo.replaceChildren(c);lugar();
- l.guardado(cl).then(g=>{gu.textContent=g.itens.length?'🛍️ Guardado:\n'+g.itens.map(x=>'• '+x).join('\n')+(g.total>0?'\nTotal: '+rs(g.total):'')+(g.falta>0.004?'\n❗ Falta pagar: '+rs(g.falta):g.total>0?'\n✅ Tudo pago':'')+(g.reservado>0?'\nReservado, falta pagar: '+rs(g.reservado):''):'🛍️ Nada guardado.';},e=>{gu.textContent='⚠️ Não consegui ler o que está guardado: '+erroTxt(e);}).then(()=>{if(vale())lugar();});
+ const veGu=()=>{gu.textContent='🛍️ Vendo o que está guardado…';l.guardado(cl).then(g=>{gu.textContent=g.itens.length?'🛍️ Guardado:\n'+g.itens.map(x=>'• '+x).join('\n')+(g.total>0?'\nTotal: '+rs(g.total):'')+(g.falta>0.004?'\n❗ Falta pagar: '+rs(g.falta):g.total>0?'\n✅ Tudo pago':'')+(g.reservado>0?'\nReservado, falta pagar: '+rs(g.reservado):''):'🛍️ Nada guardado.';},e=>{gu.replaceChildren(el('div','','⚠️ Não consegui ler o que está guardado: '+erroTxt(e)),linha(botao('Tentar de novo',veGu)));}).then(()=>{if(vale())lugar();});};veGu();
  l.cobAbertos().then(ls=>{const nn=t=>N().norm(t).replace(/~/g,'').trim(),m=ls.filter(x=>nn(x.quem)===nn(cl.apelido));if(!m.length){co.textContent='💰 Nenhum leilão em aberto.';return;}co.replaceChildren(el('div','',`💰 Leilões em aberto: ${rs(m[0].total)}\n`+m[0].cartas.map(x=>'• '+x).join('\n')),linha(botao('Ver cobrança',cobra(co,m[0].quem),{cmd:'/cobrar '+cl.apelido})));},e=>{co.textContent='⚠️ Não consegui ler os leilões: '+erroTxt(e);}).then(()=>{if(vale())lugar();});}];
 // ================= CADASTRO =================
 TELAS.cadastro=['Cadastrar cliente',()=>{const l=L().mn,nv=M.novo||{conversa:M.conversa()};M.novo=null;const cv=nv.conversa||null,ve=nv.velho||null,c=el('div'),I={},W_={},ab=M.conversa(),avisa=el('div');
@@ -5635,7 +5647,7 @@ quandoPronto(()=>parte('Atualização',()=>{
 const W=U,RAW='https://raw.githubusercontent.com/gabmaloristore-ops/malori-whatsapp/main/malori-whatsapp-codigo.js',K='malori_atualiza';
 // v2.90: a versão "rodando" vem do próprio cabeçalho (@version) que o carregador 4.0 leu; o número fixo abaixo é só reserva.
 // (10/12: a v2.89 subiu o @version mas esqueceu este número → achava que estava velha e recarregava sem parar.)
-let AQUI='3.56';{const cc=(U.__maloriCarregador||{}).codigo;if(cc&&cc!=='?')AQUI=cc;}
+let AQUI='3.59';{const cc=(U.__maloriCarregador||{}).codigo;if(cc&&cc!=='?')AQUI=cc;}
 const sleep=x=>new Promise(r=>setTimeout(r,x));
 const jg=()=>{try{return JSON.parse(localStorage[K]||'{}')}catch(e){return {}}},js=o=>{try{localStorage[K]=JSON.stringify(o)}catch(e){}};
 const num=v=>String(v||'0').split('.').map(x=>parseInt(x)||0),maior=(a,b)=>{const x=num(a),y=num(b);for(let i=0;i<Math.max(x.length,y.length);i++){if((x[i]||0)!==(y[i]||0))return (x[i]||0)>(y[i]||0);}return false;};
