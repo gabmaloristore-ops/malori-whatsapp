@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         malori TCG · WhatsApp (tudo num script só)
 // @namespace    malori-tcg
-// @version      3.57
+// @version      3.58
 // @description  Todos os scripts do WhatsApp da malori TCG num arquivo só: Núcleo (um por vez, /pausa, /status, /cmd), spoiler + Pix/envio + dados de envio, ajuste Pix/frete, lista de clientes, status na planilha, leilão automático, oferta do dia no grupo (19h), Caça Pokémon e /kdpkm.
 // @match        https://web.whatsapp.com/*
 // @grant        GM_xmlhttpRequest
@@ -25,6 +25,7 @@
 // v2.76 (09/12/2026): abrir conversa — se a busca pelo nome inteiro não acha (emoji, "/" no nome, ex.: "🌊 Mar de Cartas/Grifo Geek", "VIT STORE TCG 💎🔥"), busca pelo pedaço de texto do nome e confere pelo título.
 // v2.75 (09/12/2026): atualização sem o Tampermonkey checar — o script instalado vira um carregador (v3.0) que puxa este arquivo (malori-whatsapp-codigo.js) por @require; com "Recursos externos → Intervalo de atualizações: Sempre" no Tampermonkey, a versão nova entra na próxima recarga.
 // v2.74 (09/12/2026): divulgação — no dia da live, a live passa na frente do leilão; VIT, PJ (2 posts/dia) e Biludo (até 5) recebem live E o outro tema no mesmo dia.
+// v3.58 (25/12/2026): "Mandar o que está guardado" mandava só parte da lista (ex.: só a pelúcia, sem as cartas e sem o total): usava a lista antiga dos clientes quando a 2ª leitura da planilha falhava. Agora usa o que o menu acabou de ler (memória de 60 s) e, se a planilha não responder, avisa em vez de mandar lista incompleta.
 // v3.57 (25/12/2026): "Mandar o que está guardado" dizia "não tem nada guardado" mesmo com itens na lista (a leitura da planilha voltava vazia ou falhava). Agora tenta 3 vezes e, se a planilha não responder, diz que não conseguiu ler em vez de dizer que não tem nada.
 // v3.56 (25/12/2026): menu ganha "Lançar venda": lança a venda (cliente da conversa aberta, itens do estoque, canal, pagamento, entrega e frete). Vai pra planilha como "Venda;{...}" e a mesa de Separação lança nas abas Vendas/Vendas Cartas e cria o card. Não manda mensagem pra ninguém.
 // v3.55 (25/12/2026): conserta salvar contato na agenda (erro "user must have an id, phone, username or pnJid"): o WhatsApp mudou o jeito de receber os dados.
@@ -3611,7 +3612,13 @@ const sfPrimeiro = q => { const w = String(q || '').trim().split(/\s+/)[0] || ''
 // v3.01: valor da declaração = soma do que está na SACOLINHA do cliente (aba Vendas sem a linha "frete" + aba Vendas Cartas), lido com o seu login do Google
 const SF_BASE = 'https://docs.google.com/spreadsheets/d/1Ryr9-9qtVfedK3_iVlz11IJLfQyBdJWlHYa-YsyZq0E/export?format=csv&gid=';
 const sfNum = v => { const t = String(v || '').replace(/[^\d,.-]/g, ''); return parseFloat(t.replace(/\./g, '').replace(',', '.')) || 0; };
-L.sfSacolinhaTotal = async apelido => {
+// v3.58: guarda o resultado por 60 s (o menu lê ao abrir e o "Mandar o que está guardado" lê de novo segundos depois;
+// a 2ª leitura seguida às vezes volta vazia/bloqueada pelo Google). force=true ignora a memória.
+L.sfSacMemo = {};
+L.sfSacolinhaTotal = async (apelido, force) => {
+  const mk = semAc(apelido), mm = L.sfSacMemo[mk]; if (!force && mm && Date.now() - mm.ts < 60000) return mm.v;
+  const v = await L.sfSacolinhaTotal0(apelido); L.sfSacMemo[mk] = { ts: Date.now(), v }; return v; };
+L.sfSacolinhaTotal0 = async apelido => {
   const k = semAc(apelido).replace(/~/g, '').trim(), out = { total: 0, itens: [], lacrados: 0, falta: 0 }, RX = /^(sacolinha|separad[oa]|separar|embalad[oa])$/;
   const ler = async (gid, hdr) => { const t = await gmText(SF_BASE + gid + '&t=' + Date.now()); if (/^\s*<!DOCTYPE|<html/i.test(t)) throw 'o Google pediu login'; const rows = csvParse(t), hi = rows.findIndex(hdr); return hi < 0 ? [] : rows.slice(hi + 1); };
   const hData = r => /^data/.test(semAc(r[0])) && /cliente/.test(semAc(r[1]));
@@ -3970,10 +3977,10 @@ L.guardadoTexto = async (apelido, lista) => {
   // v3.57: a planilha às vezes demora a devolver o que acabou de ser lançado (ou falha na leitura): tenta de novo antes de dizer que não tem nada
   let sac = null, erro = '';
   for (let t = 0; t < 3; t++) { try { sac = await L.sfSacolinhaTotal(apelido); erro = ''; } catch (e) { erro = String(e); L.ev({ tipo: 'guardado: erro planilha', msg: erro }); }
-    if (sac && ((sac.itens || []).length || (sac.reservas || []).length)) break; if (t < 2) await sleep(2500); }
-  if (!sac && erro && !(lista && lista.length)) throw 'não consegui ler a planilha agora (' + erro + '). Tenta de novo em 1 minuto.';
+    if (sac && ((sac.itens || []).length || (sac.reservas || []).length)) break; if (t < 2) { await sleep(4000); delete L.sfSacMemo[semAc(apelido)]; } }
+  if (!sac && erro) throw 'não consegui ler a planilha agora (' + erro + '). Tenta de novo em 1 minuto.';
   const res = sac && sac.reservas ? sac.reservas : [], totalRes = sac ? sac.totalRes || 0 : 0;
-  const itens = [...(lista && lista.length ? lista : (sac ? sac.itens : [])), ...res].slice(0, 30); if (!itens.length) return { itens: [], txt: '', total: 0 };
+  const itens = [...(sac ? sac.itens : (lista || [])), ...res].slice(0, 30); // v3.58: a planilha manda; a lista antiga dos clientes só se a planilha não responder if (!itens.length) return { itens: [], txt: '', total: 0 };
   const total = sac ? sac.total : 0, Pn = sfPrimeiro(apelido);
   const txt = ['🤖 _Mensagem automática da malori TCG_', '', `Oi${Pn ? ', ' + Pn : ''}! Isso é o que está guardado com a gente pra você 🛍️`, '', ...itens.map(x => '• ' + x),
     ...(total > 0 ? ['', `Total das compras: *${sfBrl(total)}*`] : []), ...(sac && sac.falta > 0.004 ? (sac.falta < total - 0.004 ? [`Já pago: ${sfBrl(total - sac.falta)}`, `*Falta pagar: ${sfBrl(sac.falta)}*`] : [`*Ainda falta pagar: ${sfBrl(sac.falta)}*`]) : []), ...(totalRes > 0 ? [`${total > 0 ? '' : '\n'}Reservado (falta pagar): *${sfBrl(totalRes)}*`] : []), '', 'Quando quiser receber, é só falar "pode enviar" que eu já te passo o frete 📦'].join('\n');
