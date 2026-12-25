@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         malori TCG · WhatsApp (tudo num script só)
 // @namespace    malori-tcg
-// @version      3.56
+// @version      3.57
 // @description  Todos os scripts do WhatsApp da malori TCG num arquivo só: Núcleo (um por vez, /pausa, /status, /cmd), spoiler + Pix/envio + dados de envio, ajuste Pix/frete, lista de clientes, status na planilha, leilão automático, oferta do dia no grupo (19h), Caça Pokémon e /kdpkm.
 // @match        https://web.whatsapp.com/*
 // @grant        GM_xmlhttpRequest
@@ -25,6 +25,7 @@
 // v2.76 (09/12/2026): abrir conversa — se a busca pelo nome inteiro não acha (emoji, "/" no nome, ex.: "🌊 Mar de Cartas/Grifo Geek", "VIT STORE TCG 💎🔥"), busca pelo pedaço de texto do nome e confere pelo título.
 // v2.75 (09/12/2026): atualização sem o Tampermonkey checar — o script instalado vira um carregador (v3.0) que puxa este arquivo (malori-whatsapp-codigo.js) por @require; com "Recursos externos → Intervalo de atualizações: Sempre" no Tampermonkey, a versão nova entra na próxima recarga.
 // v2.74 (09/12/2026): divulgação — no dia da live, a live passa na frente do leilão; VIT, PJ (2 posts/dia) e Biludo (até 5) recebem live E o outro tema no mesmo dia.
+// v3.57 (25/12/2026): "Mandar o que está guardado" dizia "não tem nada guardado" mesmo com itens na lista (a leitura da planilha voltava vazia ou falhava). Agora tenta 3 vezes e, se a planilha não responder, diz que não conseguiu ler em vez de dizer que não tem nada.
 // v3.56 (25/12/2026): menu ganha "Lançar venda": lança a venda (cliente da conversa aberta, itens do estoque, canal, pagamento, entrega e frete). Vai pra planilha como "Venda;{...}" e a mesa de Separação lança nas abas Vendas/Vendas Cartas e cria o card. Não manda mensagem pra ninguém.
 // v3.55 (25/12/2026): conserta salvar contato na agenda (erro "user must have an id, phone, username or pnJid"): o WhatsApp mudou o jeito de receber os dados.
 // v3.54 (24/12/2026): ofertas do grupo viram UMA oferta do dia, às 19h (teste de 7 dias). Produto, preço e quantidade vêm da aba "Oferta do dia" da planilha; só sai com OK? = sim. Sem linha aprovada no dia, não posta nada.
@@ -3966,7 +3967,11 @@ L.vendaTick = async () => {
     catch (x) { await L.pv('🤖 Venda (teste): não consegui ler (' + x + '). Não gravei nada.'); return 'venda: erro'; } }); };
 // v3.07: lista do que o cliente tem guardado (sacolinha/separado), pra mandar pra ele
 L.guardadoTexto = async (apelido, lista) => {
-  let sac = null; try { sac = await L.sfSacolinhaTotal(apelido); } catch (e) { L.ev({ tipo: 'guardado: erro planilha', msg: String(e) }); }
+  // v3.57: a planilha às vezes demora a devolver o que acabou de ser lançado (ou falha na leitura): tenta de novo antes de dizer que não tem nada
+  let sac = null, erro = '';
+  for (let t = 0; t < 3; t++) { try { sac = await L.sfSacolinhaTotal(apelido); erro = ''; } catch (e) { erro = String(e); L.ev({ tipo: 'guardado: erro planilha', msg: erro }); }
+    if (sac && ((sac.itens || []).length || (sac.reservas || []).length)) break; if (t < 2) await sleep(2500); }
+  if (!sac && erro && !(lista && lista.length)) throw 'não consegui ler a planilha agora (' + erro + '). Tenta de novo em 1 minuto.';
   const res = sac && sac.reservas ? sac.reservas : [], totalRes = sac ? sac.totalRes || 0 : 0;
   const itens = [...(lista && lista.length ? lista : (sac ? sac.itens : [])), ...res].slice(0, 30); if (!itens.length) return { itens: [], txt: '', total: 0 };
   const total = sac ? sac.total : 0, Pn = sfPrimeiro(apelido);
