@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         malori TCG · WhatsApp (tudo num script só)
 // @namespace    malori-tcg
-// @version      3.54
+// @version      3.55
 // @description  Todos os scripts do WhatsApp da malori TCG num arquivo só: Núcleo (um por vez, /pausa, /status, /cmd), spoiler + Pix/envio + dados de envio, ajuste Pix/frete, lista de clientes, status na planilha, leilão automático, oferta do dia no grupo (19h), Caça Pokémon e /kdpkm.
 // @match        https://web.whatsapp.com/*
 // @grant        GM_xmlhttpRequest
@@ -25,6 +25,7 @@
 // v2.76 (09/12/2026): abrir conversa — se a busca pelo nome inteiro não acha (emoji, "/" no nome, ex.: "🌊 Mar de Cartas/Grifo Geek", "VIT STORE TCG 💎🔥"), busca pelo pedaço de texto do nome e confere pelo título.
 // v2.75 (09/12/2026): atualização sem o Tampermonkey checar — o script instalado vira um carregador (v3.0) que puxa este arquivo (malori-whatsapp-codigo.js) por @require; com "Recursos externos → Intervalo de atualizações: Sempre" no Tampermonkey, a versão nova entra na próxima recarga.
 // v2.74 (09/12/2026): divulgação — no dia da live, a live passa na frente do leilão; VIT, PJ (2 posts/dia) e Biludo (até 5) recebem live E o outro tema no mesmo dia.
+// v3.55 (25/12/2026): conserta salvar contato na agenda (erro "user must have an id, phone, username or pnJid"): o WhatsApp mudou o jeito de receber os dados.
 // v3.54 (24/12/2026): ofertas do grupo viram UMA oferta do dia, às 19h (teste de 7 dias). Produto, preço e quantidade vêm da aba "Oferta do dia" da planilha; só sai com OK? = sim. Sem linha aprovada no dia, não posta nada.
 // v3.53 (23/12/2026): leilão que nunca abriu não é mais "encerrado" no grupo quando chega o horário do fim (aconteceu com o #4, sorteado antes da trava). Com o leilão travado, também não abre nem posta spoiler de um que já estava sorteado.
 // v3.52 (23/12/2026): foto própria das cartas. Leilão só entra carta com foto tirada pelo Gabriel (nunca imagem da Liga); ofertas do grupo: mesma regra (sem carta fotografada, saem só os lacrados).
@@ -181,7 +182,7 @@ const __corpo=function(){
 
 const U=typeof unsafeWindow!=='undefined'?unsafeWindow:window;
 if(U.__maloriTudo)return;
-const TUDO=U.__maloriTudo={versao:((U.__maloriCarregador||{}).codigo)||'3.54',partes:{}};
+const TUDO=U.__maloriTudo={versao:((U.__maloriCarregador||{}).codigo)||'3.55',partes:{}};
 const parte=(nome,fn)=>{try{fn();TUDO.partes[nome]='ok';}catch(e){TUDO.partes[nome]='ERRO: '+e;try{console.error('[malori] parte '+nome+' falhou',e);}catch(x){}}};
 // v2.13: nome que aparece no GRUPO = só o primeiro nome ("Bruna trubby 0770 Ramos" → "Bruna"; "~ João" → "João"; só número → reserva)
 const pNome=(n,reserva)=>{if(n==='Você')return 'Gabriel';const w=String(n||'').replace(/^[~\s]+/,'').split(/\s+/).map(x=>x.replace(/[^\p{L}'-]/gu,'')).find(x=>x.length>=2);return w?w[0].toUpperCase()+w.slice(1).toLowerCase():(reserva||'Alguém');};
@@ -280,10 +281,15 @@ H.pvMembro=async(grupo,nome,txt)=>{const g=H.chat(grupo),C=mod('WAWebCollections
  // v3.29: salva o contato na agenda (com sincronizar no celular). Só salva quem ainda NÃO está salvo: nunca mexe/apaga contato existente.
  H.salvarContato=async(tel,nome)=>{const C=mod('WAWebCollections'),WF=mod('WAWebWidFactory'),S=mod('WAWebSaveContactAction');
   const d=String(tel||'').replace(/\D/g,'');if(d.length<12)throw 'número incompleto ('+tel+')';
-  const wid=WF.createWid(d+'@c.us'),c0=C.Contact.get(wid);if(c0&&(c0.isAddressBookContact||c0.isMyContact)&&c0.name)return 'já estava salvo como '+c0.name;
+  const wid=WF.createWid(d+'@c.us');
+  // o mesmo contato pode estar guardado pelo número ou pelo código novo do WhatsApp (@lid)
+  const acha=()=>[C.Contact.get(wid),...C.Contact.getModelsArray().filter(c=>c.phoneNumber&&c.phoneNumber.user===d)].filter(Boolean);
+  const c0=acha().find(c=>(c.isAddressBookContact||c.isMyContact)&&c.name);if(c0&&(c0.isAddressBookContact||c0.isMyContact)&&c0.name)return 'já estava salvo como '+c0.name;
   const f=S&&(S.saveContactAction||(S.default&&S.default.saveContactAction));if(typeof f!=='function')throw 'esse WhatsApp Web não tem a função de salvar contato';
-  if(f.length>=6)await f(d,d,null,null,nome,'',true);else await f(d,null,nome,'',true);
-  for(let i=0;i<12;i++){await new Promise(r=>setTimeout(r,800));const c=C.Contact.get(wid);if(c&&c.name&&nrm(c.name)===nrm(nome))return 'salvo';}
+  // v3.55: o WhatsApp novo recebe um objeto só; os antigos recebiam 5 ou 7 valores soltos
+  if(f.length<=2)await f({phoneNumber:d,prevPhoneNumber:null,lid:null,username:null,firstName:nome,lastName:'',syncToAddressbook:true});
+  else if(f.length>=6)await f(d,d,null,null,nome,'',true);else await f(d,null,nome,'',true);
+  for(let i=0;i<12;i++){await new Promise(r=>setTimeout(r,800));if(acha().some(c=>c.name&&nrm(c.name)===nrm(nome)))return 'salvo';}
   throw 'pedi pra salvar, mas o WhatsApp não confirmou';};
  // v3.29: mensagens de texto que a pessoa mandou no privado depois de "desde" (ms)
  H.respostasDe=(tel,desde)=>{const C=mod('WAWebCollections'),WF=mod('WAWebWidFactory');const d=String(tel||'').replace(/\D/g,'');if(!d)return [];
@@ -5565,7 +5571,7 @@ quandoPronto(()=>parte('Atualização',()=>{
 const W=U,RAW='https://raw.githubusercontent.com/gabmaloristore-ops/malori-whatsapp/main/malori-whatsapp-codigo.js',K='malori_atualiza';
 // v2.90: a versão "rodando" vem do próprio cabeçalho (@version) que o carregador 4.0 leu; o número fixo abaixo é só reserva.
 // (10/12: a v2.89 subiu o @version mas esqueceu este número → achava que estava velha e recarregava sem parar.)
-let AQUI='3.54';{const cc=(U.__maloriCarregador||{}).codigo;if(cc&&cc!=='?')AQUI=cc;}
+let AQUI='3.55';{const cc=(U.__maloriCarregador||{}).codigo;if(cc&&cc!=='?')AQUI=cc;}
 const sleep=x=>new Promise(r=>setTimeout(r,x));
 const jg=()=>{try{return JSON.parse(localStorage[K]||'{}')}catch(e){return {}}},js=o=>{try{localStorage[K]=JSON.stringify(o)}catch(e){}};
 const num=v=>String(v||'0').split('.').map(x=>parseInt(x)||0),maior=(a,b)=>{const x=num(a),y=num(b);for(let i=0;i<Math.max(x.length,y.length);i++){if((x[i]||0)!==(y[i]||0))return (x[i]||0)>(y[i]||0);}return false;};
