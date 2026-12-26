@@ -1,20 +1,23 @@
 // ==UserScript==
 // @name         malori TCG · TikTok Shop
 // @namespace    malori-tcg
-// @version      1.1
-// @description  Lê os pedidos do TikTok Shop e manda pra planilha e pra mesa de Separação. NF-e, etiqueta e PDF por botão, um pedido por vez, só quando o Gabriel clica.
+// @version      1.2
+// @description  Lê os pedidos do TikTok Shop e manda pra planilha e pra mesa de Separação. NF-e, etiqueta e PDF num botão só, aqui ou no card da mesa, sempre a partir de um clique do Gabriel.
 // @match        https://seller-br.tiktok.com/*
 // @grant        GM_xmlhttpRequest
 // @grant        GM_getValue
 // @grant        GM_setValue
 // @grant        unsafeWindow
 // @connect      docs.google.com
+// @connect      googleusercontent.com
 // @require      https://raw.githubusercontent.com/gabmaloristore-ops/malori-whatsapp/main/lib/pdf-lib-1.17.1.min.js#sha256=D5pcrQeUHwgmWGyU4InYm5GMRuXBfPLVo8b2ZuO8aU8=
 // @run-at       document-idle
 // @noframes
 // @updateURL    https://raw.githubusercontent.com/gabmaloristore-ops/malori-whatsapp/main/malori-tiktok.user.js
 // @downloadURL  https://raw.githubusercontent.com/gabmaloristore-ops/malori-whatsapp/main/malori-tiktok.user.js
 // ==/UserScript==
+// v1.2 (26/12/2026): botão "Fazer tudo" (NF-e, etiqueta e PDF em seguida) e o PDF vai sozinho pro card da mesa. O "Fazer agora" da mesa marca as
+//   caixas A/B da aba TikTok pedidos; com o Seller Center aberto, este script olha essas caixas a cada minuto e faz. Fechado, a rotina faz depois.
 // v1.1 (26/12/2026): botões por pedido: Emitir NF-e, Criar etiqueta e PDF (etiqueta + NF-e). Cada um pede confirmação, confere o pedido no TikTok
 //   antes, clica uma vez só na tela do próprio Seller Center e depois confere se deu certo. Nunca age sozinho e nunca cancela nada.
 // v1.0 (26/12/2026): lê os pedidos a cada 15 min com o Seller Center aberto. Só o que mudou vai pra aba "Dados do script" ("Tiktok;{...}"),
@@ -23,10 +26,11 @@
 (function () {
   'use strict';
   const W = typeof unsafeWindow !== 'undefined' ? unsafeWindow : window;
-  if (W.__maloriTikTok) return; W.__maloriTikTok = { v: '1.1' };
+  if (W.__maloriTikTok) return; W.__maloriTikTok = { v: '1.2' };
   const FORM = 'https://docs.google.com/forms/d/e/1FAIpQLSfom2laoQvcuoEg1mgU9VyqoWVUuC3BFso2zn18QOVZuCAncw/formResponse', ENTRY = 'entry.881405093';
   const LOJA = '7494262052093920476', Q = `?aid=4068&locale=pt-BR&oec_seller_id=${LOJA}&seller_id=${LOJA}`;
-  const DIAS = 45, CADA = 15 * 60e3, TAM = 4000;
+  const DIAS = 45, CADA = 15 * 60e3, TAM = 4000, PEDACO = 24000; // o formulário recusa texto perto de 40 mil letras
+  const CAIXAS = 'https://docs.google.com/spreadsheets/d/1Ryr9-9qtVfedK3_iVlz11IJLfQyBdJWlHYa-YsyZq0E/export?format=csv&gid=386099996';
   const dorme = ms => new Promise(r => setTimeout(r, ms));
   const guarda = (k, v) => GM_setValue(k, JSON.stringify(v));
   const pega = (k, p) => { try { const v = GM_getValue(k, null); return v == null ? p : JSON.parse(v); } catch (e) { return p; } };
@@ -115,6 +119,13 @@
   const visivel = e => { const r = e.getBoundingClientRect(); return r.width > 0 && r.height > 0 && getComputedStyle(e).visibility !== 'hidden'; };
   const txt = e => (e.textContent || '').replace(/\s+/g, ' ').trim();
   const espera = async (f, ms) => { const fim = Date.now() + ms; for (;;) { const v = f(); if (v) return v; if (Date.now() > fim) return null; await dorme(400); } };
+  // aba escondida às vezes não desenha a tela: se não achou, chama o Gabriel e tenta de novo quando ele abrir a aba
+  async function esperaTela(f, ms) {
+    let v = await espera(f, ms); if (v || !document.hidden) return v;
+    const tit = document.title, fim = Date.now() + 10 * 60e3; avisa('Deixe esta aba aberta na tela para eu continuar.'); conta('abre', 'Abra a aba do Seller Center no Chrome para eu continuar.');
+    while (document.hidden && Date.now() < fim) { document.title = '👉 malori: abra esta aba'; vivo(); await dorme(1000); }
+    document.title = tit; return document.hidden ? null : espera(f, ms);
+  }
   const NOME = { nf: 'NF-e', et: 'etiqueta' };
   const clicou = (id, k) => pega('cliques', {})[id + k] || 0;
   // guardado ANTES do clique que vale: se a página recarregar no meio, não clica de novo
@@ -141,13 +152,56 @@
   const job = v => { try { if (v === undefined) return JSON.parse(sessionStorage.getItem('maloriJob') || 'null'); if (v) sessionStorage.setItem('maloriJob', JSON.stringify(v)); else sessionStorage.removeItem('maloriJob'); } catch (e) { return null; } };
   let vai = u => { W.location.assign(u); };
 
-  async function comeca(id, k) {
-    if (agindo) return; agindo = true; avisa('Conferindo o pedido no TikTok…');
+  // só uma aba trabalha de cada vez, mesmo com várias abertas
+  const EU = (() => { try { const v = sessionStorage.getItem('maloriAba') || Math.random().toString(36).slice(2); sessionStorage.setItem('maloriAba', v); return v; } catch (e) { return Math.random().toString(36).slice(2); } })();
+  const vivo = () => guarda('dono', { a: EU, t: Date.now() });
+  async function dono() { const d = pega('dono', null); if (d && d.a !== EU && Date.now() - d.t < 4 * 60e3) return false; vivo(); await dorme(500 + Math.random() * 700); return (pega('dono', null) || {}).a === EU; }
+  const solta = () => { if ((pega('dono', null) || {}).a === EU) guarda('dono', null); };
+  // conta pro card da mesa como está indo
+  const conta = (st, msg) => { const j = job(); if (!j || j.quer !== 'tudo' && !j.mesa) return Promise.resolve(); return manda('TiktokFeito;' + JSON.stringify({ t: Date.now(), ids: j.ids, st, msg: String(msg || '').slice(0, 300) })).catch(() => 0); };
+  async function fim(ok, msg) {
+    const j = job(); avisa(msg);
+    if (j) { await leJa(); if (j.mesa) { const t = pega('tentei', {}); j.ids.forEach(i => { t[i] = { n: ok ? 9 : ((t[i] || {}).n || 0) + 1, t: Date.now() }; }); guarda('tentei', t); } await conta(ok ? 'ok' : 'erro', msg); }
+    job(null); solta();
+  }
+  // se outra aba estiver lendo, espera ela terminar pra mandar o estado novo antes do PDF
+  const leJa = async () => { for (let i = 0; i < 15 && (ocup || ((pega('trava', null) || {}).a || EU) !== EU); i++) await dorme(2000); await rodar(true); };
+  const errou = e => e.message === 'login' ? 'Entre na sua conta do Seller Center.' : String(e.message || e).slice(0, 200);
+
+  // quer: 'tudo' (o que faltar de NF-e e etiqueta, e o PDF pra mesa), 'nf' ou 'et'
+  async function comeca(ids, quer, mesa) {
+    if (agindo || job()) return; agindo = true; avisa('Conferindo o pedido no TikTok…'); lista();
     try {
-      const m = await impede(id, k); if (m) { avisa(m); rodar(true); return; }
-      job({ id, k, t: Date.now() }); avisa(`Abrindo a tela da ${NOME[k]}…`); vai(paginas[k](id));
-    } catch (e) { avisa(e.message === 'login' ? 'Entre na sua conta do Seller Center.' : 'Não consegui conferir o pedido (' + String(e.message || e).slice(0, 60) + '). Nada foi feito.'); }
+      if (!await dono()) { avisa('Outra aba do Seller Center já está fazendo um pedido. Espere ela terminar.'); return; }
+      job({ ids, quer, mesa: mesa ? 1 : 0, t: Date.now() });
+      if (!mesa && quer !== 'tudo') { const m = await impede(ids[0], quer); if (m) return await fim(false, m); }
+      const l = await ler();
+      for (const id of ids) { const p = l.find(o => o.id === id);
+        if (!p) return await fim(false, 'Não achei esse pedido no TikTok.');
+        if (p.st !== 'A enviar') return await fim(false, `Esse pedido está como ${p.st}.`);
+        if (/SOLICITADO/.test(p.rv)) return await fim(false, 'O cliente pediu cancelamento ou devolução. Resolva isso antes no Seller Center.'); }
+      if (mesa) await conta('indo', 'Começou.');
+      await proximo(job());
+    } catch (e) { await fim(false, e.message === 'login' ? errou(e) : 'Não consegui continuar (' + errou(e) + ')'); }
     finally { agindo = false; lista(); }
+  }
+  // olha no TikTok o que ainda falta e faz a próxima etapa; cada etapa abre a tela dela
+  async function proximo(j) {
+    vivo(); const os = []; for (const id of j.ids) os.push(await bruto(id));
+    const ir = async (id, k) => { const m = await impede(id, k); if (m) return fim(false, m); job(Object.assign(j, { id, k, clicado: 0, t: Date.now() })); avisa(`Abrindo a tela da ${NOME[k]}…`); vai(paginas[k](id)); };
+    if (j.quer !== 'et') for (const o of os) if (!temNota(o)) {
+      const id = String(o.main_order_id); if (!notas(o).some(i => i.invoice_status_v2 === 14)) return ir(id, 'nf');
+      job(Object.assign(j, { id, k: 'nf', clicado: 1, t: Date.now() })); return confirma(j);
+    }
+    if (j.quer !== 'nf') for (const o of os) if (!temEtiq(o)) return ir(String(o.main_order_id), 'et');
+    if (j.quer !== 'tudo') return fim(true, j.quer === 'nf' ? '✓ NF-e emitida.' : '✓ Etiqueta criada.');
+    avisa('Gerando o PDF…'); const b = await pdf(j.ids, os); await leJa(); await prosMesa(j, os, b);
+    return fim(true, '✓ Tudo pronto: NF-e, etiqueta e PDF. O PDF já foi pro card da mesa.');
+  }
+  async function confirma(j) {
+    avisa(`Esperando o TikTok confirmar a ${NOME[j.k]}…`);
+    for (let i = 0; i < 24; i++) { await dorme(5000); vivo(); let ok = false; try { const o = await bruto(j.id); ok = j.k === 'nf' ? temNota(o) : temEtiq(o); } catch (e) { /* tenta de novo */ } if (ok) return proximo(j); }
+    return fim(false, `Cliquei, mas o TikTok ainda não confirmou a ${NOME[j.k]}. Veja na tela se ele pediu alguma coisa e não clique de novo sem conferir.`);
   }
   const linhaNota = () => { const l = [...document.querySelectorAll('body *')].filter(e => visivel(e) && /Sem NF-e/.test(txt(e)) && txt(e).length < 60); return l.filter(e => !l.some(x => x !== e && e.contains(x)))[0]; };
   const botoes = t => { const l = [...document.querySelectorAll('button,[role=button]')].filter(e => visivel(e) && txt(e) === t && !e.disabled && e.getAttribute('aria-disabled') !== 'true'); return l.filter(e => !l.some(x => x !== e && e.contains(x))); };
@@ -155,55 +209,74 @@
 
   async function clicaNota(id) {
     if (!W.location.search.includes(id)) throw new Error('A página aberta não é a desse pedido.' + NADA);
-    const l = await espera(linhaNota, 30e3); if (!l) throw new Error('Não achei a linha "Sem NF-e" na página.' + NADA);
+    const l = await esperaTela(linhaNota, 30e3); if (!l) throw new Error('Não achei a linha "Sem NF-e" na página.' + NADA);
     await dorme(800); (linhaNota() || l).click();
     const aberto = () => [...document.querySelectorAll('body *')].some(e => !e.children.length && visivel(e) && txt(e) === 'Detalhes da NF-e') && botoes('Emitir NF-e').length;
-    if (!await espera(aberto, 12e3)) throw new Error('A janela da NF-e não abriu como eu esperava.' + NADA);
+    if (!await esperaTela(aberto, 12e3)) throw new Error('A janela da NF-e não abriu como eu esperava.' + NADA);
     await dorme(1000); const b = botoes('Emitir NF-e'); if (b.length !== 1) throw new Error('Achei mais de um botão "Emitir NF-e".' + NADA);
     return b[0];
   }
-  async function achaEtiqueta(id) {
-    const dona = b => { let r = b; for (let i = 0; i < 15 && r; i++) { r = r.parentElement; const m = r && [...new Set(r.textContent.match(/58\d{16}/g) || [])]; if (m && m.length) return m.length === 1 ? m[0] : null; } return null; };
+  async function achaEtiqueta(id, ids) {
+    const dona = b => { let r = b; for (let i = 0; i < 15 && r; i++) { r = r.parentElement; const m = r && [...new Set(r.textContent.match(/58\d{16}/g) || [])]; if (m && m.length) return m.every(x => ids.includes(x)) && m.includes(id) ? id : null; } return null; }; // pacote com pedidos juntos: todos têm que ser deste trabalho
     const f = () => [...document.querySelectorAll('body *')].filter(e => !e.children.length && ['Criar etiqueta', 'Criar e imprimir etiqueta'].includes(txt(e))).find(e => dona(e) === id);
-    if (!await espera(f, 30e3)) throw new Error('Não achei o botão "Criar etiqueta" desse pedido na lista.' + NADA);
+    if (!await esperaTela(f, 30e3)) throw new Error('Não achei o botão "Criar etiqueta" desse pedido na lista.' + NADA);
     await dorme(800); const x = f(); if (!x) throw new Error('A lista mudou na hora do clique.' + NADA); return x.closest('button') || x;
   }
   async function continua() {
     const j = job(); if (!j || agindo) return;
-    if (!/^58\d{16}$/.test(j.id) || !NOME[j.k] || Date.now() - j.t > 3 * 60e3) { job(null); return; }
+    if (!Array.isArray(j.ids) || !j.ids.length || !j.ids.every(i => /^58\d{16}$/.test(i)) || !j.ids.includes(j.id) || !NOME[j.k] || Date.now() - j.t > 3 * 60e3) { job(null); solta(); return; }
     agindo = true; const n = NOME[j.k]; abreLista = true; lista();
     try {
+      if (!await dono()) { job(null); return; }
       if (!j.clicado) {
-        avisa(`Procurando o botão da ${n}…`); const b = j.k === 'nf' ? await clicaNota(j.id) : await achaEtiqueta(j.id);
-        const m = await impede(j.id, j.k); if (m) { avisa(m); job(null); return; }
+        avisa(`Procurando o botão da ${n}…`); const b = j.k === 'nf' ? await clicaNota(j.id) : await achaEtiqueta(j.id, j.ids);
+        const m = await impede(j.id, j.k); if (m) return await fim(false, m);
         if (!b.isConnected || b.disabled) throw new Error('A tela mudou na hora do clique.' + NADA);
         anota(j.id, j.k); job(Object.assign(j, { clicado: 1 })); b.click();
       }
-      avisa(`Cliquei. Esperando o TikTok confirmar a ${n}…`);
-      let ok = false; for (let i = 0; i < 24 && !ok; i++) { await dorme(5000); try { const o = await bruto(j.id); ok = j.k === 'nf' ? temNota(o) : temEtiq(o); } catch (e) { /* tenta de novo */ } }
-      job(null);
-      avisa(ok ? (j.k === 'nf' ? '✓ NF-e emitida.' : '✓ Etiqueta criada. Já dá pra abrir o PDF.') : `Cliquei, mas o TikTok ainda não confirmou a ${n}. Veja na tela se ele pediu alguma coisa e não clique de novo sem conferir.`);
-    } catch (e) { job(null); avisa(String(e.message || e).slice(0, 200)); }
-    finally { agindo = false; lista(); rodar(true); }
+      await confirma(j);
+    } catch (e) { await fim(false, errou(e)); }
+    finally { agindo = false; lista(); }
   }
   // gera o documento de novo pelo próprio TikTok (não muda o pedido) e junta: etiqueta primeiro, NF-e depois
-  async function pdf(id) {
-    if (agindo) return; agindo = true; avisa('Gerando o PDF…'); lista();
-    try {
-      const o = await bruto(id); if (!temEtiq(o)) { avisa('Crie a etiqueta antes do PDF.'); return; }
-      const fu = ((o.fulfillment_module || [])[0] || {}).fulfill_unit_id, partes = [];
-      for (const [ct, pre, opt] of [[1, 'etiqueta', { tmpl: 0, template_size: 0, layout: [0] }], [5, 'NF-e', { tmpl: 0, template_size: 0 }]]) {
-        const d = await post('/api/v1/fulfillment/shipping_doc/generate', { fulfill_unit_id_list: [fu], content_type_list: [ct], template_type: 0, op_scene: 2, file_prefix: pre === 'NF-e' ? 'nfe' : 'lbl', request_time: Date.now(), print_option: opt, print_source: 201 });
-        if (!d || !d.doc_url) throw new Error(`o TikTok não gerou a ${pre}: ` + ((((d || {}).failed_reason || [])[0] || {}).status_msg_text || 'sem motivo'));
-        const b = new Uint8Array(await (await W.fetch(d.doc_url)).arrayBuffer()); if (String.fromCharCode(...b.subarray(0, 5)) !== '%PDF-') throw new Error(`a ${pre} não veio em PDF`);
-        partes.push(b);
-      }
-      const L = typeof PDFLib !== 'undefined' ? PDFLib : W.PDFLib, t = await L.PDFDocument.create();
-      for (const b of partes) { const d = await L.PDFDocument.load(b, { ignoreEncryption: true }); (await t.copyPages(d, d.getPageIndices())).forEach(x => t.addPage(x)); }
-      if (pdfs[id]) URL.revokeObjectURL(pdfs[id]);
-      pdfs[id] = URL.createObjectURL(new Blob([await t.save()], { type: 'application/pdf' })); avisa('✓ PDF pronto: toque em "Abrir PDF" no pedido.');
-    } catch (e) { avisa(e.message === 'login' ? 'Entre na sua conta do Seller Center.' : 'PDF não gerado: ' + String(e.message || e).slice(0, 160)); }
-    finally { agindo = false; lista(); }
+  async function pdf(ids, os) {
+    const partes = [], fus = [...new Set(os.map(o => ((o.fulfillment_module || [])[0] || {}).fulfill_unit_id))];
+    for (const fu of fus) for (const [ct, pre, opt] of [[1, 'etiqueta', { tmpl: 0, template_size: 0, layout: [0] }], [5, 'NF-e', { tmpl: 0, template_size: 0 }]]) {
+      const d = await post('/api/v1/fulfillment/shipping_doc/generate', { fulfill_unit_id_list: [fu], content_type_list: [ct], template_type: 0, op_scene: 2, file_prefix: pre === 'NF-e' ? 'nfe' : 'lbl', request_time: Date.now(), print_option: opt, print_source: 201 });
+      if (!d || !d.doc_url) throw new Error(`PDF não gerado: o TikTok não fez a ${pre}: ` + ((((d || {}).failed_reason || [])[0] || {}).status_msg_text || 'sem motivo'));
+      const b = new Uint8Array(await (await W.fetch(d.doc_url)).arrayBuffer()); if (String.fromCharCode(...b.subarray(0, 5)) !== '%PDF-') throw new Error(`PDF não gerado: a ${pre} não veio em PDF`);
+      partes.push(b);
+    }
+    const L = typeof PDFLib !== 'undefined' ? PDFLib : W.PDFLib, t = await L.PDFDocument.create();
+    for (const b of partes) { const d = await L.PDFDocument.load(b, { ignoreEncryption: true }); (await t.copyPages(d, d.getPageIndices())).forEach(x => t.addPage(x)); }
+    const r = await t.save(), u = URL.createObjectURL(new Blob([r], { type: 'application/pdf' })); ids.forEach(i => { pdfs[i] = u; }); return r;
+  }
+  // o PDF vai em pedaços pela mesma fila dos pedidos; a mesa junta, anexa no card e apaga os pedaços da planilha
+  async function prosMesa(j, os, b) {
+    const gz = new Uint8Array(await new Response(new Blob([b]).stream().pipeThrough(new CompressionStream('gzip'))).arrayBuffer());
+    let s = ''; for (let i = 0; i < gz.length; i += 8192) s += String.fromCharCode(...gz.subarray(i, i + 8192));
+    s = btoa(s).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+    const k = Date.now().toString(36) + Math.random().toString(36).slice(2, 6), n = Math.ceil(s.length / PEDACO), ra = [...new Set(os.map(o => o.delivery_module[0].tracking_no))];
+    if (n > 60) throw new Error('O PDF ficou grande demais pra mandar pra mesa. Abra por aqui.');
+    for (let i = 0; i < n; i++) {
+      avisa(`Mandando o PDF pra mesa (${i + 1} de ${n})…`); vivo(); const x = 'TiktokPdf;' + JSON.stringify({ k, i, n, tam: s.length, t: Date.now(), ids: j.ids, ra, d: s.slice(i * PEDACO, (i + 1) * PEDACO) });
+      for (let v = 0; ; v++) try { await manda(x); break; } catch (e) { if (v > 2) throw new Error('A NF-e e a etiqueta estão prontas, mas o PDF não chegou na mesa (' + e.message + '). Toque em "PDF pra mesa" de novo.'); await dorme(4000); }
+      if (i < n - 1) await dorme(1200);
+    }
+  }
+
+  // ---------- "Fazer agora" da mesa: caixas A (etiqueta) e B (NF-e) da aba TikTok pedidos ----------
+  const csv = t => { const L = [[]]; let c = '', q = false; for (let i = 0; i < t.length; i++) { const x = t[i]; if (q) { if (x === '"') { if (t[i + 1] === '"') { c += x; i++; } else q = false; } else c += x; } else if (x === '"') q = true; else if (x === ',') { L[L.length - 1].push(c); c = ''; } else if (x === '\n') { L[L.length - 1].push(c); c = ''; L.push([]); } else if (x !== '\r') c += x; } L[L.length - 1].push(c); return L; };
+  const leCaixas = () => new Promise((ok, no) => GM_xmlhttpRequest({ method: 'GET', url: CAIXAS, timeout: 30000, onload: r => r.status === 200 && /^"?Criar etiqueta/.test(r.responseText || '') ? ok(csv(r.responseText).slice(1)) : no(new Error('planilha ' + r.status)), onerror: () => no(new Error('sem rede')), ontimeout: () => no(new Error('planilha demorou')) }));
+  async function daMesa(forca) {
+    if (agindo || job() || (!forca && Date.now() - pega('mesaEm', 0) < 50e3)) return; guarda('mesaEm', Date.now());
+    let R; try { R = await leCaixas(); } catch (e) { guarda('mesaEm', Date.now() + 4 * 60e3); return; } // Google limitando ou fora do ar: espera 5 min
+    const sim = v => /^(true|verdadeiro)$/i.test(v || ''), P = {};
+    for (const r of R) { const id = String(r[11] || '').replace(/\D/g, ''); if (!/^58\d{16}$/.test(id) || (r[4] || '').trim() !== 'A enviar') continue; const p = P[id] = P[id] || { id, us: r[10] || id, nf: r[13] }; p.a = p.a || sim(r[0]); p.b = p.b || sim(r[1]); }
+    const l = Object.values(P).filter(p => p.a || p.b), ve = pega('tentei', {}), t = {}; l.forEach(p => { if (ve[p.id]) t[p.id] = ve[p.id]; }); guarda('tentei', t); // desmarcou: esquece
+    const pode = l.filter(p => !t[p.id] || (t[p.id].n < 3 && Date.now() - t[p.id].t > 5 * 60e3)); if (!pode.length || agindo || job()) return;
+    const tudo = p => p.a && (p.b || p.nf === 'Emitida'), g = pode.filter(p => tudo(p) || p.b); if (!g.length) return; // só etiqueta sem NF-e: espera a NF-e
+    const x = g[0], q = tudo(x) ? 'tudo' : 'nf'; await comeca(g.filter(p => p.us === x.us && (tudo(p) ? 'tudo' : 'nf') === q).map(p => p.id), q, true);
   }
 
   // ---------- aviso no canto ----------
@@ -214,14 +287,15 @@
     const s = el.attachShadow({ mode: 'open' }), st = document.createElement('style');
     st.textContent = 'div{font:14px/1.4 system-ui,sans-serif;background:#1d2b57;color:#fff;border-radius:10px;padding:10px 12px;max-width:300px;box-shadow:0 2px 10px #0005}b,span{display:block}button{font:inherit;margin-top:8px;border:0;border-radius:7px;background:#fff;color:#1d2b57;padding:6px 10px;cursor:pointer}button:disabled{opacity:.6;cursor:default}button.sim{background:#ffd34d}button+button,button+a{margin-left:6px}a{display:inline-block;margin-top:8px;border-radius:7px;background:#ffd34d;color:#1d2b57;padding:6px 10px;text-decoration:none}.l{max-height:45vh;overflow:auto;padding:0;border-radius:0;box-shadow:none}.p{padding:8px 0 0;margin-top:8px;border-top:1px solid #fff4;border-radius:0;box-shadow:none}.r{margin-top:8px;color:#ffd34d}';
     const cx = document.createElement('div'), h = document.createElement('b'); h.textContent = 'malori · pedidos';
-    corpo = document.createElement('span'); bt = document.createElement('button'); bt.type = 'button'; bt.textContent = 'Ler agora'; bt.onclick = () => rodar(true);
+    corpo = document.createElement('span'); bt = document.createElement('button'); bt.type = 'button'; bt.textContent = 'Ler agora'; bt.onclick = () => { rodar(true); daMesa(true); };
     btL = document.createElement('button'); btL.type = 'button'; btL.onclick = () => { abreLista = !abreLista; pergunta = ''; lista(); };
     rec = document.createElement('span'); rec.className = 'r'; rec.setAttribute('role', 'status'); cxL = document.createElement('div'); cxL.className = 'l';
     cx.append(h, corpo, bt, btL, rec, cxL); s.append(st, cx); document.body.appendChild(el); mostra(); lista();
   }
   const avisa = t => { painel(); rec.textContent = t || ''; };
   function lista() {
-    if (!cxL) return; const l = pega('aenviar', []); btL.textContent = abreLista ? 'Fechar pedidos' : 'NF-e e etiqueta'; cxL.replaceChildren(); if (!abreLista) return;
+    if (!cxL) return; const l = pega('aenviar', null); btL.textContent = abreLista ? 'Fechar pedidos' : 'NF-e e etiqueta'; cxL.replaceChildren(); if (!abreLista) return;
+    if (!l) { cxL.textContent = 'Lendo os pedidos…'; if (!ocup) rodar(true); return; }
     if (!l.length) { cxL.textContent = 'Nenhum pedido a enviar.'; return; }
     for (const o of l) {
       const d = document.createElement('div'); d.className = 'p'; const n = document.createElement('b'), i = document.createElement('span'), s = document.createElement('span');
@@ -229,10 +303,13 @@
       const b = (t, k, f) => { const x = document.createElement('button'), sim = pergunta === o.id + k; x.type = 'button'; x.disabled = agindo; x.textContent = sim ? `Confirmar ${t}` : t; if (sim) x.className = 'sim';
         x.onclick = () => { if (k && !sim) { pergunta = o.id + k; lista(); return; } pergunta = ''; f(); }; d.append(x); };
       if (/SOLICITADO/.test(o.rv)) { const a = document.createElement('span'); a.textContent = 'Pedido de cancelamento aberto.'; d.append(a); }
-      else if (o.nf !== 'Emitida') b('Emitir NF-e', 'nf', () => comeca(o.id, 'nf'));
-      else if (o.et !== 'Criada') b('Criar etiqueta', 'et', () => comeca(o.id, 'et'));
-      else if (pdfs[o.id]) { const a = document.createElement('a'); a.href = pdfs[o.id]; a.target = '_blank'; a.textContent = 'Abrir PDF'; d.append(a); }
-      else b('Gerar PDF', '', () => pdf(o.id));
+      else {
+        // pedidos do mesmo cliente vão na mesma caixa e no mesmo PDF
+        const js = l.filter(x => x.us === o.us && !/SOLICITADO/.test(x.rv)), ids = js.map(x => x.id), pronto = js.every(x => x.nf === 'Emitida' && x.et === 'Criada');
+        if (pronto) b('PDF pra mesa', '', () => comeca(ids, 'tudo')); else b('Fazer tudo' + (ids.length > 1 ? ` (${ids.length} pedidos)` : ''), 'tudo', () => comeca(ids, 'tudo'));
+        if (o.nf !== 'Emitida') b('Emitir NF-e', 'nf', () => comeca([o.id], 'nf')); else if (o.et !== 'Criada') b('Criar etiqueta', 'et', () => comeca([o.id], 'et'));
+        if (pdfs[o.id]) { const a = document.createElement('a'); a.href = pdfs[o.id]; a.target = '_blank'; a.textContent = 'Abrir PDF'; d.append(a); }
+      }
       cxL.append(d);
     }
   }
@@ -240,17 +317,17 @@
   const mostra = t => { if (!corpo) return; const e = pega('estado', null); corpo.textContent = t || (e ? (e.erro ? e.erro : `${e.ae} a enviar · lido às ${hora(e.t)}` + (e.n ? ` · ${e.n} mudança${e.n > 1 ? 's' : ''} pra mesa` : ' · sem mudança')) : 'Esperando a primeira leitura'); bt.disabled = ocup; };
 
   async function rodar(forca) {
-    if (ocup) return; const e0 = pega('estado', null), tr = pega('trava', 0);
+    if (ocup) return; const e0 = pega('estado', null), tr = pega('trava', null) || {};
     // com várias abas abertas, só uma lê
-    if (Date.now() - tr < 120e3 || (!forca && e0 && !e0.erro && Date.now() - e0.t < CADA - 5000)) return mostra();
-    ocup = true; guarda('trava', Date.now()); mostra('Lendo os pedidos…');
+    if ((tr.a !== EU && Date.now() - tr.t < 120e3) || (!forca && e0 && !e0.erro && Date.now() - e0.t < CADA - 5000)) return mostra();
+    ocup = true; guarda('trava', { a: EU, t: Date.now() }); mostra('Lendo os pedidos…');
     try { const l = await ler();
       guarda('aenviar', l.filter(o => o.st === 'A enviar').map(o => ({ id: o.id, no: o.no.split(' ').filter((x, i, a) => !i || i === a.length - 1).join(' '), us: o.us, its: o.its.map(i => `${i.q}× ${i.n}`).join(' + '), nf: o.nf, et: o.et, rv: o.rv }))); lista();
       const n = await enviar(l); guarda('estado', { t: Date.now(), n, ae: l.filter(o => o.st === 'A enviar').length }); }
     catch (e) { guarda('estado', { t: Date.now(), erro: e.message === 'login' ? 'Entre na sua conta do Seller Center para eu ler os pedidos.' : 'Não consegui ler agora (' + String(e.message || e).slice(0, 60) + '). Tento de novo em 15 min.' }); }
-    finally { ocup = false; guarda('trava', 0); mostra(); }
+    finally { ocup = false; guarda('trava', null); mostra(); }
   }
-  setTimeout(() => { painel(); if (job()) continua(); else rodar(false); }, 6000);
-  setInterval(() => { painel(); if (!agindo) rodar(false); }, 60e3);
+  setTimeout(() => { painel(); if (job()) continua(); else rodar(false).then(() => daMesa()); }, 6000);
+  setInterval(async () => { painel(); if (agindo) return; await rodar(false); await daMesa(); }, 60e3);
   W.__maloriTikTok.ler = () => rodar(true);
 })();
