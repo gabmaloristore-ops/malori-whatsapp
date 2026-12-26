@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         malori TCG · WhatsApp (tudo num script só)
 // @namespace    malori-tcg
-// @version      3.61
+// @version      3.62
 // @description  Todos os scripts do WhatsApp da malori TCG num arquivo só: Núcleo (um por vez, /pausa, /status, /cmd), spoiler + Pix/envio + dados de envio, ajuste Pix/frete, lista de clientes, status na planilha, leilão automático, oferta do dia no grupo (19h), Caça Pokémon e /kdpkm.
 // @match        https://web.whatsapp.com/*
 // @grant        GM_xmlhttpRequest
@@ -25,6 +25,7 @@
 // v2.76 (09/12/2026): abrir conversa — se a busca pelo nome inteiro não acha (emoji, "/" no nome, ex.: "🌊 Mar de Cartas/Grifo Geek", "VIT STORE TCG 💎🔥"), busca pelo pedaço de texto do nome e confere pelo título.
 // v2.75 (09/12/2026): atualização sem o Tampermonkey checar — o script instalado vira um carregador (v3.0) que puxa este arquivo (malori-whatsapp-codigo.js) por @require; com "Recursos externos → Intervalo de atualizações: Sempre" no Tampermonkey, a versão nova entra na próxima recarga.
 // v2.74 (09/12/2026): divulgação — no dia da live, a live passa na frente do leilão; VIT, PJ (2 posts/dia) e Biludo (até 5) recebem live E o outro tema no mesmo dia.
+// v3.62 (26/12/2026): /pix, /site e /pix site: você escreve dentro da conversa (privado ou grupo, no celular ou no PC) e o script manda ali a chave Pix (sozinha, pra copiar) e/ou o link do site. Só vale mensagem sua. No menu: "Pix e site".
 // v3.61 (26/12/2026): Caça Pokémon: a captura saiu só em texto porque o envio da foto era tentado 1 vez só. Agora tenta até 3 vezes (aparição e captura) e o /cacainfo mostra o motivo da última falha.
 // v3.60 (26/12/2026): menu > Pokémon no grupo: liga/desliga o seu spawn (/spawnpkm malori) e o automático no MALORI TCG, com quantos por dia (1 a 10, das 9h às 21h). O automático começa desligado; as capturas dele contam na Pokédex.
 // v3.59 (25/12/2026): conserta o "http 429" (Google limitando as leituras da planilha): leituras uma por vez, sem repetir aba lida há menos de 30 s, e nova tentativa sozinha; na ficha do cliente dá pra tentar de novo. Se a leitura falhar, o guardado diz que falhou em vez de dizer que não tem nada.
@@ -188,7 +189,7 @@ const __corpo=function(){
 
 const U=typeof unsafeWindow!=='undefined'?unsafeWindow:window;
 if(U.__maloriTudo)return;
-const TUDO=U.__maloriTudo={versao:((U.__maloriCarregador||{}).codigo)||'3.61',partes:{}};
+const TUDO=U.__maloriTudo={versao:((U.__maloriCarregador||{}).codigo)||'3.62',partes:{}};
 const parte=(nome,fn)=>{try{fn();TUDO.partes[nome]='ok';}catch(e){TUDO.partes[nome]='ERRO: '+e;try{console.error('[malori] parte '+nome+' falhou',e);}catch(x){}}};
 // v2.13: nome que aparece no GRUPO = só o primeiro nome ("Bruna trubby 0770 Ramos" → "Bruna"; "~ João" → "João"; só número → reserva)
 const pNome=(n,reserva)=>{if(n==='Você')return 'Gabriel';const w=String(n||'').replace(/^[~\s]+/,'').split(/\s+/).map(x=>x.replace(/[^\p{L}'-]/gu,'')).find(x=>x.length>=2);return w?w[0].toUpperCase()+w.slice(1).toLowerCase():(reserva||'Alguém');};
@@ -627,6 +628,10 @@ N.textoCmds=()=>['🤖 *Comandos dos scripts*','',
  '• /oferta · prévia da próxima',
  '• /oferta agora · posta já (sem @todos)',
  '• /oferta todos · posta já com @todos','',
+ '💳 *Em qualquer conversa ou grupo* (só vale se for você; o PC precisa estar com o WhatsApp Web aberto)',
+ '• /pix · manda ali a chave Pix',
+ '• /site · manda o link do site',
+ '• /pix site · manda os dois','',
  '👥 *No grupo*',
  '• /kdpkm · Quem é esse Pokémon',
  '• /rankpkm · ranking do jogo',
@@ -1058,7 +1063,7 @@ if (A.__ajuste13) return; A.__ajuste13 = true;
 
 // ---- tira da mensagem o trecho citado da mensagem automática ----
 const N = s => A.norm(s).replace(/[^a-z0-9]+/g, ' ').trim();
-A.botLines = () => [A.MSG_PIX, A.MSG_ENV_NEW, A.MSG_ENV_OK, A.MSG_ACK].filter(Boolean).join('\n').split('\n')
+A.botLines = () => [...((W.__pixSite && W.__pixSite.TEXTOS) || []), A.MSG_PIX, A.MSG_ENV_NEW, A.MSG_ENV_OK, A.MSG_ACK].filter(Boolean).join('\n').split('\n')
   .map(x => N(x.replace(/\{END\}/, ''))).filter(x => x.length >= 6).sort((a, b) => b.length - a.length);
 A.semCitacao = t => { let n = ' ' + N(t) + ' '; n = n.replace(/^ voce /, ' '); for (const l of A.botLines()) n = n.split(' ' + l + ' ').join(' '); n = n.replace(/mensagem automatica da malori tcg/g, ' '); return n.replace(/\s+/g, ' ').trim(); };
 
@@ -5344,6 +5349,42 @@ PS.tick=async()=>{if(ocup)return;ocup=true;try{
  }catch(e){PS.erro=String(e);}finally{ocup=false;}};
 setInterval(PS.tick,20000);
 });
+// ======== PARTE: Pix e site (v1.0, 26/12/2026) ========
+// /pix, /site ou /pix site escrito POR VOCÊ dentro de uma conversa (privado ou grupo, do celular ou do PC): manda ali a chave Pix e/ou o link.
+// Só mensagem sua, de até 10 min atrás, uma vez cada. Vai pelos módulos do WhatsApp, sem mexer na tela, então não espera a vez nem a pausa.
+// Não leva o aviso de mensagem automática: quem está mandando é você.
+parte('Pix e site',()=>{
+if(U.__pixSite)return;const P=U.__pixSite={v:'1.0',enviados:0,erro:''},KV='malori_pixsite_vistos',JANELA=10*60000;
+P.PIX='💳 A chave *Pix (CNPJ)* da malori TCG vai na mensagem de baixo, sozinha, pra copiar fácil 👇\n\nAssim que pagar, me manda o comprovante 🙏';
+P.SITE='🛒 Site da malori TCG: https://tinyurl.com/maloritcg\n\nLá tem tudo que está disponível: lacrados, cartas avulsas e acessórios. É só montar o carrinho e finalizar pelo WhatsApp 😉';
+P.TEXTOS=[P.PIX,P.SITE];
+P.NOME={pix:'a chave Pix',site:'o link do site',pixsite:'o link do site e a chave Pix'};
+// o comando tem que ser a mensagem inteira: "/pix", "/site", "/pix site", "/site pix"
+P.ler=t=>{const m=String(t||'').trim().toLowerCase().match(/^\/\s?(pix|site|pix\s*(?:e\s+)?site|site\s*(?:e\s+)?pix)$/);return !m?null:m[1]==='pix'||m[1]==='site'?m[1]:'pixsite';};
+P.chave=()=>(U.__auto&&U.__auto.PIX_KEY)||'';
+P.msgs=tipo=>[...(tipo!=='pix'?[P.SITE]:[]),...(tipo!=='site'?[P.PIX,P.chave()]:[])];
+P.mandar=async(chat,tipo)=>{const H=U.__hidetag;if(!H||!H.ok())throw 'o WhatsApp Web não deixou mandar agora';if(tipo!=='site'&&!P.chave())throw 'a chave Pix ainda não carregou';
+ for(const t of P.msgs(tipo)){const r=await H.mandar(chat,t);if(!r||r.messageSendResult!=='OK')throw 'o WhatsApp não confirmou o envio';}
+ P.enviados++;return true;};
+const evento=t=>{const n=U.__nucleo;if(n&&n.ev)n.ev(t);};
+let ocup=false;
+P.tick=async()=>{if(ocup)return;const H=U.__hidetag,n=U.__nucleo;if(!H||!H.ok()||!n||!P.chave())return;ocup=true;
+ try{const C=U.require('WAWebCollections'),de=Date.now()-JANELA,novos=[];
+  let vistos={};try{vistos=JSON.parse(localStorage[KV]||'{}')||{};}catch(e){}
+  for(const ch of C.Chat.getModelsArray()){if(!ch.id||!ch.msgs||(ch.t||0)*1000<de||/@(newsletter|broadcast)$/.test(ch.id._serialized||''))continue;
+   for(const m of ch.msgs.getModelsArray()){if(!m.id||!m.id.fromMe||m.type!=='chat'||m.t*1000<de)continue;const tipo=P.ler(m.body);if(!tipo)continue;
+    const id=String(m.id.id||m.id._serialized||'');if(id&&!vistos[id])novos.push({ch,tipo,id,t:m.t});}}
+  if(!novos.length)return;
+  // marca antes de mandar: se algo falhar no meio, avisa você em vez de repetir a chave pro cliente
+  for(const k in vistos)if(Date.now()-vistos[k]>864e5)delete vistos[k];
+  for(const x of novos)vistos[x.id]=Date.now();localStorage[KV]=JSON.stringify(vistos);
+  const eu=n.selfChat&&n.selfChat(),meu=eu&&eu.id?eu.id._serialized:'';
+  for(const x of novos.sort((a,b)=>a.t-b.t)){const nome=String(x.ch.formattedTitle||x.ch.name||'a conversa').trim();
+   try{await P.mandar(x.ch,x.tipo);evento('PIX/SITE '+x.tipo+' enviado');if(x.ch.id._serialized!==meu)await n.pvMod('🤖 Mandei '+P.NOME[x.tipo]+' em *'+nome+'*, como você pediu.');}
+   catch(e){P.erro=String(e&&e.message||e);evento('PIX/SITE falhou: '+P.erro);await n.pvMod('🤖 ⚠️ Não consegui mandar '+P.NOME[x.tipo]+' em *'+nome+'* ('+P.erro+'). Confere a conversa e manda o comando de novo.');}}
+ }catch(e){P.erro=String(e);}finally{ocup=false;}};
+setInterval(P.tick,3000);
+});
 // ======== PARTE: Menu na tela (v2.0, 22/12/2026) ========
 // Botão 🎴 no WhatsApp Web (dá pra arrastar) com: chavinhas de liga/desliga, pausar tudo, divulgação do dia, ofertas, cobrança, live,
 // ficha do cliente da conversa aberta e cadastro. Passar o mouse mostra o comando que faz a mesma coisa pelo chat.
@@ -5441,8 +5482,8 @@ const bVolta=botao('▶️ Voltar a rodar',()=>{const n=N();if(n)n.voltar('menu'
 const bPausa=[[30,'⏸️ 30 min','30min'],[60,'⏸️ 1 hora','1h'],[180,'⏸️ 3 horas','3h']].map(([m,t,c])=>botao(t,()=>{const n=N();if(n)n.pausar(m,'menu');M.pinta();},{cmd:'/pausa '+c}));
 pausas.append(...bPausa,bVolta);
 const grade=el('div','display:grid;grid-template-columns:1fr 1fr 1fr;gap:6px;margin-top:10px');
-for(const [id,ic,t,c] of [['venda','🛒','Lançar venda',''],['cliente','👤','Cliente','/guardado fulano · /frete fulano'],['cadastro','📝','Cadastrar',''],['divulga','📣','Divulgação','/divulga ok · /parceiros'],['oferta','🔥','Ofertas','/oferta'],['cobranca','💰','Cobrança','/cobranca · /cobrar'],['live','🔴','Live','/live hoje 20h'],['pokemon','🌿','Pokémon no grupo','/spawnpkm malori · /cacainfo']]){
- const b=el('button',BTN+'display:flex;flex-direction:column;align-items:center;gap:3px;padding:9px 4px');b.append(el('span','font-size:18px;line-height:1.1',ic),el('span','font-size:12px',t));b.dataset.ir=id;if(id==='venda'||id==='pokemon')b.style.gridColumn='1/-1';if(c)b.dataset.cmd=c;b.onclick=()=>M.ir(id);grade.append(b);}
+for(const [id,ic,t,c] of [['venda','🛒','Lançar venda',''],['pix','💳','Mandar Pix ou site','/pix · /site · /pix site (escreve na própria conversa)'],['cliente','👤','Cliente','/guardado fulano · /frete fulano'],['cadastro','📝','Cadastrar',''],['divulga','📣','Divulgação','/divulga ok · /parceiros'],['oferta','🔥','Ofertas','/oferta'],['cobranca','💰','Cobrança','/cobranca · /cobrar'],['live','🔴','Live','/live hoje 20h'],['pokemon','🌿','Pokémon no grupo','/spawnpkm malori · /cacainfo']]){
+ const b=el('button',BTN+'display:flex;flex-direction:column;align-items:center;gap:3px;padding:9px 4px');b.append(el('span','font-size:18px;line-height:1.1',ic),el('span','font-size:12px',t));b.dataset.ir=id;if(id==='venda'||id==='pix'||id==='pokemon')b.style.gridColumn='1/-1';if(c)b.dataset.cmd=c;b.onclick=()=>M.ir(id);grade.append(b);}
 ini.append(agora,pausas,el('div',FRACO,'Pausar tudo: o que estiver no meio termina, nada novo começa.'),grade);
 // os avisos da apostila também param sozinhos (WhatsApp pedindo login ou bloqueio)
 const parou=id=>{const n=N();return !!n&&(n.parado(id)||(id==='avisos'&&!!W.__avisos&&!!W.__avisos.parado()));};
@@ -5558,6 +5599,15 @@ TELAS.cliente=['Cliente',async()=>{const vale=pedido(),cv=M.conversa();M.cvId=cv
   area,el('div',FRACO,'Etiqueta, pelo chat: /etiqueta '+cl.apelido));corpo.replaceChildren(c);lugar();
  const veGu=()=>{gu.textContent='🛍️ Vendo o que está guardado…';l.guardado(cl).then(g=>{gu.textContent=g.itens.length?'🛍️ Guardado:\n'+g.itens.map(x=>'• '+x).join('\n')+(g.total>0?'\nTotal: '+rs(g.total):'')+(g.falta>0.004?'\n❗ Falta pagar: '+rs(g.falta):g.total>0?'\n✅ Tudo pago':'')+(g.reservado>0?'\nReservado, falta pagar: '+rs(g.reservado):''):'🛍️ Nada guardado.';},e=>{gu.replaceChildren(el('div','','⚠️ Não consegui ler o que está guardado: '+erroTxt(e)),linha(botao('Tentar de novo',veGu)));}).then(()=>{if(vale())lugar();});};veGu();
  l.cobAbertos().then(ls=>{const nn=t=>N().norm(t).replace(/~/g,'').trim(),m=ls.filter(x=>nn(x.quem)===nn(cl.apelido));if(!m.length){co.textContent='💰 Nenhum leilão em aberto.';return;}co.replaceChildren(el('div','',`💰 Leilões em aberto: ${rs(m[0].total)}\n`+m[0].cartas.map(x=>'• '+x).join('\n')),linha(botao('Ver cobrança',cobra(co,m[0].quem),{cmd:'/cobrar '+cl.apelido})));},e=>{co.textContent='⚠️ Não consegui ler os leilões: '+erroTxt(e);}).then(()=>{if(vale())lugar();});}];
+// ================= PIX E SITE =================
+// vale pra conversa aberta, inclusive grupo
+M.aberta=()=>{try{const c=N().ativo();if(!c||!c.id||/@(newsletter|broadcast)$/.test(c.id._serialized||''))return null;return {id:c.id._serialized,titulo:String(c.formattedTitle||c.name||'').trim(),grupo:/@g\.us$/.test(c.id._serialized||''),chat:c};}catch(e){return null;}};
+TELAS.pix=['Mandar Pix ou site',()=>{const p=W.__pixSite,a=M.aberta(),c=el('div');M.pxId=a?a.id:'';
+ if(!p)c.append(bloco('Essa parte não carregou.'));
+ else if(!a)c.append(bloco('Abre a conversa ou o grupo no WhatsApp que os botões aparecem aqui.'));
+ else{const onde=(a.grupo?'no grupo ':'pra ')+(a.titulo||'essa conversa'),b=(t,tipo,cmd)=>botao(t,()=>confirma(c,`Mandar ${p.NOME[tipo]} ${onde}?`,'Mandar',()=>M.faz('Mandando '+onde,()=>p.mandar(a.chat,tipo),{solto:true,fala:r=>r?`✅ Mandei ${p.NOME[tipo]} ${onde}.`:''}),p.msgs(tipo).join('\n\n')),{cmd});
+  c.append(bloco((a.grupo?'👥 ':'👤 ')+(a.titulo||'Conversa aberta')),linha(b('Chave Pix','pix','/pix'),b('Site','site','/site'),b('Os dois','pixsite','/pix site')));}
+ c.append(el('div',FRACO,'No celular: escreve /pix, /site ou /pix site dentro da conversa.'));corpo.replaceChildren(c);lugar();}];
 // ================= CADASTRO =================
 TELAS.cadastro=['Cadastrar cliente',()=>{const l=L().mn,nv=M.novo||{conversa:M.conversa()};M.novo=null;const cv=nv.conversa||null,ve=nv.velho||null,c=el('div'),I={},W_={},ab=M.conversa(),avisa=el('div');
  const cad=M.cad={velho:!!ve,id:cv?cv.id:ab?ab.id:'',mexeu:false,avisa};c.addEventListener('input',()=>{cad.mexeu=true;});
@@ -5632,6 +5682,7 @@ M.pinta=()=>{const n=N(),p=n&&n.pausa(),ps=n?n.pausas():{},des=Object.keys(chave
  {const sg=M.segura()&&!p,q=M.naTela();espera.style.display=n?'block':'none';espera.style.color=q?'#ffb02e':'#8696a0';
   const tx=q?'🔒 Na tela agora: '+q+(sg?'\n✋ Depois disso, o script espera você fechar o menu.':''):'🔓 Tela livre'+(p?' (tudo pausado)':sg?'. O script espera você fechar o menu.':'');if(espera.textContent!==tx)espera.textContent=tx;}
  if(M.tela==='cliente'&&!M.fazendo&&!corpo.querySelector('[data-confirma]')){const cv=M.conversa();if((cv?cv.id:'')!==M.cvId)return M.ir('cliente');}
+ if(M.tela==='pix'&&!M.fazendo){const a=M.aberta();if((a?a.id:'')!==M.pxId)return M.ir('pix');} // trocou de conversa: some a confirmação da anterior
  // v3.49: abriu a conversa depois do cadastro: puxa os dados. Se já tinha coisa digitada, só oferece o botão
  if(M.tela==='cadastro'&&M.cad&&!M.cad.velho&&!M.fazendo){const cv=M.conversa(),k=M.cad;if(cv&&cv.id!==k.id){if(!k.mexeu){M.novo={conversa:cv};return M.ir('cadastro',true);}
   k.id=cv.id;k.avisa.replaceChildren(linha(botao('Trocar para '+(cv.titulo||fone(cv.tel)),()=>{M.novo={conversa:cv};M.ir('cadastro');})),el('div',FRACO+'margin-bottom:8px','Apaga o que está preenchido aqui.'));}}
@@ -5648,7 +5699,7 @@ M.pinta=()=>{const n=N(),p=n&&n.pausa(),ps=n?n.pausas():{},des=Object.keys(chave
  if(txSt.style.display!=='none'&&!(R.getSelection&&String(R.getSelection()||''))){let s;try{s=n.textoStatus().replace(/\*/g,'').replace(/\n+Todos os comandos:.*$/,'');}catch(e){s='Erro ao ler o status: '+e;}if(txSt.textContent!==s)txSt.textContent=s;}};
 M.abrir=(v,fora)=>{if(v)mexeu=Date.now();ate=!v&&fora&&M.aberto?Date.now()+60000:0;M.aberto=!!v;caixa.style.display=v?'block':'none';balao.style.display='none';M.pinta();lugar();};
 // clicar fora fecha (só clique de verdade; os do robô não). Na ficha e no cadastro fica aberto, pra você poder mexer na conversa
-D.addEventListener('pointerdown',e=>{if(M.aberto&&e.isTrusted&&!M.fazendo&&M.tela!=='cliente'&&M.tela!=='cadastro'&&M.tela!=='venda'&&!e.composedPath().includes(host))M.abrir(false,true);},true);
+D.addEventListener('pointerdown',e=>{if(M.aberto&&e.isTrusted&&!M.fazendo&&M.tela!=='cliente'&&M.tela!=='cadastro'&&M.tela!=='venda'&&M.tela!=='pix'&&!e.composedPath().includes(host))M.abrir(false,true);},true);
 W.addEventListener('resize',lugar);M.ir('inicio');
 const poe=()=>{if(D.body&&!host.isConnected&&D.querySelector('#pane-side')){D.body.appendChild(host);lugar();}};
 poe();setInterval(()=>{try{poe();if(host.isConnected)M.pinta();}catch(e){}},2000);
@@ -5663,7 +5714,7 @@ quandoPronto(()=>parte('Atualização',()=>{
 const W=U,RAW='https://raw.githubusercontent.com/gabmaloristore-ops/malori-whatsapp/main/malori-whatsapp-codigo.js',K='malori_atualiza';
 // v2.90: a versão "rodando" vem do próprio cabeçalho (@version) que o carregador 4.0 leu; o número fixo abaixo é só reserva.
 // (10/12: a v2.89 subiu o @version mas esqueceu este número → achava que estava velha e recarregava sem parar.)
-let AQUI='3.61';{const cc=(U.__maloriCarregador||{}).codigo;if(cc&&cc!=='?')AQUI=cc;}
+let AQUI='3.62';{const cc=(U.__maloriCarregador||{}).codigo;if(cc&&cc!=='?')AQUI=cc;}
 const sleep=x=>new Promise(r=>setTimeout(r,x));
 const jg=()=>{try{return JSON.parse(localStorage[K]||'{}')}catch(e){return {}}},js=o=>{try{localStorage[K]=JSON.stringify(o)}catch(e){}};
 const num=v=>String(v||'0').split('.').map(x=>parseInt(x)||0),maior=(a,b)=>{const x=num(a),y=num(b);for(let i=0;i<Math.max(x.length,y.length);i++){if((x[i]||0)!==(y[i]||0))return (x[i]||0)>(y[i]||0);}return false;};
