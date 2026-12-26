@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         malori TCG · WhatsApp (tudo num script só)
 // @namespace    malori-tcg
-// @version      3.60
+// @version      3.61
 // @description  Todos os scripts do WhatsApp da malori TCG num arquivo só: Núcleo (um por vez, /pausa, /status, /cmd), spoiler + Pix/envio + dados de envio, ajuste Pix/frete, lista de clientes, status na planilha, leilão automático, oferta do dia no grupo (19h), Caça Pokémon e /kdpkm.
 // @match        https://web.whatsapp.com/*
 // @grant        GM_xmlhttpRequest
@@ -25,6 +25,7 @@
 // v2.76 (09/12/2026): abrir conversa — se a busca pelo nome inteiro não acha (emoji, "/" no nome, ex.: "🌊 Mar de Cartas/Grifo Geek", "VIT STORE TCG 💎🔥"), busca pelo pedaço de texto do nome e confere pelo título.
 // v2.75 (09/12/2026): atualização sem o Tampermonkey checar — o script instalado vira um carregador (v3.0) que puxa este arquivo (malori-whatsapp-codigo.js) por @require; com "Recursos externos → Intervalo de atualizações: Sempre" no Tampermonkey, a versão nova entra na próxima recarga.
 // v2.74 (09/12/2026): divulgação — no dia da live, a live passa na frente do leilão; VIT, PJ (2 posts/dia) e Biludo (até 5) recebem live E o outro tema no mesmo dia.
+// v3.61 (26/12/2026): Caça Pokémon: a captura saiu só em texto porque o envio da foto era tentado 1 vez só. Agora tenta até 3 vezes (aparição e captura) e o /cacainfo mostra o motivo da última falha.
 // v3.60 (26/12/2026): menu > Pokémon no grupo: liga/desliga o seu spawn (/spawnpkm malori) e o automático no MALORI TCG, com quantos por dia (1 a 10, das 9h às 21h). O automático começa desligado; as capturas dele contam na Pokédex.
 // v3.59 (25/12/2026): conserta o "http 429" (Google limitando as leituras da planilha): leituras uma por vez, sem repetir aba lida há menos de 30 s, e nova tentativa sozinha; na ficha do cliente dá pra tentar de novo. Se a leitura falhar, o guardado diz que falhou em vez de dizer que não tem nada.
 // v3.58 (25/12/2026): "Mandar o que está guardado" mandava só parte da lista (ex.: só a pelúcia, sem as cartas e sem o total): usava a lista antiga dos clientes quando a 2ª leitura da planilha falhava. Agora usa o que o menu acabou de ler (memória de 60 s) e, se a planilha não responder, avisa em vez de mandar lista incompleta.
@@ -187,7 +188,7 @@ const __corpo=function(){
 
 const U=typeof unsafeWindow!=='undefined'?unsafeWindow:window;
 if(U.__maloriTudo)return;
-const TUDO=U.__maloriTudo={versao:((U.__maloriCarregador||{}).codigo)||'3.60',partes:{}};
+const TUDO=U.__maloriTudo={versao:((U.__maloriCarregador||{}).codigo)||'3.61',partes:{}};
 const parte=(nome,fn)=>{try{fn();TUDO.partes[nome]='ok';}catch(e){TUDO.partes[nome]='ERRO: '+e;try{console.error('[malori] parte '+nome+' falhou',e);}catch(x){}}};
 // v2.13: nome que aparece no GRUPO = só o primeiro nome ("Bruna trubby 0770 Ramos" → "Bruna"; "~ João" → "João"; só número → reserva)
 const pNome=(n,reserva)=>{if(n==='Você')return 'Gabriel';const w=String(n||'').replace(/^[~\s]+/,'').split(/\s+/).map(x=>x.replace(/[^\p{L}'-]/gu,'')).find(x=>x.length>=2);return w?w[0].toUpperCase()+w.slice(1).toLowerCase():(reserva||'Alguém');};
@@ -5662,7 +5663,7 @@ quandoPronto(()=>parte('Atualização',()=>{
 const W=U,RAW='https://raw.githubusercontent.com/gabmaloristore-ops/malori-whatsapp/main/malori-whatsapp-codigo.js',K='malori_atualiza';
 // v2.90: a versão "rodando" vem do próprio cabeçalho (@version) que o carregador 4.0 leu; o número fixo abaixo é só reserva.
 // (10/12: a v2.89 subiu o @version mas esqueceu este número → achava que estava velha e recarregava sem parar.)
-let AQUI='3.60';{const cc=(U.__maloriCarregador||{}).codigo;if(cc&&cc!=='?')AQUI=cc;}
+let AQUI='3.61';{const cc=(U.__maloriCarregador||{}).codigo;if(cc&&cc!=='?')AQUI=cc;}
 const sleep=x=>new Promise(r=>setTimeout(r,x));
 const jg=()=>{try{return JSON.parse(localStorage[K]||'{}')}catch(e){return {}}},js=o=>{try{localStorage[K]=JSON.stringify(o)}catch(e){}};
 const num=v=>String(v||'0').split('.').map(x=>parseInt(x)||0),maior=(a,b)=>{const x=num(a),y=num(b);for(let i=0;i<Math.max(x.length,y.length);i++){if((x[i]||0)!==(y[i]||0))return (x[i]||0)>(y[i]||0);}return false;};
@@ -5858,14 +5859,15 @@ const montar=async(sp,revelar)=>{
  return new File([blob],(revelar?'capturado':'selvagem')+'.jpg',{type:'image/jpeg'});};
 const fecharEditor=async()=>{const x=[...document.querySelectorAll('[role=dialog] button')].find(b=>b.innerText.trim()==='Descartar');
  if(!x){[...document.querySelectorAll('[aria-label="Fechar"]')].filter(e=>e.offsetParent).pop()?.click();await S(800);[...document.querySelectorAll('[role=dialog] button')].find(b=>b.innerText.trim()==='Descartar')?.click();}else x.click();await S(800);};
-const sendFoto=async(file,cap)=>{
+const itemFotos=()=>[...document.querySelectorAll('*')].filter(e=>e.children.length<4&&/^Fotos e vídeos$/.test(e.innerText?.trim())).pop();
+const sendFoto1=async(file,cap)=>{
  if(!noGrupo())throw 'grupo errado';
  if(!await limparRascunho())throw 'caixa com rascunho';
  document.querySelectorAll('input[data-claude]').forEach(e=>e.removeAttribute('data-claude'));
  const plus=document.querySelector('footer [aria-label="Anexar"], footer button[title="Anexar"], footer [data-icon="plus-rounded"], footer [data-icon="plus"]');if(!plus)throw 'sem botao +';
- (plus.closest('button,[role=button]')||plus).click();
+ if(!itemFotos()?.offsetParent)(plus.closest('button,[role=button]')||plus).click(); // v3.61: se o menu ficou aberto da foto anterior, clicar no + fecharia
  try{
-  const it=await wait(()=>{const a=[...document.querySelectorAll('*')].filter(e=>e.children.length<4&&/^Fotos e vídeos$/.test(e.innerText?.trim()));return a[a.length-1]},5000);if(!it)throw 'menu sem Fotos e vídeos';
+  const it=await wait(itemFotos,5000);if(!it)throw 'menu sem Fotos e vídeos';
   (it.closest('li,[role=button],[role=menuitem],button,div[tabindex]')||it).click();
   const fi=await wait(()=>document.querySelector('input[data-claude]'),5000);if(!fi)throw 'sem input de foto';
   const dt=new DataTransfer();dt.items.add(file);fi.files=dt.files;fi.dispatchEvent(new Event('change',{bubbles:true}));
@@ -5875,6 +5877,10 @@ const sendFoto=async(file,cap)=>{
   const b=[...document.querySelectorAll('[aria-label^="Enviar"]')].filter(e=>e.offsetParent&&!e.closest('footer')).pop();if(!b)throw 'sem botao enviar';
   (b.closest('button,[role=button]')||b).click();await S(3000);
  }catch(e){document.body.dispatchEvent(new KeyboardEvent('keydown',{key:'Escape',bubbles:true}));await fecharEditor();throw e;}};
+// v3.61: até 3 tentativas. Todo erro do sendFoto1 é antes de clicar em Enviar, então repetir não duplica a foto
+const FFOTO='malori_caca_foto_erro';
+const sendFoto=async(file,cap)=>{let err;for(let t=1;t<=3;t++){try{await sendFoto1(file,cap);return;}catch(e){err=e;ev('foto falhou ('+e+'), tentativa '+t+' de 3');jset(FFOTO,{ts:Date.now(),erro:String(e),t});}
+  if(t<3){await S(1500);await abrir();}}throw err;};
 
 // ---------- acerto (mesma regra do /kdpkm) ----------
 const lev=(a,b)=>{const d=[...Array(b.length+1).keys()];for(let i=1;i<=a.length;i++){let p=d[0];d[0]=i;for(let j=1;j<=b.length;j++){const t=d[j];d[j]=Math.min(d[j]+1,d[j-1]+1,p+(a[i-1]===b[j-1]?0:1));p=t;}}return d[b.length];};
@@ -6060,7 +6066,7 @@ const admin=async m=>{const t=norm(m.txt).trim();const arg=t.split(/\s+/).slice(
   const fila=jget(FILA)||[];fila.push({autor:'ZERADEX',pts:0,pk:`CAÇA · ${alvo} · - · -`,ts:Date.now()});jset(FILA,fila);
   ev('RESETDEX '+alvo);await sendSelf('🤖 Pokédex zerada: '+(alvo==='todos'?'de todo mundo':alvo)+'. (A planilha também desconsidera as capturas antigas.)');return;}
  if(t.startsWith(CFG.CMD_INFO)){const e=est(),caps=capturas();
-  await sendSelf(`🤖 *Caça Pokémon v${C.v}*\nPróxima por horário: ${new Date(e.proximo).toLocaleString('pt-BR')}`+(e.adiado>Date.now()?`\nAdiada (tela ocupada/pausa) até ${new Date(e.adiado).toLocaleTimeString('pt-BR').slice(0,5)}`:'')+`\nMensagens no grupo desde a última: ${e.msgs}/${CFG.MSGS}\nAparições nas últimas 24 h: ${e.hist.length}/${CFG.MAX_DIA}\nCapturas guardadas: ${caps.length} (${new Set(caps.map(c=>c.a)).size} jogadores)`+(o=>`\nMALORI TCG: seu spawn ${o.meu?'ligado':'desligado'} · automático `+(o.auto?`ligado (${o.hist.length} de ${o.dia} hoje, próximo ${new Date(o.prox).toLocaleString('pt-BR')})`:'desligado'))(loja()));return;}
+  await sendSelf(`🤖 *Caça Pokémon v${C.v}*\nPróxima por horário: ${new Date(e.proximo).toLocaleString('pt-BR')}`+(e.adiado>Date.now()?`\nAdiada (tela ocupada/pausa) até ${new Date(e.adiado).toLocaleTimeString('pt-BR').slice(0,5)}`:'')+`\nMensagens no grupo desde a última: ${e.msgs}/${CFG.MSGS}\nAparições nas últimas 24 h: ${e.hist.length}/${CFG.MAX_DIA}\nCapturas guardadas: ${caps.length} (${new Set(caps.map(c=>c.a)).size} jogadores)`+(x=>x?`\nÚltima falha de foto: ${new Date(x.ts).toLocaleString('pt-BR')} (${x.erro}, tentativa ${x.t} de 3)`:'')(jget(FFOTO))+(o=>`\nMALORI TCG: seu spawn ${o.meu?'ligado':'desligado'} · automático `+(o.auto?`ligado (${o.hist.length} de ${o.dia} hoje, próximo ${new Date(o.prox).toLocaleString('pt-BR')})`:'desligado'))(loja()));return;}
 };
 const ehCmdDono=t=>[CFG.CMD_FORCAR,CFG.CMD_RESETDEX,CFG.CMD_INFO].some(c=>t.startsWith(c));
 let prevSelf='';
