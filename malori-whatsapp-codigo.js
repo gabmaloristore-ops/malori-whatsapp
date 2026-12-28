@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         malori TCG · WhatsApp (tudo num script só)
 // @namespace    malori-tcg
-// @version      3.82
+// @version      3.83
 // @description  Todos os scripts do WhatsApp da malori TCG num arquivo só: Núcleo (um por vez, /pausa, /status, /cmd), spoiler + Pix/envio + dados de envio, ajuste Pix/frete, lista de clientes, status na planilha, leilão automático, oferta do dia no grupo (19h), Caça Pokémon.
 // @match        https://web.whatsapp.com/*
 // @grant        GM_xmlhttpRequest
@@ -25,6 +25,7 @@
 // v2.76 (09/12/2026): abrir conversa — se a busca pelo nome inteiro não acha (emoji, "/" no nome, ex.: "🌊 Mar de Cartas/Grifo Geek", "VIT STORE TCG 💎🔥"), busca pelo pedaço de texto do nome e confere pelo título.
 // v2.75 (09/12/2026): atualização sem o Tampermonkey checar — o script instalado vira um carregador (v3.0) que puxa este arquivo (malori-whatsapp-codigo.js) por @require; com "Recursos externos → Intervalo de atualizações: Sempre" no Tampermonkey, a versão nova entra na próxima recarga.
 // v2.74 (09/12/2026): divulgação — no dia da live, a live passa na frente do leilão; VIT, PJ (2 posts/dia) e Biludo (até 5) recebem live E o outro tema no mesmo dia.
+// v3.83 (28/12/2026): Caça Pokémon: /dex nome abre a Pokédex de outra pessoa (/dex nome completo lista todos). Só o Gabriel: no seu chat ou dentro do grupo.
 // v3.82 (28/12/2026): /parceiro respondendo a mensagem do convite (link ou cartão): entra no grupo e já cadastra. Fora do seu chat, o comando é apagado da conversa.
 // v3.81 (28/12/2026): /parceiro adiciona grupo parceiro na divulgação, escrito no seu chat (/parceiro nome do grupo) ou dentro do próprio grupo. Sem dizer o que divulgar, só nosso grupo e leilão. /parceiro tira desfaz.
 // v3.80 (28/12/2026): /rocket e /jenny acham os anúncios de 48 h mesmo com o WhatsApp recém-aberto (antes liam só o pedaço mais novo da conversa).
@@ -209,7 +210,7 @@ const __corpo=function(){
 
 const U=typeof unsafeWindow!=='undefined'?unsafeWindow:window;
 if(U.__maloriTudo)return;
-const TUDO=U.__maloriTudo={versao:((U.__maloriCarregador||{}).codigo)||'3.82',partes:{}};
+const TUDO=U.__maloriTudo={versao:((U.__maloriCarregador||{}).codigo)||'3.83',partes:{}};
 const KD_LIGADO=false; // v3.65: jogo /kdpkm desligado a pedido do Gabriel; true traz tudo de volta (jogo, menu, comandos e textos)
 const parte=(nome,fn)=>{try{fn();TUDO.partes[nome]='ok';}catch(e){TUDO.partes[nome]='ERRO: '+e;try{console.error('[malori] parte '+nome+' falhou',e);}catch(x){}}};
 // v2.13: nome que aparece no GRUPO = só o primeiro nome ("Bruna trubby 0770 Ramos" → "Bruna"; "~ João" → "João"; só número → reserva)
@@ -673,7 +674,8 @@ N.textoCmds=()=>['🤖 *Comandos dos scripts*','',
  '• /evoluir caterpie · gasta doces: 3 comum, 5 incomum, 10 lendário',
  '• /nomear charizard Foguinho · dá um nome a um raro ou lendário na última forma, 10 doces',
  ...(KD_LIGADO?['• /topcaca · só o ranking da caça da semana']:[]),
- '   (/rankpkm e /dex também respondem aqui no seu chat, só pra você)'].join('\n');
+ '   (/rankpkm e /dex também respondem aqui no seu chat, só pra você)',
+ '• /dex ricardo · abre a Pokédex de outra pessoa (/dex ricardo completo = lista todos) · só você pode; aqui ninguém vê, no grupo a resposta sai lá'].join('\n');
 const RE_CMD=/^\/(pausa|volta|status|cmd|comandos|rankpkm|topcaca|dex)\b/i;N.falhas={};
 N.cmdTick=async()=>{if(N.cmdRodando)return;
  const pv=N.previaSelf(),cmd=pv.find(t=>RE_CMD.test(t)),ult=localStorage.getItem('malori_nucleo_cmdult')||'';
@@ -699,7 +701,7 @@ N.cmdTick=async()=>{if(N.cmdRodando)return;
    resp=g||ps.length?'🤖 ▶️ Tudo religado'+(ps.length?' (inclusive '+ps.map(N.nome).join(', ')+')':'')+'.':'🤖 Os scripts já estavam rodando (não tinha pausa).';}
   else if(/^\/(rankpkm|topcaca|dex)\b/.test(c)){ // v3.64: só pra você ver, nada vai pro grupo
    const K=W.__kdpkm,Z=W.__caca,limpo=t=>String(t).replace(/^🤖 _Mensagem automática da malori TCG_\s*/,''),eu=localStorage.malori_caca_eu||'Gabriel';
-   resp=!Z||(KD_LIGADO&&!K)?'🤖 A Caça Pokémon não carregou. Tenta de novo em 1 minuto.':'🤖 '+(c.startsWith('/dex')?limpo(/\b(completo|completa|tudo|todos)\b/.test(c)?Z.textoDexCompleto(eu):Z.textoDex(eu)):(c.startsWith('/rankpkm')&&K?limpo(K.textoRank())+'\n\n':'')+limpo(Z.textoTop()));}
+   resp=!Z||(KD_LIGADO&&!K)?'🤖 A Caça Pokémon não carregou. Tenta de novo em 1 minuto.':'🤖 '+(/^\/dex\s+(?!(completo|completa|tudo|todos)$)\S/.test(c)?limpo(Z.dexDe(cmd.trim().replace(/^\S+\s+/,''))):c.startsWith('/dex')?limpo(/\b(completo|completa|tudo|todos)\b/.test(c)?Z.textoDexCompleto(eu):Z.textoDex(eu)):(c.startsWith('/rankpkm')&&K?limpo(K.textoRank())+'\n\n':'')+limpo(Z.textoTop()));}
   else if(/^\/(cmd|comandos)\b/.test(c))resp=N.textoCmds();
   else resp=N.textoStatus();
   // a resposta passa na frente de todo mundo, mas espera quem está no meio terminar
@@ -6064,7 +6066,7 @@ quandoPronto(()=>parte('Atualização',()=>{
 const W=U,RAW='https://raw.githubusercontent.com/gabmaloristore-ops/malori-whatsapp/main/malori-whatsapp-codigo.js',K='malori_atualiza';
 // v2.90: a versão "rodando" vem do próprio cabeçalho (@version) que o carregador 4.0 leu; o número fixo abaixo é só reserva.
 // (10/12: a v2.89 subiu o @version mas esqueceu este número → achava que estava velha e recarregava sem parar.)
-let AQUI='3.82';{const cc=(U.__maloriCarregador||{}).codigo;if(cc&&cc!=='?')AQUI=cc;}
+let AQUI='3.83';{const cc=(U.__maloriCarregador||{}).codigo;if(cc&&cc!=='?')AQUI=cc;}
 const sleep=x=>new Promise(r=>setTimeout(r,x));
 const jg=()=>{try{return JSON.parse(localStorage[K]||'{}')}catch(e){return {}}},js=o=>{try{localStorage[K]=JSON.stringify(o)}catch(e){}};
 const num=v=>String(v||'0').split('.').map(x=>parseInt(x)||0),maior=(a,b)=>{const x=num(a),y=num(b);for(let i=0;i<Math.max(x.length,y.length);i++){if((x[i]||0)!==(y[i]||0))return (x[i]||0)>(y[i]||0);}return false;};
@@ -6416,7 +6418,7 @@ const registrar=({grupo,como,sp,pegou,quantos,seg})=>{const f=jget(FILA)||[];f.p
 const tentaram=(ini,antes,naTela)=>{let l=null;try{l=depoisDados(ini,antes);}catch(e){}return l?new Set(l.filter(m=>tentou(String(m.body||''))).map(m=>m.id.fromMe?'eu':String((m.author&&m.author.user)||m.id.id))).size:naTela.size;};
 
 // ---------- a aparição ----------
-const C=W.__caca={on:false,v:'1.1',CFG,sortear,montar,rar,est,textoDex,textoDexCompleto,textoTop,acertou,loja,prepararPresente:x=>prepararPresente(x),lojaMuda,LOJA:LJ,FAIXAS,textoProximo,lojaFecha,nomeFeio:n=>nomeFeio(n),
+const C=W.__caca={on:false,v:'1.1',CFG,sortear,montar,rar,est,textoDex,textoDexCompleto,dexDe:(q,j)=>dexDe(q,j),textoTop,acertou,loja,prepararPresente:x=>prepararPresente(x),lojaMuda,LOJA:LJ,FAIXAS,textoProximo,lojaFecha,nomeFeio:n=>nomeFeio(n),
  // botão do menu: o mesmo que /spawnpkm malori. Devolve o motivo se não der
  lojaSolta:()=>{if(!loja().meu)return 'O seu spawn está desligado.';if(C.on||W.__kdpkm?.on)return 'Já tem um jogo rodando no grupo. Tenta daqui a pouco.';if(NU()&&NU().parado('caca'))return 'A Caça Pokémon está desligada no menu.';if(NU()&&NU().pausa())return 'Está tudo pausado.';ev('dono pediu spawn pelo menu');cacar('dono',{teste:LOJA});return '';}};
 const ocupado=()=>C.on||W.__kdpkm?.on||!livre();
@@ -6527,6 +6529,16 @@ const achaJogador=q=>{const k=limpa(norm(q)),C=W.require('WAWebCollections'),L=[
  const nm=j=>[j.nome,...j.nomes].filter(Boolean).map(x=>limpa(norm(x))),fins=j=>j.ids.filter(i=>i[0]!=='l');
  let a=L.filter(j=>limpa(norm(j.nome))===k);if(!a.length)a=L.filter(j=>nm(j).some(n=>n.includes(k))||(/^\d{4,}$/.test(k)&&fins(j).some(i=>i.endsWith(k))));
  if(!a.length)throw 'Não achei "'+q+'" entre quem está nos grupos.';if(a.length>1)throw 'Achei mais de um: '+a.slice(0,8).map(j=>j.nome).join(', ')+(a.length>8?'...':'')+'. Escreve um pedaço maior do nome.';return a[0];};
+// v3.83: Pokédex de outra pessoa, pro dono. q = pedaço do nome ou final do número, com "completo" no fim pra listar todos. j = pessoa já achada (marcada no grupo)
+const dexDe=(q,j)=>{q=norm(q).trim();const m=q.match(/^(.*?)\s*\b(completo|completa|tudo|todos)$/),tudo=!!m;if(m)q=m[1];q=q.replace(/^(do|da|de)\s+/,'').trim();
+ const l=capturas(),k=limpa(q);let a='';
+ if(!j){if(!k)return 'De quem? Ex.: /dex ricardo · /dex ricardo completo';
+  const js=[...new Set(l.map(x=>x.a))],nms=n=>[n,...l.filter(x=>x.a===n&&x.ap).map(x=>x.ap)].map(x=>limpa(norm(x))),fim=n=>/^\d{4,}$/.test(k)&&[n,...l.filter(x=>x.a===n).flatMap(x=>(x.u||[]).filter(i=>i[0]!=='l'))].some(i=>soNum(i).endsWith(k));
+  let ns=js.filter(n=>limpa(norm(n))===k);if(!ns.length)ns=js.filter(n=>nms(n).some(x=>x.includes(k))||fim(n));
+  if(ns.length>1)return 'Achei mais de um: '+ns.slice(0,8).join(', ')+(ns.length>8?'...':'')+'. Escreve um pedaço maior do nome.';
+  if(ns.length)a=ns[0];else try{j=achaJogador(q);}catch(e){return String(e&&e.message||e);}}
+ if(!a){const c=l.find(x=>x.a===j.nome||(x.u||[]).some(i=>j.ids.includes(i)));if(!c)return `📘 *${/^\+/.test(j.nome)?pNome(j.ap,'Final '+soNum(j.nome).slice(-4)):pNome(j.nome,'Essa pessoa')}* ainda não tem nenhum Pokémon.`;a=c.a;}
+ return tudo?textoDexCompleto(a):textoDex(a).replace(/ \(manda \*\/evoluir [^)]*\)/,'').replace(`*${CFG.CMD_DEX} completo*`,`*${CFG.CMD_DEX} ${q||'nome'} completo*`);};
 // "charizard shiny", "raro", "" (sorteia). O shiny do presente só vem se pedir
 const lePk=arg=>{const f={},resto=[];for(const a of arg){if(a==='valendo')f.conta=true;else if(a==='shiny'||a==='brilhante')f.shiny=true;else if(RARS[a])f.r=RARS[a];else if(!/^(um|uma|o|a)$/.test(a))resto.push(a);}
  if(resto.length){f.pk=achaPk(resto.join(' '));if(!f.pk)throw 'Não achei o Pokémon "'+resto.join(' ')+'" na lista.';}return f;};
@@ -6835,16 +6847,18 @@ const tick=async()=>{
 // v3.66: comandos lidos pelos dados do WhatsApp nos dois grupos e no seu chat, sem mexer na tela. Vale o que chegou nos últimos 10 min, então o que
 // foi mandado durante uma caçada é respondido quando ela acaba. Respeita a pausa e a chave da Caça; no MALORI TCG não responde com leilão rodando;
 // o mesmo pedido repetido em menos de 1 min é ignorado.
-const KC='malori_caca_cmd_loja',RC=/^\/(rankpkm|topcaca|dex)(\s+(completo|completa|tudo|todos))?$/;let respondendo=false;const ultCmd={};
+const KC='malori_caca_cmd_loja',RC=/^\/(rankpkm|topcaca|dex)(\s+(completo|completa|tudo|todos))?$/,RD=/^\/dex\s+\S/;let respondendo=false;const ultCmd={};
 const soCmd=t=>t.split(/\s/)[0];
 const lerCmds=async()=>{const n=NU();if(respondendo||(C.on&&!C.esperando)||!dados()||n.pausado()||n.parado('caca'))return;
  const vistos=jget(KC)||[],de=Math.max(boot-180000,Date.now()-600000);
  for(const g of [null,LOJA,TRUBBY]){if(g===LOJA&&n.leilaoRodando())continue;const ch=g?n.chatPor(g):n.selfChat();if(!ch||!ch.msgs)continue;
   const m=ch.msgs.getModelsArray().find(m=>{if(!m.id||m.type!=='chat'||m.t*1000<de)return false;const id=String(m.id.id),t=norm(m.body).trim();
-   if(!(g&&(RC.test(t)||RG.test(t)))&&!(m.id.fromMe&&(g?[CFG.CMD_FORCAR,CFG.CMD_DAR]:CMDS_DONO).includes(soCmd(t))))return false;return !vistos.includes(id)&&!done.has(id)&&![...done].some(d=>d.includes(id));});
+   if(!(g&&(RC.test(t)||RG.test(t)||(m.id.fromMe&&RD.test(t))))&&!(m.id.fromMe&&(g?[CFG.CMD_FORCAR,CFG.CMD_DAR]:CMDS_DONO).includes(soCmd(t))))return false;return !vistos.includes(id)&&!done.has(id)&&![...done].some(d=>d.includes(id));});
   if(!m)continue;respondendo=true;try{vistos.push(String(m.id.id));jset(KC,vistos.slice(-200)); // marca antes: se falhar, não repete
    const t=norm(m.body).trim();if(g&&(RG.test(t)||RC.test(t))&&await freio(m,ch,g,t))return;
    if(g&&RG.test(t)){await jogoCmd(m,ch,g,t);ev(g+': '+soCmd(t)+' respondido');return;}
+   if(g&&!RC.test(t)&&RD.test(t)){const w=(m.mentionedJidList||[]).filter(Boolean)[0],c=w&&(W.require('WAWebCollections').Contact.get(w)||{}),x=dexDe(t.replace(/^\S+\s+/,'').replace(/@\S+/g,' '),w?jogador(nomeContato(c,w),c,w):null).replace(/\n\nManda [^\n]*📋$/,''); // v3.83: no grupo sai sem o convite pro completo, que só o dono pode pedir
+    if(/^(Achei|Não achei|De quem|Faltou)/.test(x))await sendSelf('🤖 /dex: '+x);else await W.__hidetag.responder(ch.id._serialized,y=>String(y.id.id)===String(m.id.id),x.startsWith(CAB)?x:CAB+x);ev(g+': dex de outra pessoa respondida');return;}
    if(!RC.test(t)){ev('comando do dono: '+t+(g?' ('+g+')':''));if(g&&soCmd(t)===CFG.CMD_DAR)await darNoGrupo(m,ch,g,t);else await admin({txt:m.body,grupo:g});return;}
    const quem=quemMandou(m).nome,k=g+'|'+(t.startsWith('/dex')?t+'|'+quem:KD_LIGADO?t:'rank');if(Date.now()-(ultCmd[k]||0)<60000)return;ultCmd[k]=Date.now();
    const K=W.__kdpkm,semCab=x=>String(x).replace(/^🤖 _Mensagem automática da malori TCG_\s*/,'');
