@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         malori TCG · WhatsApp (tudo num script só)
 // @namespace    malori-tcg
-// @version      3.79
+// @version      3.80
 // @description  Todos os scripts do WhatsApp da malori TCG num arquivo só: Núcleo (um por vez, /pausa, /status, /cmd), spoiler + Pix/envio + dados de envio, ajuste Pix/frete, lista de clientes, status na planilha, leilão automático, oferta do dia no grupo (19h), Caça Pokémon.
 // @match        https://web.whatsapp.com/*
 // @grant        GM_xmlhttpRequest
@@ -25,6 +25,7 @@
 // v2.76 (09/12/2026): abrir conversa — se a busca pelo nome inteiro não acha (emoji, "/" no nome, ex.: "🌊 Mar de Cartas/Grifo Geek", "VIT STORE TCG 💎🔥"), busca pelo pedaço de texto do nome e confere pelo título.
 // v2.75 (09/12/2026): atualização sem o Tampermonkey checar — o script instalado vira um carregador (v3.0) que puxa este arquivo (malori-whatsapp-codigo.js) por @require; com "Recursos externos → Intervalo de atualizações: Sempre" no Tampermonkey, a versão nova entra na próxima recarga.
 // v2.74 (09/12/2026): divulgação — no dia da live, a live passa na frente do leilão; VIT, PJ (2 posts/dia) e Biludo (até 5) recebem live E o outro tema no mesmo dia.
+// v3.80 (28/12/2026): /rocket e /jenny acham os anúncios de 48 h mesmo com o WhatsApp recém-aberto (antes liam só o pedaço mais novo da conversa).
 // v3.79 (28/12/2026): /rocket e /jenny fora apagam a mensagem respondida e os anúncios da pessoa das últimas 48 h antes de remover; /jenny apaga o anúncio e adverte. Ao abrir, o script lê também o que passou no grupo enquanto estava fechado.
 // v3.78 (28/12/2026): /jenny: aviso no grupo pra quem posta lacrado sem permissão, respondendo o anúncio; /jenny fora remove. /rocket fica só com despedidas da Equipe Rocket.
 // v3.77 (28/12/2026): /rocket 1234 remove a pessoa do MALORI TCG (só o Gabriel; nunca adm). No grupo, respondendo a mensagem dela, sai com uma despedida; no seu chat, sai calado.
@@ -206,7 +207,7 @@ const __corpo=function(){
 
 const U=typeof unsafeWindow!=='undefined'?unsafeWindow:window;
 if(U.__maloriTudo)return;
-const TUDO=U.__maloriTudo={versao:((U.__maloriCarregador||{}).codigo)||'3.79',partes:{}};
+const TUDO=U.__maloriTudo={versao:((U.__maloriCarregador||{}).codigo)||'3.80',partes:{}};
 const KD_LIGADO=false; // v3.65: jogo /kdpkm desligado a pedido do Gabriel; true traz tudo de volta (jogo, menu, comandos e textos)
 const parte=(nome,fn)=>{try{fn();TUDO.partes[nome]='ok';}catch(e){TUDO.partes[nome]='ERRO: '+e;try{console.error('[malori] parte '+nome+' falhou',e);}catch(x){}}};
 // v2.13: nome que aparece no GRUPO = só o primeiro nome ("Bruna trubby 0770 Ramos" → "Bruna"; "~ João" → "João"; só número → reserva)
@@ -5527,7 +5528,9 @@ const autor=m=>quem(m.author||m.id.participant).k,vivo=m=>!!m&&m.type!=='revoked
 G.venda=t=>{t=sem(t).replace(/[*_~]/g,'').trim();return !!t&&!/^\//.test(t)&&VENDA.test(t)&&(!PEDE.test(t)||/\b(vendo|vende-?se|vendendo)\b/.test(t));};
 // o WhatsApp Web abre só com as últimas mensagens: puxa as anteriores (não marca como lida nem abre a conversa)
 const puxa=async(g,desde)=>{const M=U.require('WAWebChatLoadMessages');if(!M||!M.loadEarlierMsgs)return;
- for(let i=0;i<15;i++){const l=g.msgs.getModelsArray(),t=Math.min(...l.map(m=>m.t*1000));if(l.length&&t<=desde)return;let x;await Promise.race([M.loadEarlierMsgs({chat:g}).catch(()=>{}),new Promise(r=>{x=setTimeout(r,8000);})]);clearTimeout(x);if(g.msgs.getModelsArray().length<=l.length)return;}};
+ // a lista do WhatsApp é viva (cresce sozinha): guardar o tamanho antes de pedir mais
+ for(let i=0,vazias=0;i<30&&vazias<3;i++){const l=g.msgs.getModelsArray(),n0=l.length;if(n0&&Math.min(...l.map(m=>m.t*1000))<=desde)return;let x;await Promise.race([M.loadEarlierMsgs({chat:g}).catch(()=>{}),new Promise(r=>{x=setTimeout(r,8000);})]);clearTimeout(x);
+  if(g.msgs.getModelsArray().length>n0)vazias=0;else{vazias++;await new Promise(r=>setTimeout(r,G.passo||500));}}};
 // a mensagem com as fotos dela: o álbum inteiro e as fotos sem texto mandadas em até 2 min
 const comFotos=(ms,base)=>{const s=new Set(base),pai=m=>m.parentMsgKey&&String(m.parentMsgKey.id||'');
  for(const b of base){const alb=b.type==='album'?idDe(b):pai(b);for(const m of ms)if((alb&&(idDe(m)===alb||pai(m)===alb))||(/^(image|video|album)$/.test(m.type)&&!textoDe(m)&&Math.abs(m.t-b.t)<=120))s.add(m);}
@@ -5936,7 +5939,7 @@ quandoPronto(()=>parte('Atualização',()=>{
 const W=U,RAW='https://raw.githubusercontent.com/gabmaloristore-ops/malori-whatsapp/main/malori-whatsapp-codigo.js',K='malori_atualiza';
 // v2.90: a versão "rodando" vem do próprio cabeçalho (@version) que o carregador 4.0 leu; o número fixo abaixo é só reserva.
 // (10/12: a v2.89 subiu o @version mas esqueceu este número → achava que estava velha e recarregava sem parar.)
-let AQUI='3.79';{const cc=(U.__maloriCarregador||{}).codigo;if(cc&&cc!=='?')AQUI=cc;}
+let AQUI='3.80';{const cc=(U.__maloriCarregador||{}).codigo;if(cc&&cc!=='?')AQUI=cc;}
 const sleep=x=>new Promise(r=>setTimeout(r,x));
 const jg=()=>{try{return JSON.parse(localStorage[K]||'{}')}catch(e){return {}}},js=o=>{try{localStorage[K]=JSON.stringify(o)}catch(e){}};
 const num=v=>String(v||'0').split('.').map(x=>parseInt(x)||0),maior=(a,b)=>{const x=num(a),y=num(b);for(let i=0;i<Math.max(x.length,y.length);i++){if((x[i]||0)!==(y[i]||0))return (x[i]||0)>(y[i]||0);}return false;};
