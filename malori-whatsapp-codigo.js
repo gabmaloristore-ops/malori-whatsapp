@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         malori TCG · WhatsApp (tudo num script só)
 // @namespace    malori-tcg
-// @version      3.68
+// @version      3.69
 // @description  Todos os scripts do WhatsApp da malori TCG num arquivo só: Núcleo (um por vez, /pausa, /status, /cmd), spoiler + Pix/envio + dados de envio, ajuste Pix/frete, lista de clientes, status na planilha, leilão automático, oferta do dia no grupo (19h), Caça Pokémon.
 // @match        https://web.whatsapp.com/*
 // @grant        GM_xmlhttpRequest
@@ -25,6 +25,7 @@
 // v2.76 (09/12/2026): abrir conversa — se a busca pelo nome inteiro não acha (emoji, "/" no nome, ex.: "🌊 Mar de Cartas/Grifo Geek", "VIT STORE TCG 💎🔥"), busca pelo pedaço de texto do nome e confere pelo título.
 // v2.75 (09/12/2026): atualização sem o Tampermonkey checar — o script instalado vira um carregador (v3.0) que puxa este arquivo (malori-whatsapp-codigo.js) por @require; com "Recursos externos → Intervalo de atualizações: Sempre" no Tampermonkey, a versão nova entra na próxima recarga.
 // v2.74 (09/12/2026): divulgação — no dia da live, a live passa na frente do leilão; VIT, PJ (2 posts/dia) e Biludo (até 5) recebem live E o outro tema no mesmo dia.
+// v3.69 (28/12/2026): campeão da semana sai com a foto de perfil do vencedor (sem foto ou foto privada: sai a inicial do nome). Menu ganha "Ver prévia do pódio", que mostra a arte sem mandar nada.
 // v3.68 (28/12/2026): Caça Pokémon: /trocar (com /aceito e /recuso) e /evoluir (3 iguais viram a evolução) nos dois grupos. Em teste no Trubby: quem compra e paga ganha um Pokémon (raridade pelo valor) e, na segunda, pódio da semana com um raro pro campeão. Os dois têm chave no menu.
 // v3.67 (28/12/2026): Caça Pokémon: sem aparição automática no Trubby (só /spawnpkm); 2 a 4 min pra capturar, com a tela livre pros outros scripts enquanto espera; ao fugir não diz qual era; dica só se alguém tentou até a metade do tempo; /darpkm pode contar pro ranking ("valendo").
 // v3.66 (28/12/2026): Caça Pokémon revisada. Nome de OUTRO Pokémon não vale mais como erro de digitação (Latios x Latias, Slaking x Seaking...); comandos lidos pelos dados do WhatsApp nos dois grupos e no seu chat (antes o que chegava durante uma caçada se perdia no Trubby); jogador reconhecido pelo contato, não só pelo nome. Novo: /darpkm (dar um Pokémon), IVs escondidos (/ivpkm, só no seu chat), dica no meio, colocação na semana, "era o Fulano" quando foge, e o seu spawn no MALORI TCG passa a contar (chave no menu).
@@ -195,7 +196,7 @@ const __corpo=function(){
 
 const U=typeof unsafeWindow!=='undefined'?unsafeWindow:window;
 if(U.__maloriTudo)return;
-const TUDO=U.__maloriTudo={versao:((U.__maloriCarregador||{}).codigo)||'3.68',partes:{}};
+const TUDO=U.__maloriTudo={versao:((U.__maloriCarregador||{}).codigo)||'3.69',partes:{}};
 const KD_LIGADO=false; // v3.65: jogo /kdpkm desligado a pedido do Gabriel; true traz tudo de volta (jogo, menu, comandos e textos)
 const parte=(nome,fn)=>{try{fn();TUDO.partes[nome]='ok';}catch(e){TUDO.partes[nome]='ERRO: '+e;try{console.error('[malori] parte '+nome+' falhou',e);}catch(x){}}};
 // v2.13: nome que aparece no GRUPO = só o primeiro nome ("Bruna trubby 0770 Ramos" → "Bruna"; "~ João" → "João"; só número → reserva)
@@ -5601,6 +5602,7 @@ TELAS.pokemon=['Pokémon no MALORI TCG',()=>{const k=W.__caca;if(!k||!k.loja){co
  if(o.auto)c.append(el('div',FRACO,`Hoje: ${o.hist.length} de ${o.dia}`+(desl?'':` · próximo ${d.toDateString()===hoje?'hoje':'amanhã'} por volta das ${hm(o.prox)}`)));
  c.append(chave('Dica no meio do tempo','Só sai se alguém tentou e errou. Vale nos dois grupos.',o.dica,()=>muda({dica:!o.dica}),'dica'));
  c.append(chave('Pokémon por compra','Teste no Trubby: quem compra e paga ganha um. Comum; a partir de R$ 50 incomum, R$ 150 raro, R$ 500 lendário.',o.compra,()=>muda({compra:!o.compra}),'compra'),chave('Campeão da semana','Teste no Trubby: pódio na segunda e um raro pro 1º.',o.campeao,()=>muda({campeao:!o.campeao}),'campeao'));
+ const vp=el('div');c.append(linha(botao('Ver prévia do pódio',async()=>{vp.replaceChildren(bloco('Montando a arte…'));lugar();try{const p=await k.previaPodio(),i=el('img','display:block;width:100%;border-radius:8px;margin:6px 0');i.alt='Prévia do pódio';i.onload=()=>{URL.revokeObjectURL(i.src);lugar();};i.src=URL.createObjectURL(p.img);vp.replaceChildren(i,el('div',FRACO,'Só prévia, nada foi mandado.'+(p.foto?'':' Não achei a foto de perfil: a pessoa não tem, deixou privada ou o WhatsApp não liberou.')));}catch(e){vp.replaceChildren(bloco('⚠️ '+erroTxt(e)));}lugar();})),vp);
  // v3.66: dar um Pokémon pra alguém
  const pr=el('div',CARD+'margin-top:8px'),[w1,quem]=entrada('Pra quem (nome ou 4 últimos números)','text'),[w2,pk]=entrada('Pokémon (vazio = sorteia; pode pôr shiny)','text');quem.dataset.dar='quem';pk.dataset.dar='pk';
  let vale=false;const cv=chave('Conta pro ranking','Soma os pontos da raridade.',false,()=>{vale=!vale;cv.setAttribute('aria-checked',String(vale));const tr=cv.lastChild;tr.style.background=vale?VERDE:'#54656f';tr.firstChild.style.left=vale?'19px':'3px';pr.querySelectorAll('[data-confirma]').forEach(x=>x.remove());},'vale');
@@ -5746,7 +5748,7 @@ quandoPronto(()=>parte('Atualização',()=>{
 const W=U,RAW='https://raw.githubusercontent.com/gabmaloristore-ops/malori-whatsapp/main/malori-whatsapp-codigo.js',K='malori_atualiza';
 // v2.90: a versão "rodando" vem do próprio cabeçalho (@version) que o carregador 4.0 leu; o número fixo abaixo é só reserva.
 // (10/12: a v2.89 subiu o @version mas esqueceu este número → achava que estava velha e recarregava sem parar.)
-let AQUI='3.68';{const cc=(U.__maloriCarregador||{}).codigo;if(cc&&cc!=='?')AQUI=cc;}
+let AQUI='3.69';{const cc=(U.__maloriCarregador||{}).codigo;if(cc&&cc!=='?')AQUI=cc;}
 const sleep=x=>new Promise(r=>setTimeout(r,x));
 const jg=()=>{try{return JSON.parse(localStorage[K]||'{}')}catch(e){return {}}},js=o=>{try{localStorage[K]=JSON.stringify(o)}catch(e){}};
 const num=v=>String(v||'0').split('.').map(x=>parseInt(x)||0),maior=(a,b)=>{const x=num(a),y=num(b);for(let i=0;i<Math.max(x.length,y.length);i++){if((x[i]||0)!==(y[i]||0))return (x[i]||0)>(y[i]||0);}return false;};
@@ -6200,7 +6202,7 @@ const presentear=async(j,f,grupo)=>{if(C.on)throw 'Tem um Pokémon solto agora. 
   const p=f.conta?CFG.PTS[r]*(shiny?CFG.MULT_SHINY:1):0;guardar(j,pk,r,shiny,p,true);ev('PRESENTE · '+pk.nome+(shiny?' shiny':'')+' pra '+j.nome);
   const esp=especies(j.nome).size,txt=CAB+(mo.antes||'')+`🎁 *${nomeVer(j.nome)} GANHOU ${shiny?'UM ✨'+pk.nome.toUpperCase()+' SHINY✨':'UM '+pk.nome.toUpperCase()}!*\n${mo.linha||'Presente da malori TCG 💚'}\n${ICO_RAR[r]} ${NOME_RAR[r]}`+(p?` · +${p} ${p===1?'pt':'pts'} no ranking`:'')+(novo?'\n🆕 Novo na Pokédex!':'')+`\n📘 Pokédex: ${esp}/${lista().length}\n\nManda *${CFG.CMD_DEX}* pra ver sua coleção`+(mo.fim||'');
   CFG.GRUPO=grupo;let como='com foto';
-  try{const img=await montar({pk,r,shiny},true,mo.titulo||'PRESENTE!');if(!await abrir())throw 'nao abriu o grupo';await sendFoto(img,txt);}
+  try{const img=mo.montar?await mo.montar({pk,r,shiny}):await montar({pk,r,shiny},true,mo.titulo||'PRESENTE!');if(!await abrir())throw 'nao abriu o grupo';await sendFoto(img,txt);}
   catch(e){ev('foto do presente falhou: '+e);como='sem foto';const ch=NU().chatPor(grupo);
    try{const x=await W.__hidetag.mandar(ch,W.__hidetag.fim(txt));if(!x||x.messageSendResult!=='OK')throw 'não confirmado';}catch(e2){return `⚠️ ${pk.nome} guardado na Pokédex de ${j.nome}, mas o aviso não saiu no ${grupo}.`;}}
   return `🎁 ${pk.nome}${shiny?' ✨shiny':''} entregue pra ${j.nome} no ${grupo} (${como}${p?`, +${p} no ranking`:''}).`;
@@ -6261,6 +6263,37 @@ const avisaDono=t=>NU().pvMod('🤖 '+t).catch(()=>{});
 // participante do grupo com esse número (compara DDD + 8 últimos, por causa do 9 na frente)
 const noGrupoPor=(zap,g)=>{const k=x=>{const d=soNum(x).replace(/^55(?=\d{10,11}$)/,'');return d.length>=10?d.slice(0,2)+d.slice(-8):'';},z=k(zap),ch=NU().chatPor(g),P=ch&&ch.groupMetadata&&ch.groupMetadata.participants,C_=W.require('WAWebCollections');if(!z)return null;
  for(const p of P&&P.getModelsArray?P.getModelsArray():[]){const c=C_.Contact.get(p.id)||{};if(idsDe(c,p.id).some(i=>i[0]!=='l'&&k(i)===z))return jogador(nomeContato(c,p.id),c,p.id);}return null;};
+// v3.69: foto de perfil da pessoa, pelos dados do WhatsApp. null = sem foto ou foto privada
+const semLimite=(p,ms)=>Promise.race([Promise.resolve(p),S(ms).then(()=>{throw 'demorou';})]);
+const fotoPerfil=async j=>{const q=n=>{try{return W.require(n);}catch(e){return null;}},C_=q('WAWebCollections'),WF=q('WAWebWidFactory'),B=q('WAWebContactProfilePicThumbBridge'),wids=[],poe=w=>{if(w&&w._serialized&&!wids.some(x=>x._serialized===w._serialized))wids.push(w);};
+ let ids=j.ids||[];if(!ids.length&&j.nome===(localStorage.malori_caca_eu||'Gabriel'))ids=[...(NU().meusIds?NU().meusIds():[])];
+ for(const c of C_.Contact.getModelsArray())if(idsDe(c,c.id).some(i=>ids.includes(i)))poe(c.id);
+ for(const i of ids)try{poe(WF.createWid(i[0]==='l'?i.slice(1)+'@lid':i+'@c.us'));}catch(e){}
+ const urls=[],mais=x=>{if(x)for(const k of ['eurl','imgFull','img','previewEurl'])if(typeof x[k]==='string'&&/^(https|blob|data):/.test(x[k])&&!urls.includes(x[k]))urls.push(x[k]);};
+ for(const w of wids){const T=C_.ProfilePicThumb;try{if(T&&T.get)mais(T.get(w));}catch(e){}
+  if(!urls.length)try{if(T&&T.find)mais(await semLimite(T.find(w),10000));}catch(e){}
+  if(!urls.length)try{if(B&&B.requestProfilePicFromServer)mais(await semLimite(B.requestProfilePicFromServer(w),10000));}catch(e){}
+  if(urls.length)break;}
+ for(const u of urls)for(const f of [()=>/^https/.test(u)?baixar(u):Promise.reject('local'),()=>fetch(u).then(r=>r.ok?r.blob():Promise.reject('http '+r.status))])try{return await createImageBitmap(await semLimite(f(),20000));}catch(e){ev('foto de perfil: '+e);}
+ return null;};
+// arte do pódio: foto de perfil no meio, coroa, nome e o Pokémon do prêmio no canto
+const montarCampeao=async({pk,r,shiny},j,foto,periodo)=>{const T=900,c=document.createElement('canvas');c.width=c.height=T;const x=c.getContext('2d'),cx=T/2,cy=440,R=215,g=x.createRadialGradient(cx,cy,60,cx,cy,T*0.75);g.addColorStop(0,'#fff6cf');g.addColorStop(0.45,'#f2b632');g.addColorStop(1,'#7a3d00');x.fillStyle=g;x.fillRect(0,0,T,T);
+ x.save();x.translate(cx,cy);x.fillStyle='rgba(255,255,255,0.16)';for(let i=0;i<16;i++){x.rotate(Math.PI/8);x.beginPath();x.moveTo(0,0);x.lineTo(-55,-800);x.lineTo(55,-800);x.fill();}x.restore();
+ const tx=(t,px,y,size,larg)=>{x.font=`900 ${size}px Arial Black, Arial, sans-serif`;const m=x.measureText(t).width;if(m>larg)x.font=`900 ${Math.floor(size*larg/m)}px Arial Black, Arial, sans-serif`;x.textAlign='center';x.lineJoin='round';x.lineWidth=size/5;x.strokeStyle='#4a2300';x.strokeText(t,px,y);x.fillStyle='#fff';x.fillText(t,px,y);};
+ x.fillStyle='#fff';x.beginPath();x.arc(cx,cy,R+16,0,7);x.fill();x.fillStyle='#ffd400';x.beginPath();x.arc(cx,cy,R+10,0,7);x.fill();
+ x.save();x.beginPath();x.arc(cx,cy,R,0,7);x.clip();if(foto){const l=Math.min(foto.width,foto.height);x.imageSmoothingQuality='high';x.drawImage(foto,(foto.width-l)/2,(foto.height-l)/2,l,l,cx-R,cy-R,2*R,2*R);}else{x.fillStyle='#1a3f9e';x.fillRect(cx-R,cy-R,2*R,2*R);x.textBaseline='middle';tx(nomeVer(j.nome).slice(0,1).toUpperCase(),cx,cy+12,230,300);x.textBaseline='alphabetic';}x.restore();
+ // coroa
+ x.save();x.translate(cx,cy-R-2);x.beginPath();x.moveTo(-95,14);x.lineTo(-112,-74);x.lineTo(-52,-32);x.lineTo(0,-100);x.lineTo(52,-32);x.lineTo(112,-74);x.lineTo(95,14);x.closePath();x.fillStyle='#ffd400';x.strokeStyle='#4a2300';x.lineWidth=9;x.lineJoin='round';x.stroke();x.fill();x.restore();
+ tx('CAMPEÃO DA SEMANA',cx,82,62,820);
+ try{x.drawImage(await pegarArte(pk.n,shiny),T-345,T-385,325,325);}catch(e){ev('pódio sem o Pokémon: '+e);}
+ tx(nomeVer(j.nome).toUpperCase(),330,765,92,540);x.font='700 34px Arial, sans-serif';x.fillStyle='#fff';x.strokeStyle='#4a2300';x.lineWidth=7;const l1=periodo+' · malori TCG';x.strokeText(l1,330,825);x.fillText(l1,330,825);
+ const blob=await new Promise(res=>c.toBlob(res,'image/jpeg',0.92));return new File([blob],'campeao.jpg',{type:'image/jpeg'});};
+const dtCurta=t=>new Date(t).toLocaleDateString('pt-BR',{day:'2-digit',month:'2-digit'}),semanaPassada=()=>{const fim=inicioSemana(),x=new Date(fim);x.setDate(x.getDate()-7);return [x.getTime(),fim];};
+// quem ficou em 1º: captura guardada; se ainda não tem o contato, procura pelo nome nos grupos
+const campeaoDe=rk=>{const nome=rk[0][0],c=capturas().filter(c=>dono0(c)===nome).pop()||{},j={nome,ids:(c.oa?c.ou:c.u)||[],ap:c.oa?'':c.ap||''};if(!j.ids.length)try{const a=achaJogador(nome);if(a.nome===nome||a.ids.includes(soNum(nome)))return {...j,ids:a.ids,ap:j.ap||a.ap};}catch(e){}return j;};
+// prévia pro menu: não manda nem guarda nada
+C.previaPodio=async()=>{if(!dados())throw 'O WhatsApp Web ainda não está pronto.';let [ini,fim]=semanaPassada(),rk=rankSemana(ini,fim);if(!rk.length){ini=fim;fim=Date.now();rk=rankSemana(ini);}if(!rk.length)throw 'Ninguém capturou nada ainda.';
+ const j=campeaoDe(rk),foto=await fotoPerfil(j),pk=rnd(lista().filter(p=>rar(p)==='raro'))||lista()[0];return {nome:j.nome,foto:!!foto,img:await montarCampeao({pk,r:'raro',shiny:false},j,foto,dtCurta(ini)+' a '+dtCurta(fim-1))};};
 let ultCompra=0,ultCampeao=0;
 const comprasTick=async()=>{if(!loja().compra||Date.now()-ultCompra<10*60000||!W.__leilao||!W.__leilao.cacaCompras)return;ultCompra=Date.now();
  const l=await W.__leilao.cacaCompras();if(!l.length)return;let o=jget(KP);
@@ -6273,11 +6306,11 @@ const comprasTick=async()=>{if(!loja().compra||Date.now()-ultCompra<10*60000||!W
    try{res=await presentear(j,{r,motivo:{titulo:'COMPROU, GANHOU!',linha:'Valeu pela compra na malori TCG! 💚'}},PREMIO.GRUPO);}catch(e){pago(x.k,false);throw e;}await avisaDono('🛒 Compra de '+x.cli+': '+res);} // tela ocupada: o presentear recusa antes de entregar e a próxima leitura tenta de novo
   else ev('compra de '+x.cli+': não está no '+PREMIO.GRUPO+', sem Pokémon');}};
 // segunda (ou terça, se o PC ficou desligado): pódio da semana que acabou
-const campeaoTick=async()=>{const d=new Date().getDay();if(!loja().campeao||(d!==1&&d!==2)||Date.now()-ultCampeao<10*60000)return;const fim=inicioSemana(),x=new Date(fim);x.setDate(x.getDate()-7);const ini=x.getTime(),sem=String(ini);if(localStorage[KW]===sem)return;ultCampeao=Date.now();
+const campeaoTick=async()=>{const d=new Date().getDay();if(!loja().campeao||(d!==1&&d!==2)||Date.now()-ultCampeao<10*60000)return;const [ini,fim]=semanaPassada(),sem=String(ini);if(localStorage[KW]===sem)return;ultCampeao=Date.now();
  const rk=rankSemana(ini,fim);if(!rk.length){localStorage[KW]=sem;return;}
- const nome=rk[0][0],c=capturas().filter(c=>dono0(c)===nome).pop()||{},dt=t=>new Date(t).toLocaleDateString('pt-BR',{day:'2-digit',month:'2-digit'});
- localStorage[KW]=sem;let res;try{res=await presentear({nome,ids:(c.oa?c.ou:c.u)||[],ap:c.oa?'':c.ap||''},{r:'raro',motivo:{titulo:'CAMPEÃO!',linha:'Prêmio do campeão da semana 🏆',antes:`🏆 *CAMPEÃO DA SEMANA* (${dt(ini)} a ${dt(fim-1)})\n\n`+rk.slice(0,3).map(([n,v],i)=>`${['🥇','🥈','🥉'][i]} ${nomeVer(n)} · *${v.pts} ${v.pts===1?'pt':'pts'}*`).join('\n')+'\n\n',fim:'\n\nO ranking zerou e a semana nova já começou 🔥'}},PREMIO.GRUPO);}catch(e){delete localStorage[KW];throw e;}
- await avisaDono('🏆 Campeão da semana: '+res);};
+ const j=campeaoDe(rk),per=dtCurta(ini)+' a '+dtCurta(fim-1);let foto=null;try{foto=await fotoPerfil(j);}catch(e){ev('foto de perfil: '+e);}
+ localStorage[KW]=sem;let res;try{res=await presentear(j,{r:'raro',motivo:{montar:sp=>montarCampeao(sp,j,foto,per),linha:'Prêmio do campeão da semana 🏆',antes:`🏆 *CAMPEÃO DA SEMANA* (${per})\n\n`+rk.slice(0,3).map(([n,v],i)=>`${['🥇','🥈','🥉'][i]} ${nomeVer(n)} · *${v.pts} ${v.pts===1?'pt':'pts'}*`).join('\n')+'\n\n',fim:'\n\nO ranking zerou e a semana nova já começou 🔥'}},PREMIO.GRUPO);}catch(e){delete localStorage[KW];throw e;}
+ await avisaDono('🏆 Campeão da semana: '+res+(foto?'':' Sem foto de perfil: a pessoa não tem ou deixou privada.'));};
 let premiando=false;
 setInterval(async()=>{const n=NU(),h=new Date().getHours();if(premiando||C.on||!dados()||n.pausado()||n.parado('caca')||n.leilaoRodando()||h<PREMIO.DE||h>=PREMIO.ATE||!document.querySelector('#pane-side'))return;premiando=true;
  try{await campeaoTick();if(!C.on)await comprasTick();}catch(e){ev('prêmio: '+e);}finally{premiando=false;}},30000);
