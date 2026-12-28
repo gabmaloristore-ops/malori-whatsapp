@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         malori TCG · WhatsApp (tudo num script só)
 // @namespace    malori-tcg
-// @version      3.62
+// @version      3.63
 // @description  Todos os scripts do WhatsApp da malori TCG num arquivo só: Núcleo (um por vez, /pausa, /status, /cmd), spoiler + Pix/envio + dados de envio, ajuste Pix/frete, lista de clientes, status na planilha, leilão automático, oferta do dia no grupo (19h), Caça Pokémon e /kdpkm.
 // @match        https://web.whatsapp.com/*
 // @grant        GM_xmlhttpRequest
@@ -25,6 +25,7 @@
 // v2.76 (09/12/2026): abrir conversa — se a busca pelo nome inteiro não acha (emoji, "/" no nome, ex.: "🌊 Mar de Cartas/Grifo Geek", "VIT STORE TCG 💎🔥"), busca pelo pedaço de texto do nome e confere pelo título.
 // v2.75 (09/12/2026): atualização sem o Tampermonkey checar — o script instalado vira um carregador (v3.0) que puxa este arquivo (malori-whatsapp-codigo.js) por @require; com "Recursos externos → Intervalo de atualizações: Sempre" no Tampermonkey, a versão nova entra na próxima recarga.
 // v2.74 (09/12/2026): divulgação — no dia da live, a live passa na frente do leilão; VIT, PJ (2 posts/dia) e Biludo (até 5) recebem live E o outro tema no mesmo dia.
+// v3.63 (28/12/2026): Caça Pokémon: resposta certa que não estava desenhada na tela (janela minimizada, conversa rolada) não era lida e o Pokémon "fugia". Agora lê as respostas direto dos dados do WhatsApp, e a tela fica de reserva. Credita uma vez a captura perdida de 28/12 às 11:17.
 // v3.62 (26/12/2026): /pix, /site e /pix site: você escreve dentro da conversa (privado ou grupo, no celular ou no PC) e o script manda ali a chave Pix (sozinha, pra copiar) e/ou o link do site. Só vale mensagem sua. No menu: "Pix e site".
 // v3.61 (26/12/2026): Caça Pokémon: a captura saiu só em texto porque o envio da foto era tentado 1 vez só. Agora tenta até 3 vezes (aparição e captura) e o /cacainfo mostra o motivo da última falha.
 // v3.60 (26/12/2026): menu > Pokémon no grupo: liga/desliga o seu spawn (/spawnpkm malori) e o automático no MALORI TCG, com quantos por dia (1 a 10, das 9h às 21h). O automático começa desligado; as capturas dele contam na Pokédex.
@@ -189,7 +190,7 @@ const __corpo=function(){
 
 const U=typeof unsafeWindow!=='undefined'?unsafeWindow:window;
 if(U.__maloriTudo)return;
-const TUDO=U.__maloriTudo={versao:((U.__maloriCarregador||{}).codigo)||'3.62',partes:{}};
+const TUDO=U.__maloriTudo={versao:((U.__maloriCarregador||{}).codigo)||'3.63',partes:{}};
 const parte=(nome,fn)=>{try{fn();TUDO.partes[nome]='ok';}catch(e){TUDO.partes[nome]='ERRO: '+e;try{console.error('[malori] parte '+nome+' falhou',e);}catch(x){}}};
 // v2.13: nome que aparece no GRUPO = só o primeiro nome ("Bruna trubby 0770 Ramos" → "Bruna"; "~ João" → "João"; só número → reserva)
 const pNome=(n,reserva)=>{if(n==='Você')return 'Gabriel';const w=String(n||'').replace(/^[~\s]+/,'').split(/\s+/).map(x=>x.replace(/[^\p{L}'-]/gu,'')).find(x=>x.length>=2);return w?w[0].toUpperCase()+w.slice(1).toLowerCase():(reserva||'Alguém');};
@@ -5714,7 +5715,7 @@ quandoPronto(()=>parte('Atualização',()=>{
 const W=U,RAW='https://raw.githubusercontent.com/gabmaloristore-ops/malori-whatsapp/main/malori-whatsapp-codigo.js',K='malori_atualiza';
 // v2.90: a versão "rodando" vem do próprio cabeçalho (@version) que o carregador 4.0 leu; o número fixo abaixo é só reserva.
 // (10/12: a v2.89 subiu o @version mas esqueceu este número → achava que estava velha e recarregava sem parar.)
-let AQUI='3.62';{const cc=(U.__maloriCarregador||{}).codigo;if(cc&&cc!=='?')AQUI=cc;}
+let AQUI='3.63';{const cc=(U.__maloriCarregador||{}).codigo;if(cc&&cc!=='?')AQUI=cc;}
 const sleep=x=>new Promise(r=>setTimeout(r,x));
 const jg=()=>{try{return JSON.parse(localStorage[K]||'{}')}catch(e){return {}}},js=o=>{try{localStorage[K]=JSON.stringify(o)}catch(e){}};
 const num=v=>String(v||'0').split('.').map(x=>parseInt(x)||0),maior=(a,b)=>{const x=num(a),y=num(b);for(let i=0;i<Math.max(x.length,y.length);i++){if((x[i]||0)!==(y[i]||0))return (x[i]||0)>(y[i]||0);}return false;};
@@ -5939,6 +5940,23 @@ const acertou=(txt,pk)=>{const tk=norm(txt).split(/[^a-z0-9]+/).filter(Boolean);
  for(let i=0;i<tk.length;i++)for(let k=1;k<=3&&i+k<=tk.length;k++)cand.push(tk.slice(i,i+k).join(''));
  return (pk.aceita||[]).some(a=>a&&(cand.includes(a)||(a.length>=6&&cand.some(t=>Math.abs(t.length-a.length)<=1&&lev(t,a)<=1))));};
 
+// ---------- respostas pelos dados do WhatsApp (sem depender do que está desenhado na tela) ----------
+// nome igual ao que a tela mostra (é a chave da Pokédex): salvo na agenda > número formatado > perfil
+const nomeDe=m=>{const C=W.require('WAWebCollections');if(m.id.fromMe)return localStorage.malori_caca_eu||'Gabriel';
+ // se a mensagem também está na tela, vale o nome de lá
+ const k=String(m.id.id||''),d=k&&msgs().find(x=>x.id===k||x.id.includes(k));if(d&&d.autor!=='?')return d.autor;
+ const c=m.senderObj||(m.author&&C.Contact.get(m.author))||{};if((c.isAddressBookContact||c.isMyContact)&&c.name)return String(c.name).trim();
+ const pn=c.phoneNumber,tel=String((pn&&(pn.user||String(pn._serialized||pn).replace(/@.*/,'')))||(m.author&&m.author.server==='c.us'?m.author.user:'')||'').replace(/\D/g,'');
+ if(tel){const ja=capturas().find(x=>/^\+/.test(x.a)&&x.a.replace(/\D/g,'')===tel);if(ja)return ja.a;const b=tel.match(/^55(\d{2})(\d{4,5})(\d{4})$/);return b?`+55 ${b[1]} ${b[2]}-${b[3]}`:'+'+tel;}
+ return String(c.pushname||m.notifyName||c.name||'').trim()||'Alguém';};
+// primeira resposta certa depois da aparição, na ordem em que chegaram. null = ninguém (ou não deu pra ler por aqui)
+const acertoDados=(pk,ini)=>{try{const ch=NU()&&NU().chatPor&&NU().chatPor(CFG.GRUPO);if(!ch||!ch.msgs)return null;
+ const ms=ch.msgs.getModelsArray().filter(m=>m&&m.id).map((m,i)=>({m,i})).sort((a,b)=>a.m.t-b.m.t||a.i-b.i).map(x=>x.m);
+ let k=-1;ms.forEach((m,i)=>{if(m.id.fromMe&&m.t*1000>=ini-60000&&/SELVAGEM APARECEU/.test(String(m.caption||m.body||'')))k=i;});if(k<0)return null;
+ const m=ms.slice(k+1).find(m=>m.type==='chat'&&!String(m.body||'').includes('🤖')&&acertou(String(m.body||''),pk));if(!m)return null;
+ const id=String(m.id.id||'');if(!msgs().some(x=>x.id===id||(id&&x.id.includes(id))))ev('resposta certa lida pelos dados: não estava desenhada na tela');
+ return nomeDe(m);}catch(e){if(!C.erroDados){C.erroDados=String(e);ev('não li as respostas pelos dados ('+e+'), sigo pela tela');}return null;}};
+
 // ---------- coleção e ranking ----------
 const capturas=()=>jget(CAP)||[];
 const doJogador=a=>capturas().filter(c=>c.a===a);
@@ -5986,7 +6004,7 @@ const lojaNaHora=()=>{const o=loja(),t=Date.now();if(!o.auto)return false;
  return true;};
 
 // ---------- a aparição ----------
-const C=W.__caca={on:false,v:'0.9',CFG,sortear,montar,rar,est,textoDex,textoTop,loja,lojaMuda,LOJA:LJ,
+const C=W.__caca={on:false,v:'1.0',CFG,sortear,montar,rar,est,textoDex,textoTop,loja,lojaMuda,LOJA:LJ,
  // botão do menu: o mesmo que /spawnpkm malori. Devolve o motivo se não der
  lojaSolta:()=>{if(!loja().meu)return 'O seu spawn está desligado.';if(C.on||W.__kdpkm?.on)return 'Já tem um jogo rodando no grupo. Tenta daqui a pouco.';if(NU()&&NU().parado('caca'))return 'A Caça Pokémon está desligada no menu.';if(NU()&&NU().pausa())return 'Está tudo pausado.';ev('dono pediu spawn pelo menu');cacar('dono',{teste:LOJA});return '';}};
 const ocupado=()=>C.on||W.__kdpkm?.on||!livre();
@@ -6038,9 +6056,9 @@ const cacar=async(motivo,f)=>{
   // só valem as mensagens que estão DEPOIS da aparição na conversa (a ordem da tela é a ordem em que chegaram)
   const depois=()=>{const rows=[...document.querySelectorAll('#main [role=row]')];let i=-1;rows.forEach((x,j)=>{if(/SELVAGEM APARECEU/.test(x.innerText)&&!antes.has(x.querySelector('[data-id]')?.getAttribute('data-id')))i=j;});
    return i<0?null:new Set(rows.slice(i+1).map(x=>x.querySelector('[data-id]')?.getAttribute('data-id')).filter(Boolean));};
-  const ler=()=>{const ok=depois();for(const m of novas(ini)){if(ok&&!ok.has(m.id))continue;marcar(m.id);if(m.txt.includes('🤖'))continue;if(acertou(m.txt,pk)){vencedor=m.autor==='?'?'Alguém':m.autor;return;}}};
-  while(Date.now()<fim&&!vencedor){await S(1500);if(!noGrupo()){await abrir();continue;}ler();}
-  if(!vencedor){await S(3000);if(noGrupo())ler();}
+  const ler=()=>{const ok=depois();for(const m of novas(ini)){if(ok&&!ok.has(m.id))continue;marcar(m.id);if(m.txt.includes('🤖'))continue;if(acertou(m.txt,pk)){vencedor=m.autor==='?'?'Alguém':m.autor;if(m.meu&&m.autor!=='?')localStorage.malori_caca_eu=m.autor;return;}}};
+  while(Date.now()<fim&&!vencedor){await S(1500);vencedor=acertoDados(pk,ini);if(vencedor)break;if(!noGrupo()){await abrir();continue;}ler();}
+  if(!vencedor){await S(3000);vencedor=acertoDados(pk,ini);if(!vencedor&&noGrupo())ler();}
   await abrir();
   if(vencedor){
    const p=CFG.PTS[r]*(shiny?CFG.MULT_SHINY:1);
@@ -6192,6 +6210,20 @@ const tick=async()=>{
  if(prev.includes(CFG.CMD_DEX)||prev.includes(CFG.CMD_TOP)||prev.includes(CFG.CMD_FORCAR)||(e.msgs+naoLidas(row)>=CFG.MSGS&&agora-(e.ultima||0)>=CFG.MIN_ENTRE*60000&&e.hist.length<CFG.MAX_DIA)){
   if(!await comTrava(abrir))prevSig='';}
 };
+// captura perdida em 28/12/2026 às 11:17 (Pawniard, MALORI TCG): credita uma vez quem acertou, que é a mesma pessoa que pegou o Shroodle em 26/12.
+// Só se foi o automático (o manual não conta ponto). O registro da caça ou o histórico do dia dizem qual foi.
+(()=>{const K='malori_caca_credito_2812';if(localStorage[K])return;const T=h=>new Date('2026-12-28T'+h+':00-03:00').getTime();
+ const lg=((jget(LOG)||{}).eventos||[]).filter(x=>/^28\/12\/2026.*APARECEU \(.*Pawniard/.test(x)).pop()||'',hist=((jget(KL)||{}).hist||[]).some(t=>t>=T('11:16')&&t<=T('11:26'));
+ const dono=(capturas().filter(x=>x.n===944&&x.ts>=new Date('2026-12-26T14:50:00-03:00').getTime()&&x.ts<=new Date('2026-12-26T15:00:00-03:00').getTime())[0]||{}).a,pk=lista().find(p=>p.n===624);
+ const auto=/automático/.test(lg)||(!lg&&hist);let r;
+ if(lg&&!auto)r='🤖 O Pawniard das 11:17 foi solto por você (Meu spawn), que não conta ponto. Não creditei.';
+ else if(!auto)r='🤖 ⚠️ Não achei no registro se o Pawniard das 11:17 foi o automático ou o seu. Não creditei.';
+ else if(!dono||!pk)r='🤖 ⚠️ Não consegui creditar o Pawniard das 11:17: não achei o jogador ou o Pokémon no registro.';
+ else if(capturas().some(x=>x.a===dono&&x.n===624&&x.ts>=T('11:16')))r='';
+ else{const ts=T('11:17'),l=capturas();l.push({a:dono,n:624,nome:pk.nome,r:'comum',s:false,p:CFG.PTS.comum,ts});l.sort((a,b)=>a.ts-b.ts);jset(CAP,l);
+  const f=jget(FILA)||[];f.push({autor:dono,pts:CFG.PTS.comum,pk:'CAÇA · '+pk.nome+' · '+NOME_RAR.comum+' · não',ts:Date.now()});jset(FILA,f);r='🤖 Creditei o Pawniard das 11:17 pra '+pNome(dono)+' (+1 pt), na Pokédex e na planilha.';}
+ localStorage[K]=r||'ja tinha';ev('crédito 28/12: '+(r||'já tinha'));
+ if(r&&NU())setTimeout(()=>NU().com('nucleo',0,()=>NU().pv(r),{esperar:true,timeout:10*60000}).catch(()=>{}),45000);})();
 C.timer=setInterval(()=>tick().catch(x=>ev('tick erro '+x)),4000);
 ev('script carregado (v0.7 · lista com '+lista().length+' Pokémon · próxima por horário: '+new Date(est().proximo).toLocaleString('pt-BR')+(W.__nucleo?' · com Núcleo':' · SEM Núcleo')+')');
 })();
