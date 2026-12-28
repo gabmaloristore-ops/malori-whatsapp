@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         malori TCG · WhatsApp (tudo num script só)
 // @namespace    malori-tcg
-// @version      3.67
+// @version      3.68
 // @description  Todos os scripts do WhatsApp da malori TCG num arquivo só: Núcleo (um por vez, /pausa, /status, /cmd), spoiler + Pix/envio + dados de envio, ajuste Pix/frete, lista de clientes, status na planilha, leilão automático, oferta do dia no grupo (19h), Caça Pokémon.
 // @match        https://web.whatsapp.com/*
 // @grant        GM_xmlhttpRequest
@@ -25,6 +25,7 @@
 // v2.76 (09/12/2026): abrir conversa — se a busca pelo nome inteiro não acha (emoji, "/" no nome, ex.: "🌊 Mar de Cartas/Grifo Geek", "VIT STORE TCG 💎🔥"), busca pelo pedaço de texto do nome e confere pelo título.
 // v2.75 (09/12/2026): atualização sem o Tampermonkey checar — o script instalado vira um carregador (v3.0) que puxa este arquivo (malori-whatsapp-codigo.js) por @require; com "Recursos externos → Intervalo de atualizações: Sempre" no Tampermonkey, a versão nova entra na próxima recarga.
 // v2.74 (09/12/2026): divulgação — no dia da live, a live passa na frente do leilão; VIT, PJ (2 posts/dia) e Biludo (até 5) recebem live E o outro tema no mesmo dia.
+// v3.68 (28/12/2026): Caça Pokémon: /trocar (com /aceito e /recuso) e /evoluir (3 iguais viram a evolução) nos dois grupos. Em teste no Trubby: quem compra e paga ganha um Pokémon (raridade pelo valor) e, na segunda, pódio da semana com um raro pro campeão. Os dois têm chave no menu.
 // v3.67 (28/12/2026): Caça Pokémon: sem aparição automática no Trubby (só /spawnpkm); 2 a 4 min pra capturar, com a tela livre pros outros scripts enquanto espera; ao fugir não diz qual era; dica só se alguém tentou até a metade do tempo; /darpkm pode contar pro ranking ("valendo").
 // v3.66 (28/12/2026): Caça Pokémon revisada. Nome de OUTRO Pokémon não vale mais como erro de digitação (Latios x Latias, Slaking x Seaking...); comandos lidos pelos dados do WhatsApp nos dois grupos e no seu chat (antes o que chegava durante uma caçada se perdia no Trubby); jogador reconhecido pelo contato, não só pelo nome. Novo: /darpkm (dar um Pokémon), IVs escondidos (/ivpkm, só no seu chat), dica no meio, colocação na semana, "era o Fulano" quando foge, e o seu spawn no MALORI TCG passa a contar (chave no menu).
 // v3.65 (28/12/2026): "Quem é esse Pokémon" (/kdpkm) desligado por enquanto e fora das mensagens, do menu, do /status e do /cmd. /rankpkm passa a ser o ranking da Caça (igual ao /topcaca). Pra voltar: KD_LIGADO=true.
@@ -194,7 +195,7 @@ const __corpo=function(){
 
 const U=typeof unsafeWindow!=='undefined'?unsafeWindow:window;
 if(U.__maloriTudo)return;
-const TUDO=U.__maloriTudo={versao:((U.__maloriCarregador||{}).codigo)||'3.67',partes:{}};
+const TUDO=U.__maloriTudo={versao:((U.__maloriCarregador||{}).codigo)||'3.68',partes:{}};
 const KD_LIGADO=false; // v3.65: jogo /kdpkm desligado a pedido do Gabriel; true traz tudo de volta (jogo, menu, comandos e textos)
 const parte=(nome,fn)=>{try{fn();TUDO.partes[nome]='ok';}catch(e){TUDO.partes[nome]='ERRO: '+e;try{console.error('[malori] parte '+nome+' falhou',e);}catch(x){}}};
 // v2.13: nome que aparece no GRUPO = só o primeiro nome ("Bruna trubby 0770 Ramos" → "Bruna"; "~ João" → "João"; só número → reserva)
@@ -645,6 +646,8 @@ N.textoCmds=()=>['🤖 *Comandos dos scripts*','',
  ...(KD_LIGADO?['• /kdpkm · Quem é esse Pokémon (só no Trubby x Malori)','• /resetpkm · zera o ranking dele (só vale se for você)']:[]),
  '• /rankpkm · ranking da caça da semana'+(KD_LIGADO?' e do Quem é esse Pokémon':' (/topcaca faz o mesmo)'),
  '• /dex · Pokédex de quem mandou (/dex completo = lista todos)',
+ '• /trocar caterpie por pikachu · respondendo a mensagem da pessoa (ela manda /aceito ou /recuso; sem responder ninguém, fica aberta)',
+ '• /evoluir caterpie · 3 iguais viram a evolução',
  ...(KD_LIGADO?['• /topcaca · só o ranking da caça da semana']:[]),
  '   (/rankpkm e /dex também respondem aqui no seu chat, só pra você)'].join('\n');
 const RE_CMD=/^\/(pausa|volta|status|cmd|comandos|rankpkm|topcaca|dex)\b/i;N.falhas={};
@@ -4061,6 +4064,15 @@ L.avalSuperFrete = async () => {
       e.entregue = String(i.tracking || e.rastreio || e.id).toUpperCase(); const p = L.sfPend(), x = p.find(y => y.id === e.id); if (x) { x.entregue = e.entregue; L.sfSetPend(p); } }
     out.push({ cod: e.entregue, cli: e.cli }); }
   return out; };
+// v3.68: compras já pagas (abas Vendas e Vendas Cartas, sem frete), somadas por cliente e dia, com o WhatsApp da aba Clientes. Usado pela Caça Pokémon
+L.cacaCompras = async () => {
+  const hData = r => /^data/.test(semAc(r[0])) && /cliente/.test(semAc(r[1])), por = {};
+  const ler = async gid => { const t = await gmText(SF_BASE + gid + '&t=' + Date.now()); if (/^\s*<!DOCTYPE|<html/i.test(t)) throw 'o Google pediu login'; const rows = csvParse(t), hi = rows.findIndex(hData); if (hi < 0) throw 'a planilha voltou incompleta'; return rows.slice(hi + 1); };
+  const soma = (data, cli, v) => { const m = String(data || '').match(/^(\d{1,2})\/(\d{1,2})\/(\d{2,4})$/); if (!m || !cli || !(v > 0)) return; const ts = new Date(+m[3] < 100 ? 2000 + +m[3] : +m[3], m[2] - 1, +m[1], 12).getTime(), k = avKey(cli) + '|' + new Date(ts).toLocaleDateString('pt-BR'); (por[k] = por[k] || { k, cli: String(cli).trim(), ts, total: 0 }).total += v; };
+  for (const r of await ler(614636644)) if (r[3] && semAc(r[7]) === 'pago' && !/^frete$/.test(semAc(r[3]))) soma(r[0], r[1], sfNum(r[12]));
+  let d = '', cli = '', pag = ''; for (const r of await ler(1206548691)) { if (r[1]) { d = r[0]; cli = r[1]; pag = r[7]; } if (r[3] && semAc(pag) === 'pago') soma(d, cli, sfNum(r[10])); }
+  const out = Object.values(por); for (const x of out) x.total = Math.round(x.total * 100) / 100; return out; };
+L.cacaZap = async cli => { const c = (await L.sfClientes()).find(c => avKey(c.apelido) === avKey(cli)); return c ? String(c.zap || '').replace(/\D/g, '') : ''; };
 L.avalManda = async (c, cods) => { const H = W.__hidetag; if (!H || !H.pvNumero || !H.ok()) throw 'o envio pelo WhatsApp não está pronto (recarrega a página)'; if (!String(c.zap || '').replace(/\D/g, '')) throw c.apelido + ' está sem WhatsApp na aba Clientes';
   const num = await H.pvNumero(c.zap, L.avalTexto(c)), o = L.avalGet(); o.cli[avKey(c.apelido)] = Date.now(); for (const k of cods) { o.v[k] = Date.now(); delete o.tent[k]; } L.avalSet(o);
   L.avalAvisaMesa(c.apelido, cods); L.ev({ tipo: 'AVALIAÇÃO pedida', cli: c.apelido }); return num || c.zap; };
@@ -5588,6 +5600,7 @@ TELAS.pokemon=['Pokémon no MALORI TCG',()=>{const k=W.__caca;if(!k||!k.loja){co
  const nq=el('strong','min-width:26px;text-align:center;font-size:16px',String(o.dia));nq.dataset.dia='1';q.append(el('span','flex:1;font-size:14px','Quantos por dia'),b('−',-1,'Menos um por dia'),nq,b('+',1,'Mais um por dia'));c.append(q);
  if(o.auto)c.append(el('div',FRACO,`Hoje: ${o.hist.length} de ${o.dia}`+(desl?'':` · próximo ${d.toDateString()===hoje?'hoje':'amanhã'} por volta das ${hm(o.prox)}`)));
  c.append(chave('Dica no meio do tempo','Só sai se alguém tentou e errou. Vale nos dois grupos.',o.dica,()=>muda({dica:!o.dica}),'dica'));
+ c.append(chave('Pokémon por compra','Teste no Trubby: quem compra e paga ganha um. Comum; a partir de R$ 50 incomum, R$ 150 raro, R$ 500 lendário.',o.compra,()=>muda({compra:!o.compra}),'compra'),chave('Campeão da semana','Teste no Trubby: pódio na segunda e um raro pro 1º.',o.campeao,()=>muda({campeao:!o.campeao}),'campeao'));
  // v3.66: dar um Pokémon pra alguém
  const pr=el('div',CARD+'margin-top:8px'),[w1,quem]=entrada('Pra quem (nome ou 4 últimos números)','text'),[w2,pk]=entrada('Pokémon (vazio = sorteia; pode pôr shiny)','text');quem.dataset.dar='quem';pk.dataset.dar='pk';
  let vale=false;const cv=chave('Conta pro ranking','Soma os pontos da raridade.',false,()=>{vale=!vale;cv.setAttribute('aria-checked',String(vale));const tr=cv.lastChild;tr.style.background=vale?VERDE:'#54656f';tr.firstChild.style.left=vale?'19px':'3px';pr.querySelectorAll('[data-confirma]').forEach(x=>x.remove());},'vale');
@@ -5733,7 +5746,7 @@ quandoPronto(()=>parte('Atualização',()=>{
 const W=U,RAW='https://raw.githubusercontent.com/gabmaloristore-ops/malori-whatsapp/main/malori-whatsapp-codigo.js',K='malori_atualiza';
 // v2.90: a versão "rodando" vem do próprio cabeçalho (@version) que o carregador 4.0 leu; o número fixo abaixo é só reserva.
 // (10/12: a v2.89 subiu o @version mas esqueceu este número → achava que estava velha e recarregava sem parar.)
-let AQUI='3.67';{const cc=(U.__maloriCarregador||{}).codigo;if(cc&&cc!=='?')AQUI=cc;}
+let AQUI='3.68';{const cc=(U.__maloriCarregador||{}).codigo;if(cc&&cc!=='?')AQUI=cc;}
 const sleep=x=>new Promise(r=>setTimeout(r,x));
 const jg=()=>{try{return JSON.parse(localStorage[K]||'{}')}catch(e){return {}}},js=o=>{try{localStorage[K]=JSON.stringify(o)}catch(e){}};
 const num=v=>String(v||'0').split('.').map(x=>parseInt(x)||0),maior=(a,b)=>{const x=num(a),y=num(b);for(let i=0;i<Math.max(x.length,y.length);i++){if((x[i]||0)!==(y[i]||0))return (x[i]||0)>(y[i]||0);}return false;};
@@ -5987,6 +6000,7 @@ const jogador=(nome,c,wid)=>unir(nome,idsDe(c,wid),apelido(c));
 const unir=(nome,ids,ap)=>{if(ids.length&&nome!=='Alguém'){const l=capturas();let mud=false;
   for(const x of l){const u=x.u||[],tem=u.some(i=>ids.includes(i))||(!u.length&&(x.a===nome||(/^\+/.test(x.a)&&ids.includes(soNum(x.a)))));if(!tem)continue;
    if(x.a!==nome||ids.some(i=>!u.includes(i))||(ap&&x.ap!==ap)){x.a=nome;x.u=[...new Set([...u,...ids])];if(ap)x.ap=ap;mud=true;}}
+  for(const x of l)if(x.ou&&x.oa!==nome&&x.ou.some(i=>ids.includes(i))){x.oa=nome;mud=true;}
   if(mud)jset(CAP,l);}
  return {nome,ids,ap};};
 const quemMandou=m=>{if(m.id.fromMe)return {nome:nomeDe(m),ids:[],ap:''};const C=W.require('WAWebCollections');return jogador(nomeDe(m),m.senderObj||(m.author&&C.Contact.get(m.author))||{},m.author);};
@@ -6011,30 +6025,34 @@ const novoIV=r=>{const v=Array.from({length:6},()=>Math.floor(Math.random()*32))
 {const l=capturas();if(l.some(x=>!x.iv)){for(const x of l)if(!x.iv)x.iv=novoIV(x.r);jset(CAP,l);}} // os já capturados ganham os deles uma vez
 const ivPct=v=>Math.round(v.reduce((a,b)=>a+b,0)/186*100);
 // guarda na Pokédex e na fila da planilha (os IVs vão no fim da linha, que a aba Caça não mostra)
-const guardar=(j,pk,r,shiny,p,presente)=>{const iv=novoIV(r),l=capturas(),x={a:j.nome,n:pk.n,nome:pk.nome,r,s:!!shiny,p,ts:Date.now(),iv};if(j.ids&&j.ids.length)x.u=j.ids;if(j.ap)x.ap=j.ap;if(presente)x.g=true;l.push(x);jset(CAP,l);
- const f=jget(FILA)||[];f.push({autor:j.nome,pts:p,pk:`CAÇA · ${pk.nome} · ${NOME_RAR[r]} · ${shiny?'sim':'não'} · iv ${iv.join('-')}${presente?' presente':''}`,ts:Date.now()});jset(FILA,f);return x;};
-const doJogador=a=>capturas().filter(c=>c.a===a);
+const guardar=(j,pk,r,shiny,p,presente,ex={})=>{const iv=ex.iv||novoIV(r),l=capturas(),x={a:j.nome,n:pk.n,nome:pk.nome,r,s:!!shiny,p,ts:Date.now(),iv};if(j.ids&&j.ids.length)x.u=j.ids;if(j.ap)x.ap=j.ap;if(presente)x.g=true;if(ex.ev)x.ev=true;l.push(x);jset(CAP,l);
+ const f=jget(FILA)||[];f.push({autor:j.nome,pts:p,pk:`CAÇA · ${pk.nome} · ${NOME_RAR[r]} · ${shiny?'sim':'não'} · iv ${iv.join('-')}${presente?' presente':''}${ex.ev?' evolução':''}`,ts:Date.now()});jset(FILA,f);return x;};
+// v3.68: fora = gasto numa evolução (a espécie continua registrada na Pokédex). oa/ou = quem capturou, quando já foi trocado: os pontos ficam com quem capturou
+const doJogador=a=>capturas().filter(c=>c.a===a&&!c.fora);
+const especies=a=>new Set(capturas().filter(c=>c.a===a).map(c=>c.n));
+const dono0=c=>c.oa||c.a;
 const inicioSemana=()=>{const d=new Date();d.setHours(0,0,0,0);d.setDate(d.getDate()-((d.getDay()+6)%7));return d.getTime();};
 const CAB='🤖 _Mensagem automática da malori TCG_\n\n';
 const textoDex=a=>{const c=doJogador(a);const total=lista().length;
- if(!c.length)return CAB+`📘 *${nomeVer(a,'Treinador')}*, sua Pokédex ainda está vazia.\nFica de olho no grupo: quando um Pokémon selvagem aparecer, manda o nome dele pra capturar!`;
- const esp=new Set(c.map(x=>x.n)).size,sh=c.filter(x=>x.s),le=new Set(c.filter(x=>x.r==='lendario').map(x=>x.n)).size;
- const gn=c.filter(x=>x.g).length,cp=c.length-gn,pts=c.reduce((s,x)=>s+x.p,0),ult=c.slice(-5).reverse().map(x=>(x.s?'✨':'')+x.nome).join(', ');
+ if(!especies(a).size)return CAB+`📘 *${nomeVer(a,'Treinador')}*, sua Pokédex ainda está vazia.\nFica de olho no grupo: quando um Pokémon selvagem aparecer, manda o nome dele pra capturar!`;
+ const esp=especies(a).size,sh=c.filter(x=>x.s),le=new Set(c.filter(x=>x.r==='lendario').map(x=>x.n)).size;
+ const meus=capturas().filter(x=>dono0(x)===a),gn=meus.filter(x=>x.g).length,cp=meus.filter(x=>!x.g&&!x.ev).length,pts=meus.reduce((s,x)=>s+x.p,0),ev_=podeEvoluir(a),ult=c.slice(-5).reverse().map(x=>(x.s?'✨':'')+x.nome).join(', ');
  return CAB+`📘 *POKÉDEX DE ${nomeVer(a,'Treinador').toUpperCase()}*\n\n`+
   `🔢 ${esp}/${total} espécies (${(esp/total*100).toFixed(1).replace('.',',')}%)\n`+
   `🎯 ${cp} ${cp===1?'captura':'capturas'}${gn?` · 🎁 ${gn} de presente`:''} · ${pts} pts no total\n`+
   `🟣 ${le} ${le===1?'lendário':'lendários'} · ✨ ${sh.length} shiny${sh.length?' ('+[...new Set(sh.map(x=>x.nome))].join(', ')+')':''}\n\n`+
-  `🕘 Últimos: ${ult}\n\nManda *${CFG.CMD_DEX} completo* pra ver todos 📋`;};
+  (ev_.length?`♻️ Dá pra evoluir: ${ev_.slice(0,5).map(p=>p.nome).join(', ')} (manda */evoluir ${ev_[0].nome.toLowerCase()}*)\n`:'')+`🕘 Últimos: ${ult}\n\nManda *${CFG.CMD_DEX} completo* pra ver todos 📋`;};
 // v2.16: /dex completo → todas as espécies capturadas, na ordem da Pokédex (com quantas vezes e shiny)
-const textoDexCompleto=a=>{const c=doJogador(a),nm=nomeVer(a,'Treinador');
+const textoDexCompleto=a=>{const c=capturas().filter(x=>x.a===a),qt=c.filter(x=>!x.fora).length,nm=nomeVer(a,'Treinador');
  if(!c.length)return CAB+`📘 *${nm}*, sua Pokédex ainda está vazia.`;
- const por={};for(const x of c){const e=por[x.n]||(por[x.n]={n:x.n,nome:x.nome,q:0,s:0});e.q++;if(x.s)e.s++;}
- const ls=Object.values(por).sort((x,y)=>x.n-y.n).map(e=>`${String(e.n).padStart(4,'0')} ${e.nome}`+(e.q>1?` ×${e.q}`:'')+(e.s?' ✨':''));
- return CAB+`📘 *POKÉDEX COMPLETA DE ${nm.toUpperCase()}*\n${ls.length}/${lista().length} espécies · ${c.length} Pokémon\n\n`+ls.join('\n');};
+ const por={};for(const x of c){const e=por[x.n]||(por[x.n]={n:x.n,nome:x.nome,q:0,s:0});if(x.fora)continue;e.q++;if(x.s)e.s++;}
+ const ls=Object.values(por).sort((x,y)=>x.n-y.n).map(e=>`${String(e.n).padStart(4,'0')} ${e.nome}`+(e.q>1?` ×${e.q}`:e.q?'':' (evoluiu)')+(e.s?' ✨':''));
+ return CAB+`📘 *POKÉDEX COMPLETA DE ${nm.toUpperCase()}*\n${ls.length}/${lista().length} espécies · ${qt} Pokémon\n\n`+ls.join('\n');};
 // v3.66: presente não entra no ranking (v3.67: só se foi dado "valendo")
-const rankSemana=()=>{const ini=inicioSemana(),r={};
- for(const c of capturas().filter(x=>x.ts>=ini&&(!x.g||x.p>0))){const x=r[c.a]||(r[c.a]={pts:0,cap:0,sh:0});x.pts+=c.p;x.cap++;if(c.s)x.sh++;}
- return Object.entries(r).sort((a,b)=>b[1].pts-a[1].pts);};
+// empate: quem chegou primeiro nos pontos
+const rankSemana=(ini=inicioSemana(),fim=Infinity)=>{const r={};
+ for(const c of capturas().filter(x=>x.ts>=ini&&x.ts<fim&&!x.ev&&(!x.g||x.p>0))){const k=dono0(c),x=r[k]||(r[k]={pts:0,cap:0,sh:0,ult:0});x.pts+=c.p;x.cap++;x.ult=Math.max(x.ult,c.ts);if(c.s)x.sh++;}
+ return Object.entries(r).sort((a,b)=>b[1].pts-a[1].pts||a[1].ult-b[1].ult);};
 const textoTop=()=>{const top=rankSemana().slice(0,10);
  if(!top.length)return CAB+'🏆 Ninguém capturou nada nesta semana ainda. O próximo Pokémon selvagem pode ser seu!';
  const med=['🥇','🥈','🥉'];
@@ -6045,7 +6063,7 @@ const textoTop=()=>{const top=rankSemana().slice(0,10);
 // conta = o seu spawn também vale na Pokédex e no ranking · dica = pista no meio do tempo se alguém tentou e ninguém acertou (vale nos dois grupos). O automático não usa o contador de mensagens nem mexe no horário do Trubby x Malori.
 const LOJA='MALORI TCG',TRUBBY=CFG.GRUPO,KL='malori_caca_loja',LJ={DE:9,ATE:21,MAX:10,MIN_ENTRE:40,ATRASO:30};
 const horaDia=(h,mais=0)=>{const d=new Date();d.setDate(d.getDate()+mais);d.setHours(h,0,0,0);return d.getTime();};
-const loja=()=>{const o={meu:true,conta:true,dica:true,auto:false,dia:3,prox:0,ult:0,...(jget(KL)||{})};o.hist=(o.hist||[]).filter(t=>t>=horaDia(0));return o;};
+const loja=()=>{const o={meu:true,conta:true,dica:true,compra:true,campeao:true,auto:false,dia:3,prox:0,ult:0,...(jget(KL)||{})};o.hist=(o.hist||[]).filter(t=>t>=horaDia(0));return o;};
 // divide o que falta do dia pelos que faltam e sorteia dentro do primeiro pedaço
 const lojaHora=o=>{const falta=o.dia-o.hist.length,ini=Math.max(Date.now(),horaDia(LJ.DE),(o.ult||0)+LJ.MIN_ENTRE*60000),fim=horaDia(LJ.ATE);
  if(falta>0&&ini<fim)return ini+Math.random()*(fim-ini)/falta;
@@ -6129,12 +6147,12 @@ const cacar=async(motivo,f)=>{
   const anuncia=async t=>{if(tela)return send(t);const x=await W.__hidetag.mandar(NU().chatPor(CFG.GRUPO),W.__hidetag.fim(t));if(!x||x.messageSendResult!=='OK')throw 'anúncio não confirmado';};
   if(vencedor){
    const p=CFG.PTS[r]*(shiny?CFG.MULT_SHINY:1);
-   const eu=vencedor.nome,novo=!doJogador(eu).some(x=>x.n===pk.n);
+   const eu=vencedor.nome,novo=!especies(eu).has(pk.n);
    if(VALE)guardar(vencedor,pk,r,shiny,p);
-   const esp=new Set(doJogador(eu).map(x=>x.n)).size,rk=rankSemana(),pos=rk.findIndex(x=>x[0]===eu)+1;
+   const esp=especies(eu).size,qt=doJogador(eu).filter(x=>x.n===pk.n).length,rk=rankSemana(),pos=rk.findIndex(x=>x[0]===eu)+1;
    const txt=CAB+`🎉 *${nomeVer(eu)} CAPTUROU ${shiny?'UM ✨'+pk.nome.toUpperCase()+' SHINY✨':'o '+pk.nome.toUpperCase()}!*\n`+
     (VALE?`${ICO_RAR[r]} ${NOME_RAR[r]} · +${p} ${p===1?'pt':'pts'}`+(novo?'\n🆕 Novo na Pokédex!':'')+
-    `\n📘 Pokédex: ${esp}/${lista().length}`+(pos?`\n🏅 ${pos}º no ranking da semana (${rk[pos-1][1].pts} ${rk[pos-1][1].pts===1?'pt':'pts'})`:'')+`\n\nManda *${CFG.CMD_DEX}* pra ver sua coleção e *${CFG.CMD_TOP2}* pro ranking 🏆`:
+    `\n📘 Pokédex: ${esp}/${lista().length}`+(pos?`\n🏅 ${pos}º no ranking da semana (${rk[pos-1][1].pts} ${rk[pos-1][1].pts===1?'pt':'pts'})`:'')+(qt>=3&&evolucoes(pk).length?`\n♻️ Já são ${qt} ${pk.nome}: manda */evoluir ${pk.nome.toLowerCase()}*`:'')+`\n\nManda *${CFG.CMD_DEX}* pra ver sua coleção e *${CFG.CMD_TOP2}* pro ranking 🏆`:
     `${ICO_RAR[r]} ${NOME_RAR[r]}\n_(rodada de teste: não conta na Pokédex)_`);
    let ok=false;
    const rev=revelaP&&await revelaP;
@@ -6178,17 +6196,94 @@ const prepararPresente=({quem,j,pk,grupo,conta})=>{if(!dados())throw 'O WhatsApp
 const presentear=async(j,f,grupo)=>{if(C.on)throw 'Tem um Pokémon solto agora. Tenta de novo quando a caçada acabar.';
  C.on=true;let tela=false;const G0=CFG.GRUPO;
  try{tela=await NU().esperar('caca',4,{timeout:90000});if(!tela)throw 'Não entreguei: a tela ficou ocupada ou está tudo pausado. Tenta de novo daqui a pouco.';
-  const s=sortear(f),pk=s.pk,r=s.r,shiny=!!f.shiny,novo=!doJogador(j.nome).some(x=>x.n===pk.n);
+  const s=sortear(f),pk=s.pk,r=s.r,shiny=!!f.shiny,novo=!especies(j.nome).has(pk.n),mo=f.motivo||{};
   const p=f.conta?CFG.PTS[r]*(shiny?CFG.MULT_SHINY:1):0;guardar(j,pk,r,shiny,p,true);ev('PRESENTE · '+pk.nome+(shiny?' shiny':'')+' pra '+j.nome);
-  const esp=new Set(doJogador(j.nome).map(x=>x.n)).size,txt=CAB+`🎁 *${nomeVer(j.nome)} GANHOU ${shiny?'UM ✨'+pk.nome.toUpperCase()+' SHINY✨':'UM '+pk.nome.toUpperCase()}!*\nPresente da malori TCG 💚\n${ICO_RAR[r]} ${NOME_RAR[r]}`+(p?` · +${p} ${p===1?'pt':'pts'} no ranking`:'')+(novo?'\n🆕 Novo na Pokédex!':'')+`\n📘 Pokédex: ${esp}/${lista().length}\n\nManda *${CFG.CMD_DEX}* pra ver sua coleção`;
+  const esp=especies(j.nome).size,txt=CAB+(mo.antes||'')+`🎁 *${nomeVer(j.nome)} GANHOU ${shiny?'UM ✨'+pk.nome.toUpperCase()+' SHINY✨':'UM '+pk.nome.toUpperCase()}!*\n${mo.linha||'Presente da malori TCG 💚'}\n${ICO_RAR[r]} ${NOME_RAR[r]}`+(p?` · +${p} ${p===1?'pt':'pts'} no ranking`:'')+(novo?'\n🆕 Novo na Pokédex!':'')+`\n📘 Pokédex: ${esp}/${lista().length}\n\nManda *${CFG.CMD_DEX}* pra ver sua coleção`+(mo.fim||'');
   CFG.GRUPO=grupo;let como='com foto';
-  try{const img=await montar({pk,r,shiny},true,'PRESENTE!');if(!await abrir())throw 'nao abriu o grupo';await sendFoto(img,txt);}
+  try{const img=await montar({pk,r,shiny},true,mo.titulo||'PRESENTE!');if(!await abrir())throw 'nao abriu o grupo';await sendFoto(img,txt);}
   catch(e){ev('foto do presente falhou: '+e);como='sem foto';const ch=NU().chatPor(grupo);
    try{const x=await W.__hidetag.mandar(ch,W.__hidetag.fim(txt));if(!x||x.messageSendResult!=='OK')throw 'não confirmado';}catch(e2){return `⚠️ ${pk.nome} guardado na Pokédex de ${j.nome}, mas o aviso não saiu no ${grupo}.`;}}
   return `🎁 ${pk.nome}${shiny?' ✨shiny':''} entregue pra ${j.nome} no ${grupo} (${como}${p?`, +${p} no ranking`:''}).`;
  }finally{CFG.GRUPO=G0;if(tela)soltar();C.on=false;}};
+// ---------- v3.68: evoluir ----------
+const evolucoes=pk=>pk?String(pk.para||'').split('/').map(x=>x.trim()).filter(Boolean).map(n=>lista().find(p=>p.nome===n)).filter(Boolean):[];
+const podeEvoluir=a=>{const q={};for(const x of doJogador(a))q[x.n]=(q[x.n]||0)+1;return lista().filter(p=>q[p.n]>=3&&evolucoes(p).length);};
+const pkExato=k=>{k=norm(k).replace(/[^a-z0-9]/g,'');return k?lista().find(p=>(p.aceita||[]).includes(k)):null;};
+const evoluir=(eu,arg)=>{const tk=arg.split(/\s+/).filter(Boolean);
+ if(!tk.length){const l=podeEvoluir(eu.nome);return l.length?`♻️ *${nomeVer(eu.nome)}*, dá pra evoluir: ${l.slice(0,10).map(p=>p.nome).join(', ')}.\nManda */evoluir ${l[0].nome.toLowerCase()}*.`:`♻️ *${nomeVer(eu.nome)}*, junta 3 Pokémon iguais e manda */evoluir* com o nome dele. Os 3 viram a evolução!`;}
+ let pk=null,resto='';for(let k=tk.length;k>=1&&!pk;k--){pk=pkExato(tk.slice(0,k).join(''));if(pk)resto=tk.slice(k).join('');}
+ if(!pk)pk=achaPk(tk.join(''));if(!pk)return `Não achei o Pokémon "${arg}". Confere o nome?`;
+ const ev_=evolucoes(pk);if(!ev_.length)return `*${pk.nome}* não tem evolução.`;
+ const tem=doJogador(eu.nome).filter(x=>x.n===pk.n);if(tem.length<3)return `*${nomeVer(eu.nome)}*, você tem ${tem.length} ${pk.nome}. Precisa de 3 pra evoluir.`;
+ let novo=rnd(ev_);if(resto){novo=ev_.find(p=>(p.aceita||[]).some(a=>a.startsWith(resto)));if(!novo)return `*${pk.nome}* evolui pra ${ev_.map(p=>p.nome).join(', ')}. Escolhe um desses, ou manda só */evoluir ${pk.nome.toLowerCase()}* que eu sorteio.`;}
+ // gasta primeiro os que não são shiny e têm IV menor; a evolução fica com o melhor IV dos três
+ const usa=tem.sort((a,b)=>(a.s?1:0)-(b.s?1:0)||ivPct(a.iv)-ivPct(b.iv)).slice(0,3),l=capturas();for(const u of usa){const x=l.find(y=>y.ts===u.ts&&y.n===u.n&&y.a===u.a&&!y.fora);if(x)x.fora=true;}jset(CAP,l);
+ const shiny=usa.some(x=>x.s),r=rar(novo),inedito=!especies(eu.nome).has(novo.n);guardar(eu,novo,r,shiny,0,false,{ev:true,iv:usa.map(x=>x.iv).sort((a,b)=>ivPct(b)-ivPct(a))[0]});ev('EVOLUÇÃO · '+eu.nome+' · '+pk.nome+' > '+novo.nome);
+ return `♻️ *${nomeVer(eu.nome)} evoluiu 3 ${pk.nome} em ${shiny?'✨':''}${novo.nome.toUpperCase()}${shiny?' SHINY✨':''}!*\n${ICO_RAR[r]} ${NOME_RAR[r]}`+(inedito?'\n🆕 Novo na Pokédex!':'')+`\n📘 Pokédex: ${especies(eu.nome).size}/${lista().length}`;};
+
+// ---------- v3.68: trocar ----------
+const KT='malori_caca_trocas',MIN_TROCA=30,mesmaPessoa=(a,b)=>a.nome===b.nome||(a.ids||[]).some(i=>(b.ids||[]).includes(i));
+const trocas=()=>(jget(KT)||[]).filter(o=>o.ate>Date.now());
+const lePkTroca=t=>{const tk=t.split(/\s+/).filter(Boolean),shiny=tk.some(x=>x==='shiny'||x==='brilhante'),q=tk.filter(x=>!/^(shiny|brilhante|um|uma|o|a|meu|minha|seu|sua)$/.test(x)).join(' '),pk=pkExato(q)||achaPk(q);return pk?{n:pk.n,nome:pk.nome,shiny}:null;};
+const nomeItem=i=>(i.shiny?'✨':'')+i.nome+(i.shiny?' shiny':'');
+// qual exemplar vai: o comum antes do shiny. Shiny só se escrever "shiny"
+const exemplar=(nome,i)=>{const l=doJogador(nome).filter(x=>x.n===i.n),x=l.find(x=>!!x.s===!!i.shiny);return x?{x}:{erro:!l.length?'não tem '+nomeItem(i):i.shiny?`tem ${i.nome}, mas não é shiny`:`só tem ${i.nome} ✨shiny (pra trocar, escreve "${i.nome.toLowerCase()} shiny")`};};
+const passa=(l,x,pra)=>{const y=l.find(y=>y.ts===x.ts&&y.n===x.n&&y.a===x.a&&!!y.s===!!x.s&&!y.fora);if(!y)throw 'esse Pokémon não está mais lá';if(!y.oa){y.oa=y.a;y.ou=y.u||[];}y.a=pra.nome;y.u=pra.ids||[];if(pra.ap)y.ap=pra.ap;else delete y.ap;return y;};
+const USO_TROCA='🔁 Pra trocar, responde a mensagem da pessoa com */trocar caterpie por pikachu* (o que você dá *por* o que você quer).\nSem responder ninguém, a proposta fica aberta pra quem tiver.';
+const trocar=(eu,arg,alvo,g)=>{const p=arg.split(/\s+por\s+/);if(p.length!==2||!p[0].trim()||!p[1].trim())return USO_TROCA;const da=lePkTroca(p[0]),quer=lePkTroca(p[1]);
+ if(!da||!quer)return `Não achei o Pokémon "${(da?p[1]:p[0]).trim()}". Confere o nome?`;if(alvo&&mesmaPessoa(alvo,eu))return 'Não dá pra trocar com você mesmo 😅';
+ const a=exemplar(eu.nome,da);if(a.erro)return `*${nomeVer(eu.nome)}*, você ${a.erro}.`;if(alvo){const b=exemplar(alvo.nome,quer);if(b.erro)return `*${nomeVer(alvo.nome)}* ${b.erro}.`;}
+ jset(KT,[...trocas().filter(o=>!mesmaPessoa(o.de,eu)),{de:eu,pra:alvo||null,da,quer,g,ate:Date.now()+MIN_TROCA*60000}]);ev('TROCA proposta · '+eu.nome+' · '+da.nome+' por '+quer.nome+(alvo?' · '+alvo.nome:' · aberta'));
+ return `🔁 *TROCA NA MESA*\n*${nomeVer(eu.nome)}* dá *${nomeItem(da)}* e quer *${nomeItem(quer)}*.\n\n`+(alvo?`*${nomeVer(alvo.nome)}*, manda */aceito* pra fechar ou */recuso*.`:'Quem tiver e topar, manda */aceito*.')+`\n_Vale por ${MIN_TROCA} minutos._`;};
+const responderTroca=(eu,sim,arg,g)=>{const vale=trocas().filter(o=>o.g===g),meus=vale.filter(o=>o.pra&&mesmaPessoa(o.pra,eu)),abertas=vale.filter(o=>!o.pra&&!mesmaPessoa(o.de,eu)),tira=o=>jset(KT,trocas().filter(x=>!mesmaPessoa(x.de,o.de)));
+ const bate=l=>arg?l.filter(o=>limpa(norm(o.de.nome+' '+nomeVer(o.de.nome))).includes(limpa(arg))):l;
+ if(!sim){const o=bate(meus).pop()||(!arg&&vale.find(o=>mesmaPessoa(o.de,eu)));if(!o)return '';tira(o);return `❌ Troca de ${nomeItem(o.da)} por ${nomeItem(o.quer)} cancelada.`;}
+ const o=bate(meus).pop()||bate(abertas).filter(o=>exemplar(eu.nome,o.quer).x).pop();if(!o)return abertas.length?`*${nomeVer(eu.nome)}*, você não tem o que estão pedindo na troca aberta.`:'Não tem troca esperando você agora.';
+ const a=exemplar(o.de.nome,o.da),b=exemplar(eu.nome,o.quer);if(a.erro||b.erro){if(a.erro)tira(o);return a.erro?`*${nomeVer(o.de.nome)}* ${a.erro}. Troca cancelada.`:`*${nomeVer(eu.nome)}*, você ${b.erro}.`;}
+ const nA=!especies(eu.nome).has(o.da.n),nB=!especies(o.de.nome).has(o.quer.n),l=capturas(),x=passa(l,a.x,eu),y=passa(l,b.x,o.de);jset(CAP,l);tira(o);
+ const f=jget(FILA)||[];for(const z of [x,y])f.push({autor:z.a,pts:0,pk:`CAÇA · ${z.nome} · ${NOME_RAR[z.r]} · ${z.s?'sim':'não'} · iv ${z.iv.join('-')} troca`,ts:Date.now()});jset(FILA,f);ev('TROCA fechada · '+o.de.nome+' '+o.da.nome+' x '+eu.nome+' '+o.quer.nome);
+ return `🤝 *TROCA FECHADA!*\n*${nomeVer(eu.nome)}* recebeu *${nomeItem(o.da)}*${nA?' 🆕':''}\n*${nomeVer(o.de.nome)}* recebeu *${nomeItem(o.quer)}*${nB?' 🆕':''}`;};
+const RG=/^\/(trocar|aceito|aceitar|recuso|recusar|evoluir)(\s|$)/;
+const jogoCmd=async(m,ch,g,t)=>{const eu=quemMandou(m),C_=W.require('WAWebCollections'),c=soCmd(t),arg=t.replace(/^\S+\s*/,'').replace(/@\S+/g,' ').replace(/\s+/g,' ').trim();let r;
+ if(eu.nome==='Alguém')r='Não consegui ver quem você é. Tenta de novo daqui a pouco.';
+ else if(c==='/evoluir')r=evoluir(eu,arg);
+ else if(c==='/trocar'){let alvo=null;const marc=(m.mentionedJidList||[]).filter(Boolean),q=m.quotedStanzaID&&ch.msgs.getModelsArray().find(x=>String(x.id&&x.id.id)===String(m.quotedStanzaID)),eus=new Set(NU().meusIds?NU().meusIds():[]);let w=marc[0];
+  if(marc.length>1)r='Marca só uma pessoa por troca.';
+  else{if(!w&&m.quotedStanzaID){const corpo=String((q&&(q.body||q.caption))||(m.quotedMsg&&(m.quotedMsg.body||m.quotedMsg.caption))||'');if(corpo.includes('🤖'))r='Responde a mensagem da *pessoa*, não a minha 😉\n\n'+USO_TROCA;else w=m.quotedParticipant||(q&&q.author);}
+   if(!r&&w){const k=C_.Contact.get(w)||{};alvo=k.isMe||eus.has(soNum(w.user))||(q&&q.id.fromMe&&!marc.length)?{nome:localStorage.malori_caca_eu||'Gabriel',ids:[],ap:''}:jogador(nomeContato(k,w),k,w);}
+   if(!r)r=alvo&&alvo.nome==='Alguém'?'Não consegui ver quem é a pessoa. Tenta marcando com @.':trocar(eu,arg,alvo,g);}}
+ else r=responderTroca(eu,c.startsWith('/aceit'),arg,g);
+ if(r)await W.__hidetag.responder(ch.id._serialized,x=>String(x.id.id)===String(m.id.id),CAB+r);};
+
+// ---------- v3.68, em teste no Trubby: Pokémon por compra e campeão da semana (das 9h às 21h) ----------
+const PREMIO={GRUPO:TRUBBY,DE:9,ATE:21,FAIXAS:[[500,'lendario'],[150,'raro'],[50,'incomum'],[0,'comum']],MAX:4},KP='malori_caca_compras',KW='malori_caca_campeao';
+const avisaDono=t=>NU().pvMod('🤖 '+t).catch(()=>{});
+// participante do grupo com esse número (compara DDD + 8 últimos, por causa do 9 na frente)
+const noGrupoPor=(zap,g)=>{const k=x=>{const d=soNum(x).replace(/^55(?=\d{10,11}$)/,'');return d.length>=10?d.slice(0,2)+d.slice(-8):'';},z=k(zap),ch=NU().chatPor(g),P=ch&&ch.groupMetadata&&ch.groupMetadata.participants,C_=W.require('WAWebCollections');if(!z)return null;
+ for(const p of P&&P.getModelsArray?P.getModelsArray():[]){const c=C_.Contact.get(p.id)||{};if(idsDe(c,p.id).some(i=>i[0]!=='l'&&k(i)===z))return jogador(nomeContato(c,p.id),c,p.id);}return null;};
+let ultCompra=0,ultCampeao=0;
+const comprasTick=async()=>{if(!loja().compra||Date.now()-ultCompra<10*60000||!W.__leilao||!W.__leilao.cacaCompras)return;ultCompra=Date.now();
+ const l=await W.__leilao.cacaCompras();if(!l.length)return;let o=jget(KP);
+ if(!o||!o.ini){o={ini:Date.now(),v:{},p:{}};for(const x of l)o.v[x.k]=1;jset(KP,o);ev('Pokémon por compra ligado: '+l.length+' compras antigas ficam de fora');return;} // o que já estava pago não ganha
+ const dia0=new Date(o.ini).setHours(0,0,0,0),novos=l.filter(x=>!o.v[x.k]&&x.ts>=dia0&&x.ts<Date.now()+864e5),prontos=novos.filter(x=>o.p[x.k]===x.total); // espera o total parar de mudar entre duas leituras
+ o.p={};for(const x of novos)o.p[x.k]=x.total;jset(KP,o);if(!prontos.length)return;
+ if(prontos.length>PREMIO.MAX){for(const x of prontos)o.v[x.k]=1;jset(KP,o);await avisaDono(`⚠️ Pokémon por compra: apareceram ${prontos.length} compras pagas de uma vez, então não dei nenhum sozinho. Se quiser dar: /darpkm raro pra fulano`);return;}
+ const pago=(k,v)=>{const q=jget(KP);if(v)q.v[k]=1;else delete q.v[k];jset(KP,q);}; // marca antes: se a página recarregar no meio, não dá duas vezes
+ for(const x of prontos){const j=noGrupoPor(await W.__leilao.cacaZap(x.cli),PREMIO.GRUPO);pago(x.k,true);if(j){const r=PREMIO.FAIXAS.find(f=>x.total>=f[0])[1];let res;
+   try{res=await presentear(j,{r,motivo:{titulo:'COMPROU, GANHOU!',linha:'Valeu pela compra na malori TCG! 💚'}},PREMIO.GRUPO);}catch(e){pago(x.k,false);throw e;}await avisaDono('🛒 Compra de '+x.cli+': '+res);} // tela ocupada: o presentear recusa antes de entregar e a próxima leitura tenta de novo
+  else ev('compra de '+x.cli+': não está no '+PREMIO.GRUPO+', sem Pokémon');}};
+// segunda (ou terça, se o PC ficou desligado): pódio da semana que acabou
+const campeaoTick=async()=>{const d=new Date().getDay();if(!loja().campeao||(d!==1&&d!==2)||Date.now()-ultCampeao<10*60000)return;const fim=inicioSemana(),x=new Date(fim);x.setDate(x.getDate()-7);const ini=x.getTime(),sem=String(ini);if(localStorage[KW]===sem)return;ultCampeao=Date.now();
+ const rk=rankSemana(ini,fim);if(!rk.length){localStorage[KW]=sem;return;}
+ const nome=rk[0][0],c=capturas().filter(c=>dono0(c)===nome).pop()||{},dt=t=>new Date(t).toLocaleDateString('pt-BR',{day:'2-digit',month:'2-digit'});
+ localStorage[KW]=sem;let res;try{res=await presentear({nome,ids:(c.oa?c.ou:c.u)||[],ap:c.oa?'':c.ap||''},{r:'raro',motivo:{titulo:'CAMPEÃO!',linha:'Prêmio do campeão da semana 🏆',antes:`🏆 *CAMPEÃO DA SEMANA* (${dt(ini)} a ${dt(fim-1)})\n\n`+rk.slice(0,3).map(([n,v],i)=>`${['🥇','🥈','🥉'][i]} ${nomeVer(n)} · *${v.pts} ${v.pts===1?'pt':'pts'}*`).join('\n')+'\n\n',fim:'\n\nO ranking zerou e a semana nova já começou 🔥'}},PREMIO.GRUPO);}catch(e){delete localStorage[KW];throw e;}
+ await avisaDono('🏆 Campeão da semana: '+res);};
+let premiando=false;
+setInterval(async()=>{const n=NU(),h=new Date().getHours();if(premiando||C.on||!dados()||n.pausado()||n.parado('caca')||n.leilaoRodando()||h<PREMIO.DE||h>=PREMIO.ATE||!document.querySelector('#pane-side'))return;premiando=true;
+ try{await campeaoTick();if(!C.on)await comprasTick();}catch(e){ev('prêmio: '+e);}finally{premiando=false;}},30000);
+
 const NIV=['HP','Atq','Def','AtqE','DefE','Vel'];
-const textoIV=q=>{let c=capturas(),tit='MELHORES IVs';if(q){const k=limpa(norm(q)),ns=[...new Set(c.filter(x=>[x.a,x.ap].some(n=>n&&limpa(norm(n)).includes(k))).map(x=>x.a))];
+const textoIV=q=>{let c=capturas().filter(x=>!x.fora),tit='MELHORES IVs';if(q){const k=limpa(norm(q)),ns=[...new Set(c.filter(x=>[x.a,x.ap].some(n=>n&&limpa(norm(n)).includes(k))).map(x=>x.a))];
   if(!ns.length)return 'Ninguém com "'+q+'" na Pokédex.';if(ns.length>1)return 'Achei mais de um: '+ns.join(', ')+'. Escreve um pedaço maior do nome.';c=c.filter(x=>x.a===ns[0]);tit='IVs DE '+ns[0].toUpperCase();}
  if(!c.length)return 'Ninguém capturou nada ainda.';const l=c.slice().sort((a,b)=>ivPct(b.iv)-ivPct(a.iv)),n=q?40:15;
  return `🧬 *${tit}* _(só você vê)_\n${NIV.join(' / ')}\n\n`+l.slice(0,n).map(x=>`${x.s?'✨':''}${x.nome} · *${ivPct(x.iv)}%* · ${x.iv.join('/')}${q?'':' · '+x.a}`).join('\n')+(l.length>n?`\n... e mais ${l.length-n}`:'');};
@@ -6331,9 +6426,10 @@ const lerCmds=async()=>{const n=NU();if(respondendo||(C.on&&!C.esperando)||!dado
  const vistos=jget(KC)||[],de=Math.max(boot-180000,Date.now()-600000);
  for(const g of [null,LOJA,TRUBBY]){if(g===LOJA&&n.leilaoRodando())continue;const ch=g?n.chatPor(g):n.selfChat();if(!ch||!ch.msgs)continue;
   const m=ch.msgs.getModelsArray().find(m=>{if(!m.id||m.type!=='chat'||m.t*1000<de)return false;const id=String(m.id.id),t=norm(m.body).trim();
-   if(!(g&&RC.test(t))&&!(m.id.fromMe&&(g?[CFG.CMD_FORCAR,CFG.CMD_DAR]:CMDS_DONO).includes(soCmd(t))))return false;return !vistos.includes(id)&&!done.has(id)&&![...done].some(d=>d.includes(id));});
+   if(!(g&&(RC.test(t)||RG.test(t)))&&!(m.id.fromMe&&(g?[CFG.CMD_FORCAR,CFG.CMD_DAR]:CMDS_DONO).includes(soCmd(t))))return false;return !vistos.includes(id)&&!done.has(id)&&![...done].some(d=>d.includes(id));});
   if(!m)continue;respondendo=true;try{vistos.push(String(m.id.id));jset(KC,vistos.slice(-200)); // marca antes: se falhar, não repete
-   const t=norm(m.body).trim();if(!RC.test(t)){ev('comando do dono: '+t+(g?' ('+g+')':''));if(g&&soCmd(t)===CFG.CMD_DAR)await darNoGrupo(m,ch,g,t);else await admin({txt:m.body,grupo:g});return;}
+   const t=norm(m.body).trim();if(g&&RG.test(t)){await jogoCmd(m,ch,g,t);ev(g+': '+soCmd(t)+' respondido');return;}
+   if(!RC.test(t)){ev('comando do dono: '+t+(g?' ('+g+')':''));if(g&&soCmd(t)===CFG.CMD_DAR)await darNoGrupo(m,ch,g,t);else await admin({txt:m.body,grupo:g});return;}
    const quem=quemMandou(m).nome,k=g+'|'+(t.startsWith('/dex')?t+'|'+quem:KD_LIGADO?t:'rank');if(Date.now()-(ultCmd[k]||0)<60000)return;ultCmd[k]=Date.now();
    const K=W.__kdpkm,semCab=x=>String(x).replace(/^🤖 _Mensagem automática da malori TCG_\s*/,'');
    const txt=t.startsWith('/dex')?(t==='/dex'?textoDex(quem):textoDexCompleto(quem)):t==='/topcaca'||!K?textoTop():CAB+semCab(K.textoRank())+'\n\n'+semCab(textoTop());
