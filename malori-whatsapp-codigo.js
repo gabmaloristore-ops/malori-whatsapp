@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         malori TCG · WhatsApp (tudo num script só)
 // @namespace    malori-tcg
-// @version      3.81
+// @version      3.82
 // @description  Todos os scripts do WhatsApp da malori TCG num arquivo só: Núcleo (um por vez, /pausa, /status, /cmd), spoiler + Pix/envio + dados de envio, ajuste Pix/frete, lista de clientes, status na planilha, leilão automático, oferta do dia no grupo (19h), Caça Pokémon.
 // @match        https://web.whatsapp.com/*
 // @grant        GM_xmlhttpRequest
@@ -25,6 +25,7 @@
 // v2.76 (09/12/2026): abrir conversa — se a busca pelo nome inteiro não acha (emoji, "/" no nome, ex.: "🌊 Mar de Cartas/Grifo Geek", "VIT STORE TCG 💎🔥"), busca pelo pedaço de texto do nome e confere pelo título.
 // v2.75 (09/12/2026): atualização sem o Tampermonkey checar — o script instalado vira um carregador (v3.0) que puxa este arquivo (malori-whatsapp-codigo.js) por @require; com "Recursos externos → Intervalo de atualizações: Sempre" no Tampermonkey, a versão nova entra na próxima recarga.
 // v2.74 (09/12/2026): divulgação — no dia da live, a live passa na frente do leilão; VIT, PJ (2 posts/dia) e Biludo (até 5) recebem live E o outro tema no mesmo dia.
+// v3.82 (28/12/2026): /parceiro respondendo a mensagem do convite (link ou cartão): entra no grupo e já cadastra. Fora do seu chat, o comando é apagado da conversa.
 // v3.81 (28/12/2026): /parceiro adiciona grupo parceiro na divulgação, escrito no seu chat (/parceiro nome do grupo) ou dentro do próprio grupo. Sem dizer o que divulgar, só nosso grupo e leilão. /parceiro tira desfaz.
 // v3.80 (28/12/2026): /rocket e /jenny acham os anúncios de 48 h mesmo com o WhatsApp recém-aberto (antes liam só o pedaço mais novo da conversa).
 // v3.79 (28/12/2026): /rocket e /jenny fora apagam a mensagem respondida e os anúncios da pessoa das últimas 48 h antes de remover; /jenny apaga o anúncio e adverte. Ao abrir, o script lê também o que passou no grupo enquanto estava fechado.
@@ -208,7 +209,7 @@ const __corpo=function(){
 
 const U=typeof unsafeWindow!=='undefined'?unsafeWindow:window;
 if(U.__maloriTudo)return;
-const TUDO=U.__maloriTudo={versao:((U.__maloriCarregador||{}).codigo)||'3.81',partes:{}};
+const TUDO=U.__maloriTudo={versao:((U.__maloriCarregador||{}).codigo)||'3.82',partes:{}};
 const KD_LIGADO=false; // v3.65: jogo /kdpkm desligado a pedido do Gabriel; true traz tudo de volta (jogo, menu, comandos e textos)
 const parte=(nome,fn)=>{try{fn();TUDO.partes[nome]='ok';}catch(e){TUDO.partes[nome]='ERRO: '+e;try{console.error('[malori] parte '+nome+' falhou',e);}catch(x){}}};
 // v2.13: nome que aparece no GRUPO = só o primeiro nome ("Bruna trubby 0770 Ramos" → "Bruna"; "~ João" → "João"; só número → reserva)
@@ -633,6 +634,7 @@ N.textoCmds=()=>['🤖 *Comandos dos scripts*','',
  '• /divulga vit ok · libera só esse grupo · /divulga vit cancelar · tira esse grupo hoje',
  '• /parceiros · lista os grupos parceiros, o que cada um libera e como está hoje',
  '• /parceiro nome do grupo · adiciona o grupo na divulgação (só nosso grupo e leilão) · /parceiro nome do grupo: leilao live · escolhe o que divulgar (grupo, leilao, live, lacrado, tudo)',
+ '• /parceiro respondendo o convite de um grupo · entra no grupo e já adiciona (aqui no seu chat ninguém vê; em outra conversa eu apago o comando, mas fica o "mensagem apagada") · /parceiro link do convite · faz o mesmo aqui',
  '   (dentro do grupo: /parceiro ou /parceiro tudo; a resposta vem só aqui) · /parceiro tira nome do grupo · tira o que você adicionou por comando',
  '• /divulga tudo agora · manda pra todos os parceiros que faltam hoje, 1 por minuto',
  '• /divulga refazer · refaz o plano de hoje dos grupos que ainda não receberam (ex.: agora tem leilão)',
@@ -3075,10 +3077,11 @@ L.divCmdTick = async () => {
   return resp(`✅ ${TEMA_ICO[tema]} ${TEMA_NOME[tema]} no ${p.t} ${hh === null || hh < 0 ? 'agora (no próximo ciclo)' : 'às ' + hm(t)}. Não precisa de /divulga ok.` + (regras.length ? '\n⚠️ Passando por cima: ' + regras.join('; ') + '.' : '') + (W.__nucleo && W.__nucleo.parado && W.__nucleo.parado('divulga') ? '\n⏸️ A divulgação está pausada: só sai depois do /volta divulga.' : '')); };
 // ===== v3.81 (28/12/2026): /parceiro adiciona grupo na divulgação =====
 // No seu chat: /parceiro nome do grupo · /parceiro nome do grupo: leilao live · /parceiro tira nome do grupo
-// Dentro do grupo (só mensagem SUA): /parceiro · /parceiro tudo · /parceiro tira. No grupo o script não escreve nada: a resposta vai pro seu chat.
+// v3.82: respondendo a mensagem que tem o convite (link ou cartão), em qualquer conversa: entra no grupo e cadastra. No seu chat também vale /parceiro link.
+// Dentro do grupo (só mensagem SUA): /parceiro · /parceiro tudo · /parceiro tira. O script não escreve nada fora do seu chat, e apaga o comando de lá.
 // Sem dizer o que divulgar = nosso grupo e leilão (Gabriel, 28/12/2026). Regras: 1 post por dia, 10h–21h30, todo dia.
 // Ficam em localStorage.malori_parc_extras [{t, k, pode}], ligados pelo código do grupo (malori_parc_ids), e cada mudança vai pra planilha (linha "Parceiro;").
-const PARC_EXTRA = 'malori_parc_extras', PARC_VISTOS = 'malori_parc_cmds', PARC_JANELA = 12 * 3600000;
+const PARC_EXTRA = 'malori_parc_extras', PARC_VISTOS = 'malori_parc_cmds', PARC_JANELA = 12 * 3600000, PARC_PEND = 'malori_parc_pend';
 for (const x of jL(PARC_EXTRA, [])) if (x && x.t && !PARCEIROS.some(p => p.t === x.t)) PARCEIROS.push({ ...x, extra: true });
 const parcSalva = () => { localStorage[PARC_EXTRA] = JSON.stringify(PARCEIROS.filter(p => p.extra).map(({ t, k, pode }) => ({ t, k, pode }))); };
 const parcLibera = p => TEMAS.filter(t => (p.pode || '').includes(LETRA[t])).map(t => TEMA_ICO[t] + ' ' + TEMA_NOME[t].toLowerCase()).join(' · ');
@@ -3117,7 +3120,7 @@ L.parcComando = (txt, g) => {
   if (g) { if (mT && !mT[2]) { const ids = jL(PARC_IDS, {}), p = PARCEIROS.find(p => ids[p.t] && ids[p.t].id === g.id); return p ? L.parcTira(p) : `ℹ️ *${g.nome}* não está nos parceiros.`; }
     const pode = parcTemas(s); return pode === null ? `⚠️ Não entendi "${s}" no *${g.nome}*, então não adicionei. Lá dentro é só /parceiro, ou /parceiro com o que divulgar: grupo, leilao, live, lacrado ou tudo.` : L.parcAdd(g, pode); }
   if (mT) { if (!mT[2]) return '⚠️ Faltou o nome do grupo.' + PARC_AJ; const ids = jL(PARC_IDS, {}), a = parcAcha(mT[2], PARCEIROS.map(p => ({ p, nome: (ids[p.t] || {}).nome || p.t })));
-    const b = a.length ? a : parcAcha(mT[2], PARCEIROS.map(p => ({ p, nome: p.t }))); return b.length === 1 ? L.parcTira(b[0].p) : b.length ? varios(b) : `⚠️ Não achei parceiro com "${mT[2]}". Manda /parceiros pra ver a lista.`; }
+    const b = a.length ? a : parcAcha(mT[2], PARCEIROS.map(p => ({ p, nome: p.t }))); return b.length === 1 ? L.parcTira(b[0].p) : b.length ? varios(b) : parcTiraPend(mT[2]) || `⚠️ Não achei parceiro com "${mT[2]}". Manda /parceiros pra ver a lista.`; }
   const gs = L.gruposWA().filter(x => !x.saiu && !grupoMeu({}, x.nome)); if (!gs.length) throw 'o WhatsApp ainda não carregou os grupos';
   let pode = '', a = parcAcha(s, gs), q = s;
   if (a.length !== 1) { // o que divulgar vem no fim, com ou sem ":" (o nome do grupo também pode ter "leilão", por isso o nome inteiro é tentado antes)
@@ -3125,22 +3128,73 @@ L.parcComando = (txt, g) => {
     if (pd) { q = s.slice(0, i).trim(); pode = pd; a = parcAcha(q, gs); }
     else { const ws = s.split(' '); for (let n = ws.length - 1; n > 0; n--) { const t = parcTemas(ws.slice(n).join(' ')); if (t === null) break; const b = parcAcha(ws.slice(0, n).join(' '), gs); if (t && b.length) { q = ws.slice(0, n).join(' '); pode = t; a = b; if (b.length === 1) break; } } } }
   return a.length === 1 ? L.parcAdd(a[0], pode) : (a.length ? varios(a) : `⚠️ Não achei nenhum grupo seu com "${q}" no nome.`) + PARC_AJ; };
+// ---- convite de grupo ----
+const RE_CONV = /chat\.whatsapp\.com\/(?:invite\/)?([A-Za-z0-9]{16,40})/g, wid = x => String((x && (x._serialized || x.$1)) || x || '');
+const comPrazo = (p, ms, erro) => { let t; return Promise.race([p, new Promise((_, no) => { t = setTimeout(() => no(erro), ms); })]).finally(() => clearTimeout(t)); };
+// função de um módulo do WhatsApp; alguns só carregam quando a tela que usa eles abre, então pede pra carregar
+const parcMod = async (nome, fn, tela) => { const le = () => { try { const m = U.require(nome); return m && typeof m[fn] === 'function' ? m : null; } catch (e) { return null; } };
+  const m = le(); if (m || !tela) return m; try { let B = U.require('Bootloader'); if (B && !B.loadModules) B = B.default; await comPrazo(new Promise(ok => B.loadModules([tela], ok, 'malori')), 20000, 'demorou'); } catch (e) {} return le(); };
+// convite dentro da mensagem respondida (ou no texto do comando): {link: [códigos]} ou {cartao: {...}}
+const parcConvite = (m, ch) => { const q = (m.quotedStanzaID && ch.msgs.getModelsArray().find(x => String((x.id && x.id.id) || '') === String(m.quotedStanzaID))) || m.quotedMsg || null, cs = [q, m.quotedMsg].filter(Boolean);
+  const c = cs.find(x => x.type === 'groups_v4_invite' && x.inviteCode); if (c) return { cartao: { cod: c.inviteCode, exp: c.inviteCodeExp, gid: wid(c.inviteGrp), nome: String(c.inviteGrpName || '').trim(), de: wid((q && (q.author || (q.id && q.id.participant))) || m.quotedParticipant || (q && q.from)) } };
+  const t = [m.body, ...cs.flatMap(x => [x.body, x.caption, x.matchedText, x.canonicalUrl])].filter(x => typeof x === 'string').join('\n'); return { link: [...new Set([...t.matchAll(RE_CONV)].map(x => x[1]))] }; };
+const parcNoGrupo = id => L.gruposWA().find(g => g.id === id && !g.saiu);
+const parcPendGuarda = (id, nome, pode) => { const o = jL(PARC_PEND, {}); o[id] = { nome, pode, ts: Date.now() }; localStorage[PARC_PEND] = JSON.stringify(o); };
+const parcTiraPend = q => { const o = jL(PARC_PEND, {}), a = parcAcha(q, Object.entries(o).map(([id, x]) => ({ id, nome: x.nome }))); if (a.length !== 1) return ''; delete o[a[0].id]; localStorage[PARC_PEND] = JSON.stringify(o);
+  return `✅ *${a[0].nome}* não entra mais nos parceiros. O pedido pra entrar no grupo continua lá: se quiser, cancela pelo WhatsApp.`; };
+L.parcEntrar = async (c, pode) => {
+  let id = '', nome = '', aprova = false, entra;
+  if (c.cartao) { const k = c.cartao; id = k.gid; nome = k.nome || 'grupo do convite'; if (!parcNoGrupo(id)) {
+      if (!+k.exp || +k.exp * 1000 < Date.now()) throw 'esse convite venceu, pede outro';
+      const M = await parcMod('WAWebGroupInviteV4Job', 'joinGroupViaInviteV4', 'WAWebGroupInviteLinkDrawer.react'); if (!M) throw 'esse WhatsApp Web não me deixou usar o convite em cartão: entra pelo celular e manda /parceiro nome do grupo aqui';
+      entra = () => M.joinGroupViaInviteV4(k.cod, String(k.exp), id, U.require('WAWebWidFactory').createWid(k.de)); } }
+  else { const cod = c.link[0]; if (CONVITE.endsWith('/' + cod)) throw 'esse convite é do seu próprio grupo';
+    const Q = await parcMod('WAWebGroupQueryJob', 'queryGroupInvite'); if (!Q) throw 'esse WhatsApp Web não me deixou abrir o convite: entra pelo celular e manda /parceiro nome do grupo aqui';
+    let i; try { i = await comPrazo(Q.queryGroupInvite(cod), 30000, 'demorou'); } catch (e) { throw e === 'demorou' ? 'o WhatsApp não respondeu, manda de novo daqui a pouco' : 'o convite não abriu (deve ter vencido ou sido trocado), pede outro'; }
+    i = (i && i.groupInfo) || i || {}; id = wid(i.id); nome = String(i.subject || '').trim(); aprova = !!i.membershipApprovalMode; if (!/@g\.us$/.test(id)) throw 'o convite não abriu (deve ter vencido ou sido trocado), pede outro';
+    if (i.isParentGroup) throw `"${nome}" é uma comunidade, com vários grupos dentro. Entra pelo celular e manda /parceiro nome do grupo aqui, com o grupo certo`;
+    if (!parcNoGrupo(id)) { const M = await parcMod('WAWebGroupInviteJob', 'joinGroupViaInvite', 'WAWebGroupInviteLinkDrawer.react'); if (!M) throw `esse WhatsApp Web não me deixou entrar no "${nome}": entra pelo celular e manda /parceiro ${nome} aqui`; entra = () => M.joinGroupViaInvite(cod, aprova); } }
+  if (grupoMeu({}, nome)) throw `o "${nome}" é grupo seu, não entra na divulgação de parceiros`;
+  let entrei = false;
+  if (entra) { try { const x = await comPrazo(Promise.resolve(entra()), 40000, 'demorou'); if (x && x.gid) id = wid(x.gid); }
+    catch (e) { if (/UnexpectedJoin/i.test(String((e && e.name) || '') + e)) aprova = true; else if (e !== 'demorou') { L.ev({ tipo: 'PARCEIRO: não entrei pelo convite', grupo: nome, msg: String((e && e.message) || e) }); throw `não consegui entrar no "${nome}" (grupo cheio, convite cancelado ou você já foi removido de lá)`; } }
+    for (let i = 0; i < 20 && !parcNoGrupo(id); i++) { if (aprova && i > 3) break; await sleep(L.parcPasso || 1000); } entrei = !!parcNoGrupo(id); L.ev({ tipo: 'PARCEIRO: convite usado', grupo: nome, entrei, aprova });
+    if (!entrei) { parcPendGuarda(id, nome, pode); return aprova ? `⏳ Pedi pra entrar no *${nome}*, mas lá um adm precisa aprovar. Quando aprovarem, eu coloco nos parceiros sozinho e te aviso.\n\nPra desistir: /parceiro tira ${nome}`
+      : `⏳ Usei o convite do *${nome}*, mas o WhatsApp ainda não mostrou o grupo. Quando aparecer, eu coloco nos parceiros sozinho e te aviso.`; } }
+  return (entrei ? '🚪 Entrei no grupo.\n' : '') + L.parcAdd(parcNoGrupo(id), pode); };
+// grupos que estavam esperando aprovação do adm (até 14 dias)
+const parcPendVe = async n => { const o = jL(PARC_PEND, {}); for (const id in o) { const g = parcNoGrupo(id), x = o[id], velho = Date.now() - x.ts > 14 * 864e5; if (!g && !velho) continue; delete o[id]; localStorage[PARC_PEND] = JSON.stringify(o);
+  let r; try { r = g ? '🚪 Você entrou no grupo.\n' + L.parcAdd(g, x.pode) : `⌛ Faz 14 dias e o *${x.nome}* não aprovou sua entrada. Parei de esperar.`; } catch (e) { r = `⚠️ Não adicionei: ${(e && e.message) || e}.`; } await n.pvMod('🤖 🤝 ' + r); } };
+// apaga pra todos só o SEU comando, na conversa onde ele foi escrito
+const parcApaga = async (ch, m) => { try { const A = U.require('WAWebChatSendMessages'); await comPrazo(Promise.resolve(A.sendRevokeMsgs(ch, { type: 'message', list: [m] }, true)), 20000, 'demorou'); for (let i = 0; i < 6; i++) { if (m.type === 'revoked' || !ch.msgs.getModelsArray().includes(m)) return true; await sleep(L.parcPasso || 500); } } catch (e) { L.ev({ tipo: 'PARCEIRO: não apaguei o comando', msg: String(e) }); } return false; };
 let parcOcup = false;
 L.parcAddTick = async () => {
-  const n = W.__nucleo, H = U.__hidetag; if (parcOcup || !n || !n.selfMsgs || n.captura || !H || !H.ok()) return; parcOcup = true;
-  try { const C = U.require('WAWebCollections'), de = Date.now() - PARC_JANELA, vi = jL(PARC_VISTOS, {}), RE = /^\/parceiro(\s|$)/i, fila = [];
-    for (const m of n.selfMsgs(PARC_JANELA / 60000)) if (/^\/parceiro\s+\S/i.test(m.txt) && !vi[m.id]) fila.push({ id: m.id, txt: m.txt, t: m.t, g: null }); // só "/parceiro" no seu chat continua sendo a lista
-    for (const ch of C.Chat.getModelsArray()) { const id = (ch.id && ch.id._serialized) || ''; if (!/@g\.us$/.test(id) || !ch.msgs || (ch.t || 0) * 1000 < de) continue;
-      for (const m of ch.msgs.getModelsArray()) { if (!m.id || !m.id.fromMe || m.type !== 'chat' || m.t * 1000 < de) continue; const txt = String(m.body || '').trim(), mid = String(m.id.id || m.id._serialized || '');
-        if (mid && !vi[mid] && RE.test(txt)) fila.push({ id: mid, txt, t: m.t * 1000, g: { id, nome: String(ch.formattedTitle || ch.name || '').trim(), saiu: !!ch.isReadOnly } }); } }
-    for (const x of fila.sort((a, b) => a.t - b.t)) { vi[x.id] = Date.now(); for (const k in vi) if (Date.now() - vi[k] > 2 * 864e5) delete vi[k]; localStorage[PARC_VISTOS] = JSON.stringify(vi);
-      let r; try { r = L.parcComando(x.txt, x.g); } catch (e) { r = `⚠️ Não adicionei: ${(e && e.message) || e}.`; } await n.pvMod('🤖 🤝 ' + r); }
+  const n = W.__nucleo, H = U.__hidetag; if (parcOcup || !n || !n.selfChat || n.captura || !H || !H.ok()) return; parcOcup = true;
+  try { const C = U.require('WAWebCollections'), eu = n.selfChat(), de = Date.now() - PARC_JANELA, vi = jL(PARC_VISTOS, {}), fila = []; if (!eu) return;
+    for (const ch of C.Chat.getModelsArray()) { const id = (ch.id && ch.id._serialized) || ''; if (/@(newsletter|broadcast)$/.test(id) || !ch.msgs || (ch !== eu && (ch.t || 0) * 1000 < de)) continue;
+      for (const m of ch.msgs.getModelsArray()) { if (!m.id || !m.id.fromMe || m.type !== 'chat' || m.t * 1000 < de) continue; const txt = String(m.body || '').replace(/\s+/g, ' ').trim(), mid = String(m.id.id || m.id._serialized || '');
+        if (!mid || vi[mid] || !/^\/parceiro(\s|$)/i.test(txt) || (ch === eu && !m.quotedStanzaID && /^\/parceiro$/i.test(txt))) continue; // só "/parceiro" solto no seu chat continua sendo a lista
+        fila.push({ mid, txt, m, ch, t: m.t, g: /@g\.us$/.test(id) ? { id, nome: String(ch.formattedTitle || ch.name || '').trim(), saiu: !!ch.isReadOnly } : null }); } }
+    for (const x of fila.sort((a, b) => a.t - b.t)) { vi[x.mid] = Date.now(); for (const k in vi) if (Date.now() - vi[k] > 2 * 864e5) delete vi[k]; localStorage[PARC_VISTOS] = JSON.stringify(vi);
+      const c = parcConvite(x.m, x.ch), resp = !!x.m.quotedStanzaID, fora = x.ch !== eu, apagou = fora ? await parcApaga(x.ch, x.m) : true; let r;
+      try { const tira = /^\/parceiro\s+(tira|tirar|remove|remover)\b/i.test(x.txt);
+        if (!tira && (c.cartao || c.link.length)) { const s = x.txt.replace(/^\/parceiro/i, '').replace(/(https?:\/\/)?chat\.whatsapp\.com\/\S+/gi, ' ').trim(), pode = parcTemas(s);
+          if (pode === null) r = `⚠️ Não entendi "${s}", então não entrei no grupo. Junto do convite só vale o que divulgar: grupo, leilao, live, lacrado ou tudo.`;
+          else if (!c.cartao && c.link.length > 1) r = '⚠️ Essa mensagem tem mais de um convite. Manda aqui /parceiro e o link do grupo certo.';
+          else r = await L.parcEntrar(c, pode); }
+        else if (!tira && resp) r = '⚠️ A mensagem que você respondeu não tem convite de grupo. Responde a que tem o link, ou manda aqui /parceiro e o link.';
+        else if (fora && !x.g) r = '⚠️ Em conversa, o /parceiro tem que responder a mensagem do convite. Também dá pra mandar aqui: /parceiro e o link.';
+        else r = L.parcComando(x.txt, x.g); }
+      catch (e) { r = `⚠️ Não adicionei: ${(e && e.message) || e}.`; }
+      await n.pvMod('🤖 🤝 ' + r + (apagou ? '' : '\n\n👀 Não consegui apagar seu comando da conversa. Se não quiser que vejam, apaga por lá.')); }
+    await parcPendVe(n);
   } catch (e) { L.ev({ tipo: 'ERRO /parceiro', msg: String(e) }); } finally { parcOcup = false; } };
 setInterval(L.parcAddTick, 4000);
 // /live [quando] [hora] no seu chat · /live cancela
 // v0.14.14: /parceiros → lista os grupos parceiros e o que cada um libera
 L.parcCmdTick = async () => {
   const linhas = L.previaSelf(), cmd = linhas.find(t => /^\/parceiros?\s*$/i.test(t)); if (!cmd) return null;
+  try { const eu = W.__nucleo.selfChat(), m = eu.msgs.getModelsArray().filter(x => x.id && x.id.fromMe && /^\/parceiros?\s*$/i.test(String(x.body || '').trim())).pop(); if (m && m.quotedStanzaID && /^\/parceiro\s*$/i.test(String(m.body).trim())) return null; } catch (e) {} // v3.82: respondendo convite não é a lista
   const sig = cmd + ' @' + (linhas.find(t => /^\d{1,2}:\d{2}$/.test(t)) || '');
   if (sig === localStorage.malori_parc_cmdult) return null; localStorage.malori_parc_cmdult = sig; L.ev({ tipo: 'COMANDO', cmd });
   const DS = ['dom', 'seg', 'ter', 'qua', 'qui', 'sex', 'sáb'], hh = h => String(Math.floor(h)) + 'h' + (h % 1 ? String(Math.round((h % 1) * 60)).padStart(2, '0') : '');
@@ -3150,7 +3204,7 @@ L.parcCmdTick = async () => {
     const e = hoje[p.t], st = !e ? '' : e.feito ? ' ✅ hoje: postado' : e.desistiu ? ` ❌ hoje: ${e.desistiu}` : e.ok ? ` ⏰ hoje: ${TEMA_NOME[e.tema] || e.tema} ${hm(e.t)}` : ` ⏳ hoje: esperando liberar`;
     return `• *${p.t}* (${p.k})\n   ${lib || 'nada liberado'}\n   📅 ${dias(p.dias)} · 🕒 ${hh(p.de || 10)}–${hh(p.ate || 21.5)} · 1 post/dia${(p.max || 1) > 1 ? ' (2 em dia de live)' : ''}${st}`; });
   return L.lock(() => L.pv([`🤖 *Parceiros da divulgação* (${PARCEIROS.length})`, '', ...linhasP, '',
-    'Pra adicionar outro: /parceiro nome do grupo (ou /parceiro dentro do grupo).',
+    'Pra adicionar outro: /parceiro nome do grupo (ou /parceiro respondendo o convite).',
     'Entre parênteses: a palavra que o script procura no nome do grupo (use ela no /divulga, ex.: /divulga vit cancelar).',
     'Ordem do tema do dia: live > leilão > nosso grupo > lacrados.'].join('\n'))); };
 L.liveCmdTick = async () => {
@@ -6010,7 +6064,7 @@ quandoPronto(()=>parte('Atualização',()=>{
 const W=U,RAW='https://raw.githubusercontent.com/gabmaloristore-ops/malori-whatsapp/main/malori-whatsapp-codigo.js',K='malori_atualiza';
 // v2.90: a versão "rodando" vem do próprio cabeçalho (@version) que o carregador 4.0 leu; o número fixo abaixo é só reserva.
 // (10/12: a v2.89 subiu o @version mas esqueceu este número → achava que estava velha e recarregava sem parar.)
-let AQUI='3.81';{const cc=(U.__maloriCarregador||{}).codigo;if(cc&&cc!=='?')AQUI=cc;}
+let AQUI='3.82';{const cc=(U.__maloriCarregador||{}).codigo;if(cc&&cc!=='?')AQUI=cc;}
 const sleep=x=>new Promise(r=>setTimeout(r,x));
 const jg=()=>{try{return JSON.parse(localStorage[K]||'{}')}catch(e){return {}}},js=o=>{try{localStorage[K]=JSON.stringify(o)}catch(e){}};
 const num=v=>String(v||'0').split('.').map(x=>parseInt(x)||0),maior=(a,b)=>{const x=num(a),y=num(b);for(let i=0;i<Math.max(x.length,y.length);i++){if((x[i]||0)!==(y[i]||0))return (x[i]||0)>(y[i]||0);}return false;};
