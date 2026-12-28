@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         malori TCG · WhatsApp (tudo num script só)
 // @namespace    malori-tcg
-// @version      3.74
+// @version      3.75
 // @description  Todos os scripts do WhatsApp da malori TCG num arquivo só: Núcleo (um por vez, /pausa, /status, /cmd), spoiler + Pix/envio + dados de envio, ajuste Pix/frete, lista de clientes, status na planilha, leilão automático, oferta do dia no grupo (19h), Caça Pokémon.
 // @match        https://web.whatsapp.com/*
 // @grant        GM_xmlhttpRequest
@@ -25,6 +25,7 @@
 // v2.76 (09/12/2026): abrir conversa — se a busca pelo nome inteiro não acha (emoji, "/" no nome, ex.: "🌊 Mar de Cartas/Grifo Geek", "VIT STORE TCG 💎🔥"), busca pelo pedaço de texto do nome e confere pelo título.
 // v2.75 (09/12/2026): atualização sem o Tampermonkey checar — o script instalado vira um carregador (v3.0) que puxa este arquivo (malori-whatsapp-codigo.js) por @require; com "Recursos externos → Intervalo de atualizações: Sempre" no Tampermonkey, a versão nova entra na próxima recarga.
 // v2.74 (09/12/2026): divulgação — no dia da live, a live passa na frente do leilão; VIT, PJ (2 posts/dia) e Biludo (até 5) recebem live E o outro tema no mesmo dia.
+// v3.75 (28/12/2026): Guarda do grupo: avisa só no seu chat quando alguém da Lista de alerta pede pra entrar, entra ou está no MALORI TCG, e quando alguém sem permissão anuncia lacrado (/lacrado ok 1234 libera). Não remove nem escreve no grupo.
 // v3.74 (28/12/2026): Caça Pokémon: evoluir melhora os IVs (+3 em cada atributo, até 31). Continuam escondidos.
 // v3.73 (28/12/2026): Caça Pokémon: doces por raridade (1 comum, 2 incomum, 3 raro, 5 lendário) e /nomear: 10 doces dão um nome a um raro ou lendário na última forma. /tirarnome no seu chat apaga um nome.
 // v3.72 (28/12/2026): Caça Pokémon: evoluir usa doces no lugar de 3 iguais. Cada captura dá 1 doce (as antigas contam); evoluir custa 3 (comum), 5 (incomum) ou 10 (raro e lendário).
@@ -201,7 +202,7 @@ const __corpo=function(){
 
 const U=typeof unsafeWindow!=='undefined'?unsafeWindow:window;
 if(U.__maloriTudo)return;
-const TUDO=U.__maloriTudo={versao:((U.__maloriCarregador||{}).codigo)||'3.74',partes:{}};
+const TUDO=U.__maloriTudo={versao:((U.__maloriCarregador||{}).codigo)||'3.75',partes:{}};
 const KD_LIGADO=false; // v3.65: jogo /kdpkm desligado a pedido do Gabriel; true traz tudo de volta (jogo, menu, comandos e textos)
 const parte=(nome,fn)=>{try{fn();TUDO.partes[nome]='ok';}catch(e){TUDO.partes[nome]='ERRO: '+e;try{console.error('[malori] parte '+nome+' falhou',e);}catch(x){}}};
 // v2.13: nome que aparece no GRUPO = só o primeiro nome ("Bruna trubby 0770 Ramos" → "Bruna"; "~ João" → "João"; só número → reserva)
@@ -370,7 +371,7 @@ const ms=W.__ms=W.__ms||{};
 ms.__nucleo=true;
 const PRIO={nucleo:0,leilao:1,spoiler:2,pix:3,kdpkm:4,caca:4};
 const MAXMIN={nucleo:15,leilao:90,spoiler:10,pix:5,kdpkm:8,caca:12};
-const NOME={nucleo:'núcleo',leilao:'leilão',sorteio:'sorteio automático do leilão',spoiler:'spoiler',pix:'Pix/envio',kdpkm:'jogo /kdpkm',liga:'/liga nos grupos',caca:'Caça Pokémon',divulga:'divulgação nos parceiros',oferta:'ofertas do grupo',boasvindas:'boas-vindas',avaliacao:'pedido de avaliação',avisos:'avisos da apostila (Krav Maga)',atualiza:'aviso de atualização'};
+const NOME={nucleo:'núcleo',leilao:'leilão',sorteio:'sorteio automático do leilão',spoiler:'spoiler',pix:'Pix/envio',kdpkm:'jogo /kdpkm',liga:'/liga nos grupos',caca:'Caça Pokémon',divulga:'divulgação nos parceiros',oferta:'ofertas do grupo',boasvindas:'boas-vindas',avaliacao:'pedido de avaliação',avisos:'avisos da apostila (Krav Maga)',guarda:'avisos de moderação do grupo',atualiza:'aviso de atualização'};
 const DESEJO_MS=45000; // quem pediu a tela e não conseguiu fica na fila por 45 s (renova a cada tentativa)
 const agora=()=>Date.now();
 const sleep=x=>new Promise(r=>setTimeout(r,x));
@@ -393,8 +394,8 @@ const naFrente=(dono,prio)=>{const t=agora();for(const d of Object.keys(N.desejo
 N.pausa=()=>{const p=jget('malori_nucleo_pausa',null);if(p&&p.ate>agora())return p;if(p)localStorage.removeItem('malori_nucleo_pausa');return null;};
 N.pausado=()=>!!N.pausa()||!!(W.__menu&&W.__menu.segura&&W.__menu.segura()); // v3.50: menu aberto também segura
 // v1.2: pausa por parte. {dono:{desde,ate(null = até /volta),via}}
-const ALIAS={avaliacao:'avaliacao',avaliacoes:'avaliacao',avaliar:'avaliacao',avisos:'avisos',apostila:'avisos',krav:'avisos',kravmaga:'avisos',boasvindas:'boasvindas',liga:'liga',leilao:'leilao',leiloes:'leilao',divulga:'divulga',divulgacao:'divulga',parceiros:'divulga',oferta:'oferta',ofertas:'oferta',spoiler:'spoiler',pix:'pix',envio:'pix',auto:'sorteio',sorteio:'sorteio',sorteioauto:'sorteio',leilaoauto:'sorteio',automatico:'sorteio',caca:'caca',cacapokemon:'caca',kdpkm:'kdpkm',jogo:'kdpkm',quemeessepokemon:'kdpkm'};
-N.PARTES=['leilao','sorteio','divulga','oferta','spoiler','pix','caca','kdpkm','liga','boasvindas','avaliacao','avisos'].filter(d=>d!=='kdpkm'||KD_LIGADO);
+const ALIAS={guarda:'guarda',moderacao:'guarda',alerta:'guarda',lacrado:'guarda',lacrados:'guarda',avaliacao:'avaliacao',avaliacoes:'avaliacao',avaliar:'avaliacao',avisos:'avisos',apostila:'avisos',krav:'avisos',kravmaga:'avisos',boasvindas:'boasvindas',liga:'liga',leilao:'leilao',leiloes:'leilao',divulga:'divulga',divulgacao:'divulga',parceiros:'divulga',oferta:'oferta',ofertas:'oferta',spoiler:'spoiler',pix:'pix',envio:'pix',auto:'sorteio',sorteio:'sorteio',sorteioauto:'sorteio',leilaoauto:'sorteio',automatico:'sorteio',caca:'caca',cacapokemon:'caca',kdpkm:'kdpkm',jogo:'kdpkm',quemeessepokemon:'kdpkm'};
+N.PARTES=['leilao','sorteio','divulga','oferta','spoiler','pix','caca','kdpkm','liga','boasvindas','avaliacao','avisos','guarda'].filter(d=>d!=='kdpkm'||KD_LIGADO);
 N.parteDe=t=>{const d=ALIAS[String(t||'').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g,'').replace(/[^a-z]/g,'')];return N.PARTES.includes(d)?d:null;};
 N.pausas=()=>{const p=jget('malori_nucleo_pausas',{}),o={};let mudou=false;for(const d in p){if(p[d]&&(d!=='kdpkm'||KD_LIGADO)&&(p[d].ate==null||p[d].ate>agora()))o[d]=p[d];else mudou=true;}if(mudou)jset('malori_nucleo_pausas',o);return o;};
 N.parado=d=>!!N.pausas()[d];
@@ -569,6 +570,7 @@ N.scripts=()=>{const st=jget('malori_status',null),cz=jget('malori_clientes_zap'
   ['Ofertas do grupo',W.__ofertas&&W.__ofertas.CFG?'v'+W.__ofertas.v+(W.__ofertas.resumo?' · hoje: '+W.__ofertas.resumo():''):null],
   ['Marcação oculta',W.__hidetag?(W.__hidetag.ok()?'v'+W.__hidetag.v+' · usada '+W.__hidetag.usos+'x'+(W.__hidetag.erros?' · '+W.__hidetag.erros+' erro(s)':''):'⚠️ sem módulos do WhatsApp (usando @todos)'):null],
   ['Boas-vindas',W.__boasvindas?(()=>{try{const o=W.__boasvindas.estado(),u=o.ult;return 'ativa'+(u&&u.ts?' · última: '+hora(u.ts)+(u.nomes&&u.nomes.length?' ('+u.nomes.join(', ')+')':''):'')+(o.fila&&o.fila.length?' · na fila: '+o.fila.length:'');}catch(e){return 'ativa';}})():null],
+  ['Guarda do grupo',W.__guarda?'v'+W.__guarda.v+(W.__guarda.erro?' ⚠️ '+W.__guarda.erro:W.__guarda.ultimo?' · conferiu às '+hm(W.__guarda.ultimo):''):null],
   ['Leilão no grupo 3x/dia',W.__leilao3x?'v'+W.__leilao3x.v+(W.__leilao3x.promo()?' · divulgando leilão':' · sem leilão pra divulgar'):null],
   ['Atualização',W.__atualiza?'v'+W.__atualiza.v+(W.__atualiza.ultima&&W.__atualiza.ultima.v!==W.__atualiza.v?' · GitHub tem v'+W.__atualiza.ultima.v:''):null],
   ['Caça Pokémon',W.__caca?'v'+W.__caca.v:null],
@@ -595,7 +597,7 @@ N.textoCmds=()=>['🤖 *Comandos dos scripts*','',
  '• /status · como estão os scripts',
  '• /pausa · /pausa 30min · /pausa 2h · pausa tudo (padrão 1 h)',
  '• /pausa caca · /pausa leilao 2h · para só uma parte (sem tempo = até /volta dela)',
- '   partes: leilao, sorteio (só o leilão automático: não sorteia leilão novo), divulga, oferta, spoiler, pix, caca, '+(KD_LIGADO?'kdpkm, ':'')+'liga, boasvindas, avaliacao, avisos (Krav Maga)',
+ '   partes: leilao, sorteio (só o leilão automático: não sorteia leilão novo), divulga, oferta, spoiler, pix, caca, '+(KD_LIGADO?'kdpkm, ':'')+'liga, boasvindas, avaliacao, avisos (Krav Maga), guarda (moderação do grupo)',
  '   no PC dá pra clicar: botão 🎴 na tela do WhatsApp Web',
  '• /volta caca · religa só essa parte',
  '• /volta · religa tudo',
@@ -640,6 +642,7 @@ N.textoCmds=()=>['🤖 *Comandos dos scripts*','',
  '• /cacainfo · próxima aparição e contadores',
  '   (ligar o automático no MALORI TCG e quantos por dia: menu 🎴 > Pokémon no grupo)','',
  '👋 Boas-vindas: quem entra no MALORI TCG recebe uma mensagem curta sozinho (junta quem entrar em até 30 s)',
+ '• /lacrado ok 1234 · libera a pessoa (final do número) pra postar lacrado no grupo · /lacrado tira 1234 · /lacrado lista',
  '• /boasvindas Victor · manda as boas-vindas já (vários: /boasvindas Victor, Ana)','',
  '🔥 *Oferta do dia no grupo* (19h com @todos, da aba Oferta do dia · em dia de leilão: leilão ~12h, ~17h com @todos, ~21h)',
  '• /oferta · prévia da próxima',
@@ -3656,6 +3659,8 @@ L.sfCotarTexto = async (cep, quem, tit, opt = {}) => {
 const sfPrimeiro = q => { const w = String(q || '').trim().split(/\s+/)[0] || ''; return /^[a-zà-ú]+$/i.test(w) ? w.charAt(0).toUpperCase() + w.slice(1).toLowerCase() : ''; };
 // v3.01: valor da declaração = soma do que está na SACOLINHA do cliente (aba Vendas sem a linha "frete" + aba Vendas Cartas), lido com o seu login do Google
 const SF_BASE = 'https://docs.google.com/spreadsheets/d/1Ryr9-9qtVfedK3_iVlz11IJLfQyBdJWlHYa-YsyZq0E/export?format=csv&gid=';
+// v3.75: uma aba da planilha da loja em linhas, pras outras partes do script
+L.lerAba = async gid => { const t = await gmText(SF_BASE + gid); if (/^\s*<!DOCTYPE|<html/i.test(t)) throw 'o Google pediu login (abre a planilha neste Chrome)'; return csvParse(t); };
 const sfNum = v => { const t = String(v || '').replace(/[^\d,.-]/g, ''); return parseFloat(t.replace(/\./g, '').replace(',', '.')) || 0; };
 // v3.58: guarda o resultado por 60 s (o menu lê ao abrir e o "Mandar o que está guardado" lê de novo segundos depois;
 // a 2ª leitura seguida às vezes volta vazia/bloqueada pelo Google). force=true ignora a memória.
@@ -5417,6 +5422,103 @@ P.tick=async()=>{if(ocup)return;const H=U.__hidetag,n=U.__nucleo;if(!H||!H.ok()|
  }catch(e){P.erro=String(e);}finally{ocup=false;}};
 setInterval(P.tick,3000);
 });
+// ======== PARTE: Guarda do grupo (v1.0, 28/12/2026) ========
+// Vigia o MALORI TCG e avisa SÓ o Gabriel, no chat dele. Não remove ninguém, não apaga nada e não escreve no grupo nem pra ninguém.
+//   1) alguém da aba "Lista de alerta" pede pra entrar, entra ou já está no grupo (relato concreto e só suspeita vêm separados no aviso);
+//   2) alguém sem permissão anuncia lacrado (1 aviso por pessoa por dia). Quem pode: adm do grupo, aba "Permissão lacrado" com "Sim", ou /lacrado ok.
+// Comandos no seu chat: /lacrado ok 1234 · /lacrado tira 1234 · /lacrado lista (1234 = final do número)
+// Os números vêm da planilha na hora: nunca escrever nome ou telefone de ninguém aqui (este arquivo é público).
+// Foto de lacrado sem nada escrito não dá pra reconhecer. Console: __guarda.estado() · __guarda.anuncio('texto')
+parte('Guarda do grupo',()=>{
+if(U.__guarda)return;
+const G=U.__guarda={v:'1.0',erro:''},GRUPO='MALORI TCG',KEY='malori_guarda',KPERM='malori_guarda_perm',GID_LISTA='777600',GID_PERM='777601';
+const DIA=864e5,VALE=30*60000,sem=t=>String(t||'').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'');
+const jget=(k,d)=>{try{return JSON.parse(localStorage[k]||'null')||d;}catch(e){return d;}},jset=(k,v)=>{localStorage[k]=JSON.stringify(v);};
+G.estado=()=>jget(KEY,{});
+// mesma pessoa com ou sem o 55 e com ou sem o 9: DDD + 8 últimos dígitos. Número de fora do Brasil fica inteiro.
+G.chave=t=>{let d=String(t||'').replace(/\D/g,'');if(d.length===10||d.length===11)d='55'+d;return /^55\d{10,11}$/.test(d)?d.slice(2,4)+d.slice(-8):d;};
+G.fone=t=>{const d=String(t||'').replace(/\D/g,''),m=d.match(/^55(\d\d)(\d{4,5})(\d{4})$/);return m?`(${m[1]}) ${m[2]}-${m[3]}`:'+'+d;};
+// ================= é anúncio de lacrado? =================
+const PROD=/\b(lacrad[oa]s?|selad[oa]s?|boosters?|booster ?box|box(es)?|etbs?|elite trainer|treinador avancado|upcs?|ultra premium|bundles?|blisters?|triple ?packs?|quadri? ?packs?|triplos?|quadruplos?|latas?|tins?|mini ?tins?|displays?|decks?)\b/;
+const NAO_LINHA=/\b(vazi[oa]s?|acrilic[oa]s?|arcrilic[oa]s?|slabs?|graduad[oa]s?|psa|cgc|bgs|tag ?10|sleeves?|toploaders?|deck ?box(es)?|playmats?|sem (os )?boosters?)\b/;
+const NAO_TUDO=/\b(leil(ao|oes)|lives?|ao vivo|sorteio|rifa|a[r]?crilic[oa]s?)\b|chat\.whatsapp\.com/;
+const VENDA=/r\$ ?\d|\b\d+([.,]\d+)? ?(reais|conto|cada)\b|\b(vendo|vende-?se|vendendo|a venda|pra venda|para venda|disponive(l|is)|pronta entrega|pre-?venda|unidades?|cham[ae] (no )?(pv|privado|inbox|direct)|valor|preco|frete|interessad[oa]s?)\b|\d ?\$/;
+const PEDE=/\b(compro|procuro|busco|procurando|quero comprar|alguem (tem|vende|vendendo|sabe|teria|consegui[ur]?[a-z]*)|quem (tem|vende|vendeu)|quanto (ta|esta|custa|vale|e|ficou)|vale a pena|comprei|paguei)\b/;
+G.anuncio=t=>{t=sem(t).replace(/[*_~]/g,'').trim();if(!t||/^\//.test(t)||NAO_TUDO.test(t))return false;
+ if(!t.split('\n').some(l=>PROD.test(l)&&!NAO_LINHA.test(l)))return false;
+ if(PEDE.test(t)&&!/\b(vendo|vende-?se|vendendo)\b/.test(t))return false;
+ return VENDA.test(t);};
+// ================= WhatsApp (só leitura) =================
+const col=()=>typeof U.require==='function'?U.require('WAWebCollections'):null;
+const grupo=()=>{const C=col();return C&&C.Chat?C.Chat.getModelsArray().find(c=>/@g\.us$/.test((c.id&&c.id._serialized)||'')&&String(c.formattedTitle||c.name||'').trim().toUpperCase()===GRUPO):null;};
+const quem=id=>{const C=col();let c=null;try{c=id&&C.Contact.get(id);}catch(e){}const pn=c&&c.phoneNumber;
+ const tel=String((pn&&(pn.user||String(pn._serialized||pn).split('@')[0]))||(id&&id.server==='c.us'&&id.user)||'').replace(/\D/g,'');
+ return {tel,k:tel?G.chave(tel):'',nome:String((c&&(c.name||c.pushname||c.notifyName||c.verifiedName))||'').replace(/[*_~\n]/g,'').trim()||'Sem nome'};};
+const membros=g=>{const P=g&&g.groupMetadata&&g.groupMetadata.participants;return P&&P.getModelsArray?P.getModelsArray().map(p=>({...quem(p.id),adm:!!(p.isAdmin||p.isSuperAdmin)})).filter(p=>p.k):[];};
+// ================= planilha =================
+const abas={};
+const aba=async(gid,hdr,forca)=>{const m=abas[gid];if(m&&Date.now()-m.ts<(forca?120000:VALE))return m.rows;
+ const L=U.__leilao;if(!L||!L.lerAba)throw 'a parte do leilão não carregou';const rows=await L.lerAba(gid),hi=rows.findIndex(hdr);if(hi<0)throw 'a planilha voltou incompleta';
+ const h=rows[hi].map(x=>sem(x).trim()),out=rows.slice(hi+1).map(r=>n=>String(r[h.findIndex(x=>x.startsWith(n))]||'').trim());abas[gid]={ts:Date.now(),rows:out};return out;};
+G.lista=async forca=>{const o={};for(const r of await aba(GID_LISTA,r=>r.some(x=>sem(x).startsWith('digitos'))&&r.some(x=>sem(x).startsWith('forca')),forca)){
+  const d=r('digitos').replace(/\D/g,''),f=sem(r('forca'));if(d.length<8||/retirad/.test(f))continue;o[G.chave(d)]={nome:r('nome'),motivo:r('motivo'),concreto:/concret/.test(f)};}
+ if(!Object.keys(o).length)throw 'a lista de alerta voltou vazia';return o;};
+// o que ele mandou por comando vale mais que a aba
+G.perm=async forca=>{const o={};for(const r of await aba(GID_PERM,r=>r.some(x=>sem(x).startsWith('telefone'))&&r.some(x=>sem(x).startsWith('pode')),forca)){const d=r('telefone').replace(/\D/g,'');if(d.length>=8)o[G.chave(d)]={nome:r('nome'),ok:/^sim\b/.test(sem(r('pode'))),de:'planilha'};}
+ const c=jget(KPERM,{});for(const k in c)o[k]={nome:c[k].nome,ok:!!c[k].ok,de:'comando'};return o;};
+// ================= avisos =================
+const hm=t=>new Date(t).toLocaleTimeString('pt-BR',{hour:'2-digit',minute:'2-digit'}),corta=(t,n)=>{t=String(t||'').replace(/[*_~]/g,'').replace(/\s+/g,' ').trim();return t.length>n?t.slice(0,n-1)+'…':t;};
+G.txtAlerta=its=>['🤖 🚨 *Lista de alerta no MALORI TCG*',...its.map(x=>['',{pediu:'✋ *Pediu pra entrar*',entrou:'🚪 *Entrou no grupo*',esta:'👥 *Está no grupo*'}[x.como]+`: ${x.nome} ${G.fone(x.tel)}`,`${x.l.concreto?'🔴 Relato concreto':'🟡 Só suspeita'}: ${corta(x.l.motivo,220)||'sem motivo anotado'}`,
+ x.l.concreto?(x.como==='pediu'?'Pela sua regra: não entra.':'Pela sua regra: sai, e volta se provar que resolveu.'):'Pela sua regra: não vende sem referência. Se a suspeita vier de 2 lugares ou mais, sai.'].join('\n')),'','_Não fiz nada no grupo, a decisão é sua._'].join('\n');
+G.txtLacrado=its=>['🤖 📦 *Lacrado sem permissão no MALORI TCG*',...its.map(x=>['',`👤 ${x.nome} ${G.fone(x.tel)} · ${hm(x.t)}`,`💬 "${corta(x.txt,200)}"`,`Se você liberou: /lacrado ok ${x.tel.slice(-4)}`].join('\n')),'','_Não fiz nada no grupo. Da mesma pessoa, só aviso de novo amanhã._'].join('\n');
+const idDe=m=>String((m.id&&(m.id.id||m.id._serialized))||''),textoDe=m=>m.type==='chat'?m.body:/^(image|video|document|album)$/.test(m.type)?m.caption:'';
+const hoje=t=>new Date(t).toDateString();
+let ocup=false;
+G.tick=async()=>{const n=U.__nucleo,H=U.__hidetag;if(ocup||!n||!H||!H.ok()||n.captura||n.pausado())return;ocup=true;
+ try{const g=grupo();if(!g||!g.msgs)return;const s=G.estado(),agora=Date.now();
+  if(!s.ini||n.parado('guarda')){s.ini=agora;s.ped=agora;jset(KEY,s);if(n.parado('guarda'))return;} // religou: o que passou enquanto estava desligado não volta
+  const ms=g.msgs.getModelsArray(),ps=membros(g);
+  // --- 1) lista de alerta ---
+  s.av=s.av||{};s.ps=s.ps||[];
+  const novos=s.ps.length?ps.filter(p=>!s.ps.includes(p.k)):[];
+  const peds=ms.filter(m=>m.type==='gp2'&&m.subtype==='membership_approval_request'&&m.t*1000>(s.ped||s.ini)).sort((a,b)=>a.t-b.t);
+  const lista=await G.lista(novos.length>0||peds.length>0),its=[],av={...s.av};
+  for(const m of peds){const q=quem(m.author);if(q.k&&lista[q.k]&&!ps.some(p=>p.k===q.k)&&!its.some(x=>x.k===q.k))its.push({...q,como:'pediu',l:lista[q.k]});}
+  for(const p of ps){const l=lista[p.k],f=l&&(l.concreto?'c':'s');if(l&&s.av[p.k]!==f){its.push({...p,como:novos.some(x=>x.k===p.k)?'entrou':'esta',l});av[p.k]=f;}}
+  // lista de membros pela metade (WhatsApp carregando) não conta como saída
+  if(ps.length>=(s.ps.length||0)/2)for(const k in av)if(!ps.some(p=>p.k===k))delete av[k];
+  if(!its.length||await n.pvMod(G.txtAlerta(its.slice(0,8)))){for(const x of its.slice(8))delete av[x.k];
+   s.av=av;if(peds.length)s.ped=Math.max(...peds.map(m=>m.t*1000));if(ps.length>=(s.ps.length||0)/2)s.ps=ps.map(p=>p.k);jset(KEY,s);if(its.length)n.ev('GUARDA: avisei '+its.length+' da lista de alerta');}
+  // --- 2) lacrado sem permissão ---
+  s.vi=s.vi||{};s.dia=s.dia||{};for(const k in s.vi)if(agora-s.vi[k]>2*DIA)delete s.vi[k];for(const k in s.dia)if(s.dia[k]!==hoje(agora))delete s.dia[k];
+  const de=Math.max(s.ini,agora-DIA),cand=ms.filter(m=>m.id&&!m.id.fromMe&&m.t*1000>de&&!s.vi[idDe(m)]&&G.anuncio(textoDe(m))).sort((a,b)=>a.t-b.t);
+  if(cand.length){const perm=await G.perm(true),lac=[];
+   for(const m of cand){const q=quem(m.author||m.id.participant);s.vi[idDe(m)]=agora;if(!q.k||(perm[q.k]&&perm[q.k].ok)||ps.some(p=>p.k===q.k&&p.adm)||s.dia[q.k]===hoje(m.t*1000)||lac.some(x=>x.k===q.k))continue;lac.push({...q,t:m.t*1000,txt:textoDe(m)});}
+   for(const x of lac)s.dia[x.k]=hoje(x.t);
+   if(!lac.length||await n.pvMod(G.txtLacrado(lac.slice(0,8)))){jset(KEY,s);if(lac.length)n.ev('GUARDA: avisei lacrado de '+lac.length);}}
+  G.erro='';G.falhaDesde=0;G.ultimo=agora;
+ }catch(e){G.erro=String(e&&e.message||e);G.falhaDesde=G.falhaDesde||Date.now();
+  // meia hora sem conseguir conferir: avisa uma vez por dia
+  const s=G.estado();if(Date.now()-G.falhaDesde>VALE&&s.falhou!==hoje(Date.now())&&await n.pvMod('🤖 ⚠️ Não estou conseguindo conferir a lista de alerta e os lacrados do grupo ('+G.erro+'). Continuo tentando.')){s.falhou=hoje(Date.now());jset(KEY,s);}
+ }finally{ocup=false;}};
+// ================= /lacrado no seu chat =================
+G.cmd=async t=>{const m=sem(t).trim().match(/^\/lacrados?(?:\s+(ok|libera|liberar|tira|tirar|lista)\b)?\s*(.*)$/);if(!m)return null;
+ const AJ='🤖 📦 Quem pode postar lacrado no grupo:\n/lacrado ok 1234 · libera (final do número)\n/lacrado tira 1234 · tira a permissão\n/lacrado lista · mostra quem pode';
+ if(m[1]==='lista'){const p=await G.perm(true),ok=Object.entries(p).filter(([,x])=>x.ok);return '🤖 📦 *Podem postar lacrado no MALORI TCG*\n'+(ok.length?ok.map(([k,x])=>`• ${x.nome||'Sem nome'} (final ${k.slice(-4)})`).join('\n'):'Ninguém liberado ainda.')+'\n\nOs adms do grupo também podem.';}
+ const d=m[2].replace(/\D/g,'');if(!m[1]||d.length<4)return AJ;const ok=/^(ok|lib)/.test(m[1]);
+ const p=await G.perm(true).catch(()=>({})),todos=new Map(membros(grupo()).map(x=>[x.k,x.nome]));for(const k in p)if(!todos.has(k))todos.set(k,p[k].nome);
+ const ks=[...todos.keys()].filter(k=>d.length>=10?k===G.chave(d):k.endsWith(d));
+ if(!ks.length)return `🤖 Não achei ninguém no grupo com o final ${d}. Confere o número e manda de novo.`;
+ if(ks.length>1)return `🤖 Tem ${ks.length} pessoas com esse final: ${ks.map(k=>todos.get(k)+' ('+k+')').join(', ')}. Manda de novo com o DDD e o número inteiro.`;
+ const c=jget(KPERM,{});c[ks[0]]={nome:todos.get(ks[0]),ok,ts:Date.now()};jset(KPERM,c);
+ return ok?`🤖 ✅ *${todos.get(ks[0])}* pode postar lacrado no MALORI TCG. Não aviso mais dessa pessoa.\nPra tirar: /lacrado tira ${ks[0].slice(-4)}`:`🤖 ✅ *${todos.get(ks[0])}* não pode mais postar lacrado. Se postar, eu te aviso.`;};
+let ocupC=false;
+G.cmdTick=async()=>{const n=U.__nucleo,H=U.__hidetag;if(ocupC||!n||!n.selfMsgs||!H||!H.ok()||n.captura)return;ocupC=true;
+ try{const K='malori_guarda_cmds',vi=jget(K,{});for(const m of n.selfMsgs(10)){if(vi[m.id]||!/^\/lacrados?\b/i.test(m.txt))continue;
+   vi[m.id]=Date.now();for(const k in vi)if(Date.now()-vi[k]>DIA)delete vi[k];jset(K,vi);let r;try{r=await G.cmd(m.txt);}catch(e){r='🤖 ⚠️ Não consegui agora ('+(e&&e.message||e)+'). Manda de novo daqui a pouco.';}if(r)await n.pvMod(r);}
+ }catch(e){G.erro=String(e);}finally{ocupC=false;}};
+if(!U.__guardaNoAuto){setTimeout(()=>{setInterval(G.tick,30000);G.tick();},45000);setInterval(G.cmdTick,5000);}
+});
 // ======== PARTE: Menu na tela (v2.0, 22/12/2026) ========
 // Botão 🎴 no WhatsApp Web (dá pra arrastar) com: chavinhas de liga/desliga, pausar tudo, divulgação do dia, ofertas, cobrança, live,
 // ficha do cliente da conversa aberta e cadastro. Passar o mouse mostra o comando que faz a mesma coisa pelo chat.
@@ -5427,7 +5529,7 @@ quandoPronto(()=>parte('Menu na tela',()=>{
 const W=U,D=document,KPOS='malori_menu_pos',KVIU='malori_menu_viu';if(W.__menu)return;
 const M=W.__menu={v:'2.0',aberto:false,tela:'inicio'};
 const ITENS=[
- ['Grupo da loja',[['oferta','Oferta do dia no grupo','1x por dia, às 19h, da aba Oferta do dia. Junto vai a divulgação do leilão no grupo.'],['boasvindas','Boas-vindas','Mensagem pra quem entra no grupo.']]],
+ ['Grupo da loja',[['oferta','Oferta do dia no grupo','1x por dia, às 19h, da aba Oferta do dia. Junto vai a divulgação do leilão no grupo.'],['boasvindas','Boas-vindas','Mensagem pra quem entra no grupo.'],['guarda','Avisos de moderação','Avisa só você: gente da lista de alerta e lacrado sem permissão.']]],
  ['Parceiros',[['divulga','Divulgação nos parceiros','Posts do dia nos grupos parceiros.']]],
  ['Clientes no privado',[['pix','Pix e envio automático','Responde quem pede a chave ou o envio.'],['avaliacao','Pedido de avaliação','Quando os Correios entregam. Desligado, quem receber nesse tempo não ganha a mensagem.']]],
  ['Jogos e consultas',[['caca','Caça Pokémon','Pokémon que aparece no grupo.'],...(KD_LIGADO?[['kdpkm','Quem é esse Pokémon','O jogo do /kdpkm.']]:[]),['liga','/liga nos grupos','Preço da Liga pra quem pedir.']]],
@@ -5758,7 +5860,7 @@ quandoPronto(()=>parte('Atualização',()=>{
 const W=U,RAW='https://raw.githubusercontent.com/gabmaloristore-ops/malori-whatsapp/main/malori-whatsapp-codigo.js',K='malori_atualiza';
 // v2.90: a versão "rodando" vem do próprio cabeçalho (@version) que o carregador 4.0 leu; o número fixo abaixo é só reserva.
 // (10/12: a v2.89 subiu o @version mas esqueceu este número → achava que estava velha e recarregava sem parar.)
-let AQUI='3.74';{const cc=(U.__maloriCarregador||{}).codigo;if(cc&&cc!=='?')AQUI=cc;}
+let AQUI='3.75';{const cc=(U.__maloriCarregador||{}).codigo;if(cc&&cc!=='?')AQUI=cc;}
 const sleep=x=>new Promise(r=>setTimeout(r,x));
 const jg=()=>{try{return JSON.parse(localStorage[K]||'{}')}catch(e){return {}}},js=o=>{try{localStorage[K]=JSON.stringify(o)}catch(e){}};
 const num=v=>String(v||'0').split('.').map(x=>parseInt(x)||0),maior=(a,b)=>{const x=num(a),y=num(b);for(let i=0;i<Math.max(x.length,y.length);i++){if((x[i]||0)!==(y[i]||0))return (x[i]||0)>(y[i]||0);}return false;};
