@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         malori TCG · WhatsApp (tudo num script só)
 // @namespace    malori-tcg
-// @version      3.80
+// @version      3.81
 // @description  Todos os scripts do WhatsApp da malori TCG num arquivo só: Núcleo (um por vez, /pausa, /status, /cmd), spoiler + Pix/envio + dados de envio, ajuste Pix/frete, lista de clientes, status na planilha, leilão automático, oferta do dia no grupo (19h), Caça Pokémon.
 // @match        https://web.whatsapp.com/*
 // @grant        GM_xmlhttpRequest
@@ -25,6 +25,7 @@
 // v2.76 (09/12/2026): abrir conversa — se a busca pelo nome inteiro não acha (emoji, "/" no nome, ex.: "🌊 Mar de Cartas/Grifo Geek", "VIT STORE TCG 💎🔥"), busca pelo pedaço de texto do nome e confere pelo título.
 // v2.75 (09/12/2026): atualização sem o Tampermonkey checar — o script instalado vira um carregador (v3.0) que puxa este arquivo (malori-whatsapp-codigo.js) por @require; com "Recursos externos → Intervalo de atualizações: Sempre" no Tampermonkey, a versão nova entra na próxima recarga.
 // v2.74 (09/12/2026): divulgação — no dia da live, a live passa na frente do leilão; VIT, PJ (2 posts/dia) e Biludo (até 5) recebem live E o outro tema no mesmo dia.
+// v3.81 (28/12/2026): /parceiro adiciona grupo parceiro na divulgação, escrito no seu chat (/parceiro nome do grupo) ou dentro do próprio grupo. Sem dizer o que divulgar, só nosso grupo e leilão. /parceiro tira desfaz.
 // v3.80 (28/12/2026): /rocket e /jenny acham os anúncios de 48 h mesmo com o WhatsApp recém-aberto (antes liam só o pedaço mais novo da conversa).
 // v3.79 (28/12/2026): /rocket e /jenny fora apagam a mensagem respondida e os anúncios da pessoa das últimas 48 h antes de remover; /jenny apaga o anúncio e adverte. Ao abrir, o script lê também o que passou no grupo enquanto estava fechado.
 // v3.78 (28/12/2026): /jenny: aviso no grupo pra quem posta lacrado sem permissão, respondendo o anúncio; /jenny fora remove. /rocket fica só com despedidas da Equipe Rocket.
@@ -207,7 +208,7 @@ const __corpo=function(){
 
 const U=typeof unsafeWindow!=='undefined'?unsafeWindow:window;
 if(U.__maloriTudo)return;
-const TUDO=U.__maloriTudo={versao:((U.__maloriCarregador||{}).codigo)||'3.80',partes:{}};
+const TUDO=U.__maloriTudo={versao:((U.__maloriCarregador||{}).codigo)||'3.81',partes:{}};
 const KD_LIGADO=false; // v3.65: jogo /kdpkm desligado a pedido do Gabriel; true traz tudo de volta (jogo, menu, comandos e textos)
 const parte=(nome,fn)=>{try{fn();TUDO.partes[nome]='ok';}catch(e){TUDO.partes[nome]='ERRO: '+e;try{console.error('[malori] parte '+nome+' falhou',e);}catch(x){}}};
 // v2.13: nome que aparece no GRUPO = só o primeiro nome ("Bruna trubby 0770 Ramos" → "Bruna"; "~ João" → "João"; só número → reserva)
@@ -631,6 +632,8 @@ N.textoCmds=()=>['🤖 *Comandos dos scripts*','',
  '• /divulga ok · libera já os posts da prévia (sem isso liberam sozinhos em 30 min) · /divulga cancelar · cancela a divulgação de hoje',
  '• /divulga vit ok · libera só esse grupo · /divulga vit cancelar · tira esse grupo hoje',
  '• /parceiros · lista os grupos parceiros, o que cada um libera e como está hoje',
+ '• /parceiro nome do grupo · adiciona o grupo na divulgação (só nosso grupo e leilão) · /parceiro nome do grupo: leilao live · escolhe o que divulgar (grupo, leilao, live, lacrado, tudo)',
+ '   (dentro do grupo: /parceiro ou /parceiro tudo; a resposta vem só aqui) · /parceiro tira nome do grupo · tira o que você adicionou por comando',
  '• /divulga tudo agora · manda pra todos os parceiros que faltam hoje, 1 por minuto',
  '• /divulga refazer · refaz o plano de hoje dos grupos que ainda não receberam (ex.: agora tem leilão)',
  '• /divulga vit leilao agora · /divulga biludo live 18h · força um post (temas: leilao, live, grupo, lacrado; "mesmo assim" no fim passa por cima das regras do grupo)',
@@ -2713,11 +2716,13 @@ L.parcPorNome = (p, gs) => { const k = chaveN(p.k || p.t), tem = chaveN(p.tem ||
 // grupo do parceiro agora: {id, nome} ou null
 L.parcGrupo = (p, lista) => { const gs = lista || L.gruposWA(), ids = jL(PARC_IDS, {}), v = ids[p.t]; let g = v && gs.find(x => x.id === v.id && !x.saiu);
   if (g) { if (g.nome !== v.nome) { ids[p.t] = { ...v, nome: g.nome, antes: v.nome }; localStorage[PARC_IDS] = JSON.stringify(ids); L.ev({ tipo: 'PARCEIRO mudou o nome do grupo', grupo: p.t, de: v.nome, para: g.nome }); } return g; }
+  if (p.extra) return null; // v3.81: adicionado por comando só vale pelo código do grupo
   g = L.parcPorNome(p, gs.filter(x => !x.saiu)); if (!g || Object.entries(ids).some(([t, x]) => t !== p.t && x.id === g.id)) return null; // grupo que já é de outro parceiro não serve
   if (!v || !gs.some(x => x.id === v.id && !x.saiu)) { ids[p.t] = { id: g.id, nome: g.nome }; localStorage[PARC_IDS] = JSON.stringify(ids); L.ev({ tipo: 'PARCEIRO: código do grupo guardado', grupo: p.t, nome: g.nome }); } return g; };
 L.parcAprende = () => { if (Date.now() - (L.parcTs || 0) < 10 * 60000) return; const gs = L.gruposWA(); if (gs.length < 3) return; L.parcTs = Date.now(); for (const p of PARCEIROS) L.parcGrupo(p, gs); };
 L.acharParceiro = async p => {
   { const g = L.parcGrupo(p); if (g) { if (W.__nucleo) (W.__nucleo.fixos = W.__nucleo.fixos || {})[g.nome] = g.id; return g.nome; } } // v3.48
+  if (p.extra) throw 'não achei o grupo (você saiu dele?): manda /parceiro lá dentro de novo ou escolhe no menu 🎴 > Divulgação > Grupos';
   // v0.14.17: (1) olha os 2 primeiros títulos da linha (grupo de comunidade mostra o nome da comunidade em cima);
   // (2) "tem": palavra que também tem que estar no nome (ex.: leilao); (3) com mais de um, fica o de nome igual ao cadastrado;
   // (4) a busca usa uma palavra só, sem acento (a busca do WhatsApp não acha "chapeu" em "Chapéu" nem "arx pokemon" em "[ARX] Pokémon").
@@ -2927,6 +2932,7 @@ L.divTick = async () => {
 L.divPostar = async g => {
   const dv = L.divGet(), P = dv.plano || {}, agora = Date.now(); if (!P[g]) return null;
   const e = P[g], j = e.forcado ? (L.divTemaExiste(e.tema, dv, [...PARCEIROS, DIV_TESTE].find(x => x.t === (e.g || g))) ? null : [0, Infinity]) : L.divJanela(e.tema), gn = e.g || g;
+  if (!parceiroDe(gn)) { delete P[g]; L.divSet(dv); return null; } // v3.81: parceiro que você tirou
   if (!j || agora > j[1] + 15 * 60000) { delete P[g]; L.divSet(dv); L.ev({ tipo: 'divulgação: tema não vale mais, refaço o plano', grupo: g, tema: e.tema }); return null; }
   const resumo = d => { const gs2 = Object.keys(d.plano), fim = gs2.every(x => d.plano[x].feito || d.plano[x].desistiu); if (!fim) return null;
     const f = gs2.filter(x => d.plano[x].feito), dz = gs2.filter(x => d.plano[x].desistiu);
@@ -3067,6 +3073,70 @@ L.divCmdTick = async () => {
     return resp(e2.feito ? `✅ ${TEMA_ICO[tema]} ${TEMA_NOME[tema]} postado no ${p.t} agora (${String(e2.feito).split(' ').pop().slice(0, 5)}).` + (regras.length ? '\n⚠️ Passei por cima: ' + regras.join('; ') + '.' : '')
       : `❌ Não consegui postar no ${p.t} agora (${res || e2.desistiu || 'erro'}). ` + (e2.desistiu ? 'Desisti.' : 'Tento de novo em 10 min.')); }
   return resp(`✅ ${TEMA_ICO[tema]} ${TEMA_NOME[tema]} no ${p.t} ${hh === null || hh < 0 ? 'agora (no próximo ciclo)' : 'às ' + hm(t)}. Não precisa de /divulga ok.` + (regras.length ? '\n⚠️ Passando por cima: ' + regras.join('; ') + '.' : '') + (W.__nucleo && W.__nucleo.parado && W.__nucleo.parado('divulga') ? '\n⏸️ A divulgação está pausada: só sai depois do /volta divulga.' : '')); };
+// ===== v3.81 (28/12/2026): /parceiro adiciona grupo na divulgação =====
+// No seu chat: /parceiro nome do grupo · /parceiro nome do grupo: leilao live · /parceiro tira nome do grupo
+// Dentro do grupo (só mensagem SUA): /parceiro · /parceiro tudo · /parceiro tira. No grupo o script não escreve nada: a resposta vai pro seu chat.
+// Sem dizer o que divulgar = nosso grupo e leilão (Gabriel, 28/12/2026). Regras: 1 post por dia, 10h–21h30, todo dia.
+// Ficam em localStorage.malori_parc_extras [{t, k, pode}], ligados pelo código do grupo (malori_parc_ids), e cada mudança vai pra planilha (linha "Parceiro;").
+const PARC_EXTRA = 'malori_parc_extras', PARC_VISTOS = 'malori_parc_cmds', PARC_JANELA = 12 * 3600000;
+for (const x of jL(PARC_EXTRA, [])) if (x && x.t && !PARCEIROS.some(p => p.t === x.t)) PARCEIROS.push({ ...x, extra: true });
+const parcSalva = () => { localStorage[PARC_EXTRA] = JSON.stringify(PARCEIROS.filter(p => p.extra).map(({ t, k, pode }) => ({ t, k, pode }))); };
+const parcLibera = p => TEMAS.filter(t => (p.pode || '').includes(LETRA[t])).map(t => TEMA_ICO[t] + ' ' + TEMA_NOME[t].toLowerCase()).join(' · ');
+const parcPlanilha = (p, nome, sit) => { const d = new Date(); L.filaPlanilha('Parceiro;' + [nome, parcLibera(p), sit, `${d.toLocaleDateString('pt-BR')} ${hm(d.getTime())}`].map(x => String(x).replace(/[|\n]/g, '/').trim() || '-').join('|')); };
+// "leilao live" → "lv" · "tudo" → "glvc" · null = tem palavra que não é tema
+const parcTemas = s => { let o = ''; for (const w of chaveN(s).split(' ').filter(w => w && w !== 'e')) { if (/^(tudo|todos)$/.test(w)) o += 'glvc'; else if (TEMA_ALIAS[w]) o += LETRA[TEMA_ALIAS[w]]; else return null; } return [...'glvc'].filter(l => o.includes(l)).join(''); };
+const PARC_AJ = '\n\nEx.: /parceiro nome do grupo · /parceiro nome do grupo: leilao live · /parceiro tira nome do grupo\nO que dá pra divulgar: grupo, leilao, live, lacrado ou tudo. Sem dizer nada, vai só nosso grupo e leilão.';
+// grupos que batem com o texto: nome igual > contém o texto > tem todas as palavras
+const parcAcha = (q, gs) => { const k = chaveN(q); if (!k) return []; const ws = k.split(' ');
+  for (const f of [n => n === k, n => n.includes(k), n => ws.every(w => n.split(' ').includes(w))]) { const a = gs.filter(g => f(chaveN(g.nome))); if (a.length) return a; } return []; };
+L.parcAdd = (g, pode) => {
+  if (grupoMeu({}, g.nome)) throw `o "${g.nome}" é grupo seu, não entra na divulgação de parceiros`;
+  if (g.saiu) throw `você não está mais no "${g.nome}"`;
+  const gs = L.gruposWA(); for (const p of PARCEIROS) L.parcGrupo(p, gs); // liga os antigos antes, pra não cadastrar o mesmo grupo 2 vezes
+  const dono = Object.entries(jL(PARC_IDS, {})).find(([, v]) => v.id === g.id), ja = dono && PARCEIROS.find(p => p.t === dono[0]);
+  if (ja && (!ja.extra || !pode || pode === ja.pode)) return `ℹ️ *${g.nome}* já é parceiro. Divulgo lá: ${parcLibera(ja)}.` + (pode && !ja.extra && pode !== ja.pode ? '\nEsse é dos antigos, com regra própria: pra mudar o que ele recebe, me pede no Claude.' : '');
+  if (ja) { ja.pode = pode; parcSalva(); parcPlanilha(ja, g.nome, 'mudou o que divulga'); L.ev({ tipo: 'PARCEIRO mudou pelo comando', grupo: ja.t, pode });
+    const dv = L.divGet(), P = dv.plano || {}; for (const c in P) if ((c === ja.t || P[c].g === ja.t) && !P[c].feito && !podeP(ja, LETRA[P[c].tema])) delete P[c]; L.divSet(dv);
+    return `✅ *${g.nome}* atualizado. Agora divulgo lá: ${parcLibera(ja)}.`; }
+  let t = g.nome, n = 2; while (PARCEIROS.some(p => p.t === t) || t === DIV_TESTE.t) t = `${g.nome} (${n++})`;
+  const p = { t, k: chaveN(g.nome), pode: pode || 'gl', extra: true }; PARCEIROS.push(p); parcSalva();
+  const ids = jL(PARC_IDS, {}); ids[t] = { id: g.id, nome: g.nome, manual: true }; localStorage[PARC_IDS] = JSON.stringify(ids);
+  parcPlanilha(p, g.nome, 'adicionado'); L.ev({ tipo: 'PARCEIRO adicionado pelo comando', grupo: t, pode: p.pode });
+  return [`✅ *${g.nome}* entrou nos parceiros (agora são ${PARCEIROS.length}).`, `Divulgo lá: ${parcLibera(p)}`, '1 post por dia, entre 10h e 21h30. Antes do primeiro post vem a prévia aqui, como sempre.',
+    ...(L.fechadoMod(g.nome) === true ? ['⚠️ Hoje só os adms conseguem escrever nesse grupo. Enquanto estiver assim, o post não sai.'] : []), '', `Pra desfazer: /parceiro tira ${g.nome}`].join('\n'); };
+L.parcTira = p => {
+  if (!p.extra) return `ℹ️ *${p.t}* é dos parceiros antigos, não sai por comando. Pra pular só hoje: /divulga ${p.k || p.t} cancelar. Pra tirar de vez, me pede no Claude.`;
+  const ids = jL(PARC_IDS, {}), nome = (ids[p.t] || {}).nome || p.t; delete ids[p.t]; localStorage[PARC_IDS] = JSON.stringify(ids);
+  PARCEIROS.splice(PARCEIROS.indexOf(p), 1); parcSalva();
+  const dv = L.divGet(), P = dv.plano || {}; for (const c in P) if ((c === p.t || P[c].g === p.t) && !P[c].feito) delete P[c]; L.divSet(dv);
+  parcPlanilha(p, nome, 'tirado'); L.ev({ tipo: 'PARCEIRO tirado pelo comando', grupo: p.t }); return `✅ *${nome}* saiu dos parceiros. Não divulgo mais nada lá.`; };
+// txt = o comando · g = grupo onde foi escrito (null = seu chat)
+L.parcComando = (txt, g) => {
+  let s = String(txt).replace(/^\s*\/parceiro\b/i, '').replace(/\s+/g, ' ').trim(); const mT = s.match(/^(tira|tirar|remove|remover)(?:\s+(.+))?$/i);
+  const varios = a => `⚠️ Achei mais de um: ${a.slice(0, 8).map(x => x.nome || x.t).join(' | ')}${a.length > 8 ? ' e outros' : ''}. Escreve o nome mais completo, ou manda o comando dentro do grupo.`;
+  if (g) { if (mT && !mT[2]) { const ids = jL(PARC_IDS, {}), p = PARCEIROS.find(p => ids[p.t] && ids[p.t].id === g.id); return p ? L.parcTira(p) : `ℹ️ *${g.nome}* não está nos parceiros.`; }
+    const pode = parcTemas(s); return pode === null ? `⚠️ Não entendi "${s}" no *${g.nome}*, então não adicionei. Lá dentro é só /parceiro, ou /parceiro com o que divulgar: grupo, leilao, live, lacrado ou tudo.` : L.parcAdd(g, pode); }
+  if (mT) { if (!mT[2]) return '⚠️ Faltou o nome do grupo.' + PARC_AJ; const ids = jL(PARC_IDS, {}), a = parcAcha(mT[2], PARCEIROS.map(p => ({ p, nome: (ids[p.t] || {}).nome || p.t })));
+    const b = a.length ? a : parcAcha(mT[2], PARCEIROS.map(p => ({ p, nome: p.t }))); return b.length === 1 ? L.parcTira(b[0].p) : b.length ? varios(b) : `⚠️ Não achei parceiro com "${mT[2]}". Manda /parceiros pra ver a lista.`; }
+  const gs = L.gruposWA().filter(x => !x.saiu && !grupoMeu({}, x.nome)); if (!gs.length) throw 'o WhatsApp ainda não carregou os grupos';
+  let pode = '', a = parcAcha(s, gs), q = s;
+  if (a.length !== 1) { // o que divulgar vem no fim, com ou sem ":" (o nome do grupo também pode ter "leilão", por isso o nome inteiro é tentado antes)
+    const i = s.lastIndexOf(':'), pd = i > 0 ? parcTemas(s.slice(i + 1)) : null;
+    if (pd) { q = s.slice(0, i).trim(); pode = pd; a = parcAcha(q, gs); }
+    else { const ws = s.split(' '); for (let n = ws.length - 1; n > 0; n--) { const t = parcTemas(ws.slice(n).join(' ')); if (t === null) break; const b = parcAcha(ws.slice(0, n).join(' '), gs); if (t && b.length) { q = ws.slice(0, n).join(' '); pode = t; a = b; if (b.length === 1) break; } } } }
+  return a.length === 1 ? L.parcAdd(a[0], pode) : (a.length ? varios(a) : `⚠️ Não achei nenhum grupo seu com "${q}" no nome.`) + PARC_AJ; };
+let parcOcup = false;
+L.parcAddTick = async () => {
+  const n = W.__nucleo, H = U.__hidetag; if (parcOcup || !n || !n.selfMsgs || n.captura || !H || !H.ok()) return; parcOcup = true;
+  try { const C = U.require('WAWebCollections'), de = Date.now() - PARC_JANELA, vi = jL(PARC_VISTOS, {}), RE = /^\/parceiro(\s|$)/i, fila = [];
+    for (const m of n.selfMsgs(PARC_JANELA / 60000)) if (/^\/parceiro\s+\S/i.test(m.txt) && !vi[m.id]) fila.push({ id: m.id, txt: m.txt, t: m.t, g: null }); // só "/parceiro" no seu chat continua sendo a lista
+    for (const ch of C.Chat.getModelsArray()) { const id = (ch.id && ch.id._serialized) || ''; if (!/@g\.us$/.test(id) || !ch.msgs || (ch.t || 0) * 1000 < de) continue;
+      for (const m of ch.msgs.getModelsArray()) { if (!m.id || !m.id.fromMe || m.type !== 'chat' || m.t * 1000 < de) continue; const txt = String(m.body || '').trim(), mid = String(m.id.id || m.id._serialized || '');
+        if (mid && !vi[mid] && RE.test(txt)) fila.push({ id: mid, txt, t: m.t * 1000, g: { id, nome: String(ch.formattedTitle || ch.name || '').trim(), saiu: !!ch.isReadOnly } }); } }
+    for (const x of fila.sort((a, b) => a.t - b.t)) { vi[x.id] = Date.now(); for (const k in vi) if (Date.now() - vi[k] > 2 * 864e5) delete vi[k]; localStorage[PARC_VISTOS] = JSON.stringify(vi);
+      let r; try { r = L.parcComando(x.txt, x.g); } catch (e) { r = `⚠️ Não adicionei: ${(e && e.message) || e}.`; } await n.pvMod('🤖 🤝 ' + r); }
+  } catch (e) { L.ev({ tipo: 'ERRO /parceiro', msg: String(e) }); } finally { parcOcup = false; } };
+setInterval(L.parcAddTick, 4000);
 // /live [quando] [hora] no seu chat · /live cancela
 // v0.14.14: /parceiros → lista os grupos parceiros e o que cada um libera
 L.parcCmdTick = async () => {
@@ -3080,6 +3150,7 @@ L.parcCmdTick = async () => {
     const e = hoje[p.t], st = !e ? '' : e.feito ? ' ✅ hoje: postado' : e.desistiu ? ` ❌ hoje: ${e.desistiu}` : e.ok ? ` ⏰ hoje: ${TEMA_NOME[e.tema] || e.tema} ${hm(e.t)}` : ` ⏳ hoje: esperando liberar`;
     return `• *${p.t}* (${p.k})\n   ${lib || 'nada liberado'}\n   📅 ${dias(p.dias)} · 🕒 ${hh(p.de || 10)}–${hh(p.ate || 21.5)} · 1 post/dia${(p.max || 1) > 1 ? ' (2 em dia de live)' : ''}${st}`; });
   return L.lock(() => L.pv([`🤖 *Parceiros da divulgação* (${PARCEIROS.length})`, '', ...linhasP, '',
+    'Pra adicionar outro: /parceiro nome do grupo (ou /parceiro dentro do grupo).',
     'Entre parênteses: a palavra que o script procura no nome do grupo (use ela no /divulga, ex.: /divulga vit cancelar).',
     'Ordem do tema do dia: live > leilão > nosso grupo > lacrados.'].join('\n'))); };
 L.liveCmdTick = async () => {
@@ -5939,7 +6010,7 @@ quandoPronto(()=>parte('Atualização',()=>{
 const W=U,RAW='https://raw.githubusercontent.com/gabmaloristore-ops/malori-whatsapp/main/malori-whatsapp-codigo.js',K='malori_atualiza';
 // v2.90: a versão "rodando" vem do próprio cabeçalho (@version) que o carregador 4.0 leu; o número fixo abaixo é só reserva.
 // (10/12: a v2.89 subiu o @version mas esqueceu este número → achava que estava velha e recarregava sem parar.)
-let AQUI='3.80';{const cc=(U.__maloriCarregador||{}).codigo;if(cc&&cc!=='?')AQUI=cc;}
+let AQUI='3.81';{const cc=(U.__maloriCarregador||{}).codigo;if(cc&&cc!=='?')AQUI=cc;}
 const sleep=x=>new Promise(r=>setTimeout(r,x));
 const jg=()=>{try{return JSON.parse(localStorage[K]||'{}')}catch(e){return {}}},js=o=>{try{localStorage[K]=JSON.stringify(o)}catch(e){}};
 const num=v=>String(v||'0').split('.').map(x=>parseInt(x)||0),maior=(a,b)=>{const x=num(a),y=num(b);for(let i=0;i<Math.max(x.length,y.length);i++){if((x[i]||0)!==(y[i]||0))return (x[i]||0)>(y[i]||0);}return false;};
