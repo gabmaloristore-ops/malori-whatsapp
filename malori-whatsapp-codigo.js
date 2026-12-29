@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         malori TCG · WhatsApp (tudo num script só)
 // @namespace    malori-tcg
-// @version      3.84
+// @version      3.85
 // @description  Todos os scripts do WhatsApp da malori TCG num arquivo só: Núcleo (um por vez, /pausa, /status, /cmd), spoiler + Pix/envio + dados de envio, ajuste Pix/frete, lista de clientes, status na planilha, leilão automático, oferta do dia no grupo (19h), Caça Pokémon.
 // @match        https://web.whatsapp.com/*
 // @grant        GM_xmlhttpRequest
@@ -25,6 +25,7 @@
 // v2.76 (09/12/2026): abrir conversa — se a busca pelo nome inteiro não acha (emoji, "/" no nome, ex.: "🌊 Mar de Cartas/Grifo Geek", "VIT STORE TCG 💎🔥"), busca pelo pedaço de texto do nome e confere pelo título.
 // v2.75 (09/12/2026): atualização sem o Tampermonkey checar — o script instalado vira um carregador (v3.0) que puxa este arquivo (malori-whatsapp-codigo.js) por @require; com "Recursos externos → Intervalo de atualizações: Sempre" no Tampermonkey, a versão nova entra na próxima recarga.
 // v2.74 (09/12/2026): divulgação — no dia da live, a live passa na frente do leilão; VIT, PJ (2 posts/dia) e Biludo (até 5) recebem live E o outro tema no mesmo dia.
+// v3.85 (28/12/2026): aviso da lista de alerta traz o nome dos grupos onde a pessoa foi apontada e a data (colunas da planilha), sempre com a explicação completa.
 // v3.84 (28/12/2026): aviso da lista de alerta diz direto o que a regra manda pra aquela pessoa (tira ou pode ficar) e por quê; quem pede e entra em seguida gera um aviso só.
 // v3.83 (28/12/2026): Caça Pokémon: /dex nome abre a Pokédex de outra pessoa (/dex nome completo lista todos). Só o Gabriel: no seu chat ou dentro do grupo.
 // v3.82 (28/12/2026): /parceiro respondendo a mensagem do convite (link ou cartão): entra no grupo e já cadastra. Fora do seu chat, o comando é apagado da conversa.
@@ -211,7 +212,7 @@ const __corpo=function(){
 
 const U=typeof unsafeWindow!=='undefined'?unsafeWindow:window;
 if(U.__maloriTudo)return;
-const TUDO=U.__maloriTudo={versao:((U.__maloriCarregador||{}).codigo)||'3.84',partes:{}};
+const TUDO=U.__maloriTudo={versao:((U.__maloriCarregador||{}).codigo)||'3.85',partes:{}};
 const KD_LIGADO=false; // v3.65: jogo /kdpkm desligado a pedido do Gabriel; true traz tudo de volta (jogo, menu, comandos e textos)
 const parte=(nome,fn)=>{try{fn();TUDO.partes[nome]='ok';}catch(e){TUDO.partes[nome]='ERRO: '+e;try{console.error('[malori] parte '+nome+' falhou',e);}catch(x){}}};
 // v2.13: nome que aparece no GRUPO = só o primeiro nome ("Bruna trubby 0770 Ramos" → "Bruna"; "~ João" → "João"; só número → reserva)
@@ -5599,7 +5600,7 @@ const aba=async(gid,hdr,forca)=>{const m=abas[gid];if(m&&Date.now()-m.ts<(forca?
  const L=U.__leilao;if(!L||!L.lerAba)throw 'a parte do leilão não carregou';const rows=await L.lerAba(gid),hi=rows.findIndex(hdr);if(hi<0)throw 'a planilha voltou incompleta';
  const h=rows[hi].map(x=>sem(x).trim()),out=rows.slice(hi+1).map(r=>n=>String(r[h.findIndex(x=>x.startsWith(n))]||'').trim());abas[gid]={ts:Date.now(),rows:out};return out;};
 G.lista=async forca=>{const o={};for(const r of await aba(GID_LISTA,r=>r.some(x=>sem(x).startsWith('digitos'))&&r.some(x=>sem(x).startsWith('forca')),forca)){
-  const d=r('digitos').replace(/\D/g,''),f=sem(r('forca'));if(d.length<8||/retirad/.test(f))continue;o[G.chave(d)]={nome:r('nome'),motivo:r('motivo'),concreto:/concret/.test(f),fontes:Math.max(1,parseInt(r('fontes'))||1)};}
+  const d=r('digitos').replace(/\D/g,''),f=sem(r('forca'));if(d.length<8||/retirad/.test(f))continue;o[G.chave(d)]={nome:r('nome'),motivo:r('motivo'),concreto:/concret/.test(f),fontes:Math.max(1,parseInt(r('fontes'))||1),onde:r('onde'),data:r('ultima consulta')};}
  if(!Object.keys(o).length)throw 'a lista de alerta voltou vazia';return o;};
 // o que ele mandou por comando vale mais que a aba
 G.perm=async forca=>{const o={};for(const r of await aba(GID_PERM,r=>r.some(x=>sem(x).startsWith('telefone'))&&r.some(x=>sem(x).startsWith('pode')),forca)){const d=r('telefone').replace(/\D/g,'');if(d.length>=8)o[G.chave(d)]={nome:r('nome'),ok:/^sim\b/.test(sem(r('pode'))),de:'planilha'};}
@@ -5607,14 +5608,14 @@ G.perm=async forca=>{const o={};for(const r of await aba(GID_PERM,r=>r.some(x=>s
 // ================= avisos =================
 const hm=t=>new Date(t).toLocaleTimeString('pt-BR',{hour:'2-digit',minute:'2-digit'}),corta=(t,n)=>{t=String(t||'').replace(/[*_~]/g,'').replace(/\s+/g,' ').trim();return t.length>n?t.slice(0,n-1)+'…':t;};
 // a regra dele: caso contado em detalhe, ou suspeita vinda de 2 lugares ou mais (coluna Fontes) = fora; suspeita de 1 lugar = pode ficar, sem vender
+const onde=l=>l.onde?['Onde: '+corta(l.onde,300)+(l.data?` (última vez: ${l.data})`:'')]:[];
 G.fora=l=>!!l.concreto||l.fontes>=2;
 G.txtAlerta=its=>['🤖 🚨 *Lista de alerta no MALORI TCG*',...its.map(x=>{const f=G.fora(x.l),fim=x.tel.slice(-4),quer=x.como==='pediu',
   faz=f?(quer?'*não deixa entrar*':'*tira do grupo*')+(x.l.concreto?(quer?' (só se provar que resolveu)':' (volta se provar que resolveu)'):''):(quer?'*pode entrar*':'*pode ficar*')+', mas só vende se mostrar referência',
   cmd=quer?'':f?`Pra tirar e apagar os anúncios: /rocket ${fim}`:`Se quiser tirar mesmo assim: /rocket ${fim}`;
-  if(x.ja)return ['',`🚪 *${x.nome}* ${G.fone(x.tel)} *entrou no grupo*. É quem eu te avisei às ${hm(x.ja)}.`,`👉 Pela sua regra: ${faz}.`,cmd].join('\n');
-  return ['',`${{pediu:'✋',entrou:'🚪',esta:'👥'}[x.como]} *${x.nome}* ${G.fone(x.tel)} *${{pediu:'pediu pra entrar',entrou:'entrou no grupo',esta:'está no grupo'}[x.como]}*.`,`👉 Pela sua regra: ${faz}.`,
+  return ['',`${{pediu:'✋',entrou:'🚪',esta:'👥'}[x.como]} *${x.nome}* ${G.fone(x.tel)} *${{pediu:'pediu pra entrar',entrou:'entrou no grupo',esta:'está no grupo'}[x.como]}*.${x.ja?` É quem eu te avisei às ${hm(x.ja)}.`:''}`,`👉 Pela sua regra: ${faz}.`,
    'Por quê: '+(x.l.concreto?'🔴 tem um caso contado em detalhe contra esse número.':f?`🟡 é suspeita, mas veio de ${x.l.fontes} lugares diferentes.`:'🟡 é só suspeita, e de um lugar só.'),
-   'O que falaram: '+(corta(x.l.motivo,260)||'não disseram o motivo.'),...(cmd?[cmd]:[])].join('\n');}),'','_Não fiz nada no grupo, a decisão é sua._'].join('\n');
+   ...onde(x.l),'O que falaram: '+(corta(x.l.motivo,260)||'não disseram o motivo.'),...(cmd?[cmd]:[])].join('\n');}),'','_Não fiz nada no grupo, a decisão é sua._'].join('\n');
 G.txtLacrado=its=>['🤖 📦 *Lacrado sem permissão no MALORI TCG*',...its.map(x=>['',`👤 ${x.nome} ${G.fone(x.tel)} · ${hm(x.t)}`,`💬 "${corta(x.txt,200)}"`,`Se você liberou: /lacrado ok ${x.tel.slice(-4)}`,`Pra apagar e advertir no grupo: /jenny ${x.tel.slice(-4)} · pra remover: /jenny fora ${x.tel.slice(-4)}`].join('\n')),'','_Não fiz nada no grupo. Da mesma pessoa, só aviso de novo amanhã._'].join('\n');
 const idDe=m=>String((m.id&&(m.id.id||m.id._serialized))||''),textoDe=m=>m.type==='chat'?m.body:/^(image|video|document|album)$/.test(m.type)?m.caption:'';
 const hoje=t=>new Date(t).toDateString();
@@ -6077,7 +6078,7 @@ quandoPronto(()=>parte('Atualização',()=>{
 const W=U,RAW='https://raw.githubusercontent.com/gabmaloristore-ops/malori-whatsapp/main/malori-whatsapp-codigo.js',K='malori_atualiza';
 // v2.90: a versão "rodando" vem do próprio cabeçalho (@version) que o carregador 4.0 leu; o número fixo abaixo é só reserva.
 // (10/12: a v2.89 subiu o @version mas esqueceu este número → achava que estava velha e recarregava sem parar.)
-let AQUI='3.84';{const cc=(U.__maloriCarregador||{}).codigo;if(cc&&cc!=='?')AQUI=cc;}
+let AQUI='3.85';{const cc=(U.__maloriCarregador||{}).codigo;if(cc&&cc!=='?')AQUI=cc;}
 const sleep=x=>new Promise(r=>setTimeout(r,x));
 const jg=()=>{try{return JSON.parse(localStorage[K]||'{}')}catch(e){return {}}},js=o=>{try{localStorage[K]=JSON.stringify(o)}catch(e){}};
 const num=v=>String(v||'0').split('.').map(x=>parseInt(x)||0),maior=(a,b)=>{const x=num(a),y=num(b);for(let i=0;i<Math.max(x.length,y.length);i++){if((x[i]||0)!==(y[i]||0))return (x[i]||0)>(y[i]||0);}return false;};
