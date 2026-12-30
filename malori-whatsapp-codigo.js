@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         malori TCG · WhatsApp (tudo num script só)
 // @namespace    malori-tcg
-// @version      3.86
+// @version      3.87
 // @description  Todos os scripts do WhatsApp da malori TCG num arquivo só: Núcleo (um por vez, /pausa, /status, /cmd), spoiler + Pix/envio + dados de envio, ajuste Pix/frete, lista de clientes, status na planilha, leilão automático, oferta do dia no grupo (19h), Caça Pokémon.
 // @match        https://web.whatsapp.com/*
 // @grant        GM_xmlhttpRequest
@@ -25,6 +25,7 @@
 // v2.76 (09/12/2026): abrir conversa — se a busca pelo nome inteiro não acha (emoji, "/" no nome, ex.: "🌊 Mar de Cartas/Grifo Geek", "VIT STORE TCG 💎🔥"), busca pelo pedaço de texto do nome e confere pelo título.
 // v2.75 (09/12/2026): atualização sem o Tampermonkey checar — o script instalado vira um carregador (v3.0) que puxa este arquivo (malori-whatsapp-codigo.js) por @require; com "Recursos externos → Intervalo de atualizações: Sempre" no Tampermonkey, a versão nova entra na próxima recarga.
 // v2.74 (09/12/2026): divulgação — no dia da live, a live passa na frente do leilão; VIT, PJ (2 posts/dia) e Biludo (até 5) recebem live E o outro tema no mesmo dia.
+// v3.87 (30/12/2026): quem é liberado (/adm ok ou menu) recebe no privado um aviso com o que pode fazer e como usar; comando novo liberado depois também avisa. /adm avisa nome manda de novo.
 // v3.86 (30/12/2026): menu > Quem pode usar comandos: libera outra pessoa pra usar o /rocket no MALORI TCG, com chavinha pra /jenny e /lacrado. Pelo chat: /adm ok nome, /adm tira nome, /adm lista. Ela usa respondendo ou marcando a pessoa, e tudo que fizer chega no seu chat.
 // v3.85 (28/12/2026): aviso da lista de alerta traz o nome dos grupos onde a pessoa foi apontada e a data (colunas da planilha), sempre com a explicação completa.
 // v3.84 (28/12/2026): aviso da lista de alerta diz direto o que a regra manda pra aquela pessoa (tira ou pode ficar) e por quê; quem pede e entra em seguida gera um aviso só.
@@ -213,7 +214,7 @@ const __corpo=function(){
 
 const U=typeof unsafeWindow!=='undefined'?unsafeWindow:window;
 if(U.__maloriTudo)return;
-const TUDO=U.__maloriTudo={versao:((U.__maloriCarregador||{}).codigo)||'3.86',partes:{}};
+const TUDO=U.__maloriTudo={versao:((U.__maloriCarregador||{}).codigo)||'3.87',partes:{}};
 const KD_LIGADO=false; // v3.65: jogo /kdpkm desligado a pedido do Gabriel; true traz tudo de volta (jogo, menu, comandos e textos)
 const parte=(nome,fn)=>{try{fn();TUDO.partes[nome]='ok';}catch(e){TUDO.partes[nome]='ERRO: '+e;try{console.error('[malori] parte '+nome+' falhou',e);}catch(x){}}};
 // v2.13: nome que aparece no GRUPO = só o primeiro nome ("Bruna trubby 0770 Ramos" → "Bruna"; "~ João" → "João"; só número → reserva)
@@ -660,8 +661,8 @@ N.textoCmds=()=>['🤖 *Comandos dos scripts*','',
  '• /rocket · mostra quem da lista de alerta está no grupo · /rocket 1234 · apaga os anúncios dela (48 h) e remove calado (vários finais: /rocket 1234 5678)',
  '   (no grupo: responde a mensagem da pessoa com /rocket e ela sai com despedida; só vale se for você ou quem você liberou com /adm, e nunca remove adm)',
  '• /jenny 1234 · apaga o anúncio e adverte no grupo quem postou lacrado sem permissão (ou responde o anúncio no grupo com /jenny) · /jenny fora 1234 · apaga e remove',
- '• /adm ok nome (ou final do número) · libera essa pessoa pra usar o /rocket no grupo (ou responde a mensagem dela com /adm ok) · /adm ok nome jenny · libera mais um (rocket, jenny, lacrado ou tudo)',
- '   /adm tira nome · /adm tira nome jenny · tira só esse · /adm lista · também no menu 🎴 > Quem pode usar comandos',
+ '• /adm ok nome (ou final do número) · libera essa pessoa pra usar o /rocket no grupo (ou responde a mensagem dela com /adm ok) · /adm ok nome jenny · libera mais um (rocket, jenny, lacrado ou tudo). A pessoa recebe no privado o que pode fazer',
+ '   /adm avisa nome · manda esse aviso de novo · /adm tira nome · /adm tira nome jenny · tira só esse · /adm lista · também no menu 🎴 > Quem pode usar comandos',
  '• /boasvindas Victor · manda as boas-vindas já (vários: /boasvindas Victor, Ana)','',
  '🔥 *Oferta do dia no grupo* (19h com @todos, da aba Oferta do dia · em dia de leilão: leilão ~12h, ~17h com @todos, ~21h)',
  '• /oferta · prévia da próxima',
@@ -5744,13 +5745,27 @@ const rocketsNoGrupo=()=>{const g=grupo();if(!g||!g.msgs)return [];const de=Date
 G.adms=()=>jget(KADM,{});G.MAXDIA=10;
 const ACMD=G.ACMD=['rocket','jenny','lacrado'];
 // grava os comandos de uma pessoa (vazio = sai da lista). Usado pelo /adm e pelas chavinhas do menu
-G.admPoe=(k,nome,cmds)=>{const a=G.adms(),l=ACMD.filter(x=>cmds.includes(x));if(l.length)a[k]={...(a[k]||{}),nome,cmds:l,ts:(a[k]||{}).ts||Date.now()};else delete a[k];jset(KADM,a);return l;};
+G.admPoe=(k,nome,cmds)=>{const a=G.adms(),l=ACMD.filter(x=>cmds.includes(x));if(l.length)a[k]={...(a[k]||{}),nome,cmds:l,av:((a[k]||{}).av||[]).filter(x=>l.includes(x)),ts:(a[k]||{}).ts||Date.now()};else delete a[k];jset(KADM,a);return l;};
 G.pessoas=()=>{const n=U.__nucleo,eu=n&&n.meusIds?[...n.meusIds()].map(G.chave):[];return membros(grupo()).filter(p=>!eu.includes(p.k)).map(p=>({k:p.k,nome:p.nome,tel:p.tel}));};
+// v3.87: aviso no privado de quem foi liberado. av = comandos que a pessoa já sabe que tem
+G.txtAdm=(nome,cmds)=>{const q=x=>cmds.includes(x);return ['🤖 _Mensagem automática da malori TCG_','',`Oi, ${TUDO.pNome(nome,'tudo bem')}! 🎖️ O Gabriel liberou você pra ajudar a cuidar do grupo *MALORI TCG*.`,'','*O que você pode fazer:*',
+ ...(q('rocket')?['🚀 */rocket* · apaga os anúncios da pessoa das últimas 48 h e remove ela do grupo']:[]),
+ ...(q('jenny')?['👮‍♀️ */jenny* · apaga o anúncio de lacrado sem permissão e manda uma advertência no grupo'+(q('rocket')?' (*/jenny fora* também remove)':'')]:[]),
+ ...(q('lacrado')?['📦 */lacrado ok* · libera a pessoa pra postar lacrado (*/lacrado tira* desfaz)']:[]),
+ '','*Como usar:* no grupo, responde a mensagem da pessoa com o comando. Aqui no privado não funciona.','',
+ '*Bom saber:*',...(q('rocket')?['• O /rocket vale na hora, sem pedir confirmação',`• Dá pra remover até ${G.MAXDIA} pessoas por dia`]:[]),'• Não funciona com os adms do grupo','• O Gabriel recebe um aviso de tudo que você fizer','• Se não acontecer nada em 1 minuto, chama o Gabriel'].join('\n');};
+// manda o aviso se tiver comando que a pessoa ainda não sabe (ou sempre, com forca). Devolve a frase pro Gabriel, ou '' se não precisou
+G.admAvisa=async(k,forca)=>{const x=G.adms()[k];if(!x||(!forca&&x.cmds.every(c=>(x.av||[]).includes(c))))return '';const cmds=x.cmds.slice();
+ try{const p=G.pessoas().find(y=>y.k===k);if(!p)throw 'a pessoa não está no grupo';await U.__hidetag.pvNumero('+'+p.tel,G.txtAdm(x.nome,cmds));
+  const a=G.adms();if(a[k]){a[k].av=cmds.filter(c=>a[k].cmds.includes(c));jset(KADM,a);}return `📩 Mandei no privado de *${x.nome}* o que pode fazer com ${lcmd(cmds)}.`;}
+ catch(e){return `⚠️ Não consegui avisar *${x.nome}* no privado (${e&&e.message||e}). Pra tentar de novo: /adm avisa ${k.slice(-4)}`;}};
+// menu: espera uns segundos pra juntar várias chavinhas num aviso só, e conta no seu chat
+const tAv={};G.admAvisaJa=(k,ms,forca)=>{clearTimeout(tAv[k]);return new Promise(r=>{tAv[k]=setTimeout(async()=>{const t=await G.admAvisa(k,forca);if(t)await U.__nucleo.pvMod('🤖 '+t);r(t);},ms);});};
 const lcmd=l=>l.map(x=>'/'+x).join(', ').replace(/, ([^,]*)$/,' e $1');
-G.adm=async(t,ids)=>{const AJ='🤖 🎖️ Quem mais pode usar os comandos no grupo:\n/adm ok nome · libera o /rocket (nome ou final do número)\n/adm ok nome jenny · libera mais um (rocket, jenny, lacrado ou tudo)\n/adm tira nome · tira tudo\n/adm tira nome jenny · tira só esse\n/adm lista · mostra quem pode\nNo grupo também dá: responde a mensagem da pessoa com /adm ok. E tem as chavinhas no menu 🎴.';
- const m=sem(t).trim().match(/^\/adms?(?:\s+(ok|libera|liberar|tira|tirar|lista)\b)?\s*(.*)$/),a=G.adms(),g=grupo();if(!m)return null;if(!g)throw 'não achei o grupo';const ps=membros(g);
+G.adm=async(t,ids)=>{const AJ='🤖 🎖️ Quem mais pode usar os comandos no grupo:\n/adm ok nome · libera o /rocket (nome ou final do número)\n/adm ok nome jenny · libera mais um (rocket, jenny, lacrado ou tudo)\n/adm tira nome · tira tudo\n/adm tira nome jenny · tira só esse\n/adm avisa nome · manda de novo no privado o que pode fazer\n/adm lista · mostra quem pode\nNo grupo também dá: responde a mensagem da pessoa com /adm ok. E tem as chavinhas no menu 🎴.';
+ const m=sem(t).trim().match(/^\/adms?(?:\s+(ok|libera|liberar|tira|tirar|lista|avisa|avisar)\b)?\s*(.*)$/),a=G.adms(),g=grupo();if(!m)return null;if(!g)throw 'não achei o grupo';const ps=membros(g);
  if(m[1]==='lista'){const l=Object.entries(a);return '🤖 🎖️ *Podem usar comandos no MALORI TCG*\n'+(l.length?l.map(([k,x])=>`• ${x.nome} (final ${k.slice(-4)}): ${lcmd(x.cmds)}${ps.some(p=>p.k===k)?'':' · não está no grupo'}`).join('\n'):'Só você, por enquanto.');}
- const tira=/^tira/.test(m[1]||''),resto=ids.length?m[2].replace(/@\d+/g,' '):m[2],pal=resto.split(/[\s,]+/).filter(x=>x&&!/^[\d()+-]+$/.test(x)),nm=ids.length?'':pal.filter(x=>!ACMD.includes(x.replace(/^\//,''))&&x!=='tudo').join(' '),d=ids.length?'':resto.replace(/\D/g,'');
+ const avisa=/^avisa/.test(m[1]||''),tira=avisa||/^tira/.test(m[1]||''),resto=ids.length?m[2].replace(/@\d+/g,' '):m[2],pal=resto.split(/[\s,]+/).filter(x=>x&&!/^[\d()+-]+$/.test(x)),nm=ids.length?'':pal.filter(x=>!ACMD.includes(x.replace(/^\//,''))&&x!=='tudo').join(' '),d=ids.length?'':resto.replace(/\D/g,'');
  if(!m[1]||(!ids.length&&!nm&&d.length!==4&&d.length<10))return AJ;
  const todos=new Map(ps.map(p=>[p.k,p.nome]));if(tira)for(const k in a)todos.set(k,todos.get(k)||a[k].nome);
  const alvo=ids.map(i=>quem(i).k),ks=[...todos.keys()].filter(k=>ids.length?alvo.includes(k):(!tira||a[k])&&(!nm||sem(todos.get(k)).includes(nm))&&(!d||(d.length===4?k.endsWith(d):k===G.chave(d))));
@@ -5758,10 +5773,11 @@ G.adm=async(t,ids)=>{const AJ='🤖 🎖️ Quem mais pode usar os comandos no g
  if(ks.length>1)return `🤖 Tem ${ks.length} pessoas: ${ks.slice(0,8).map(k=>todos.get(k)+' ('+k+')').join(', ')}${ks.length>8?'…':''}. Manda uma por vez, com o DDD e o número inteiro.`;
  const k=ks[0],nome=todos.get(k),eu=U.__nucleo.meusIds?[...U.__nucleo.meusIds()].map(G.chave):[];if(eu.includes(k))return '🤖 Esse é você, já pode tudo.';
  const ped=pal.includes('tudo')?ACMD:ACMD.filter(x=>pal.some(y=>y.replace(/^\//,'')===x));
- if(tira){if(!a[k])return `🤖 *${nome}* não está na lista de liberados.`;const fica=ped.length?a[k].cmds.filter(x=>!ped.includes(x)):[];G.admPoe(k,nome,fica);
+ if(tira){if(!a[k])return `🤖 *${nome}* não está na lista de liberados.`;if(avisa)return '🤖 '+await G.admAvisa(k,true);const fica=ped.length?a[k].cmds.filter(x=>!ped.includes(x)):[];G.admPoe(k,nome,fica);
   return fica.length?`🤖 ✅ *${nome}* agora só pode usar ${lcmd(fica)}.`:`🤖 ✅ *${nome}* não pode mais usar comandos no grupo.`;}
  const ja=a[k]?a[k].cmds:[],cmds=G.admPoe(k,nome,ped.length?[...ja,...ped]:ja.length?ja:['rocket']);
- return `🤖 ✅ *${nome}* (final ${k.slice(-4)}) pode usar ${lcmd(cmds)} no MALORI TCG.\n\nAvisa a pessoa: é só responder a mensagem de alguém no grupo com o comando.\n${cmds.includes('rocket')?`Remove até ${G.MAXDIA} por dia e nunca adm. `:''}Tudo que ela fizer eu te conto aqui.\nPra tirar: /adm tira ${k.slice(-4)}`;};
+ const av=await G.admAvisa(k);
+ return `🤖 ✅ *${nome}* (final ${k.slice(-4)}) pode usar ${lcmd(cmds)} no MALORI TCG.\n${av||'📩 A pessoa já tinha sido avisada no privado.'}\n\n${cmds.includes('rocket')?`Remove até ${G.MAXDIA} por dia e nunca adm. `:''}Tudo que ela fizer eu te conto aqui.\nPra tirar: /adm tira ${k.slice(-4)}`;};
 // comando de quem ele liberou: responde no grupo só o que a pessoa precisa saber (sem telefone) e conta tudo no chat dele
 G.porAdm=async m=>{const a=G.adms()[m.por];if(!a)return null;const c=/^\/l/i.test(m.txt)?'lacrado':/^\/jenny/i.test(m.txt)?'jenny':'rocket',rem=c==='rocket'||(c==='jenny'&&/\bfora\b/i.test(m.txt));
  const fala=async t=>{try{await U.__hidetag.mandar(grupo(),'🤖 '+t,{quotedMsg:m.msg});}catch(e){}};
@@ -5997,12 +6013,12 @@ TELAS.adms=['Quem pode usar comandos',()=>{const G=W.__guarda;if(!G||!G.pessoas)
   for(const x of G.ACMD){const on=a[k].cmds.includes(x),l=el('button',FONTE+'display:flex;align-items:center;gap:10px;width:100%;border:0;background:none;color:inherit;text-align:left;padding:7px 0;cursor:pointer'),t=el('span','flex:1;min-width:0'),tr=el('span','position:relative;flex:none;width:38px;height:22px;border-radius:11px;background:'+(on?VERDE:'#54656f'));
    l.setAttribute('role','switch');l.setAttribute('aria-label',nome(k)+': /'+x);l.setAttribute('aria-checked',String(on));l.dataset.cmdAdm=x;t.append(el('span','display:block;font-size:14px','/'+x),el('span','display:block;'+FRACO,EXP[x]));tr.append(el('span','position:absolute;top:3px;width:16px;height:16px;border-radius:50%;background:#fff;left:'+(on?'19px':'3px')));l.append(t,tr);
    // desligar o último não tira a pessoa da tela sem querer: pra isso tem o botão
-   l.onclick=()=>{const v=(G.adms()[k]||{cmds:[]}).cmds,n=on?v.filter(y=>y!==x):[...v,x];if(!n.length)return diz('É o único comando dessa pessoa. Pra tirar, usa "Tirar da lista".','erro');G.admPoe(k,nome(k),n);diz('');M.ir('adms',true);};d.append(l);}
-  d.append(linha(botao('Tirar da lista',()=>{G.admPoe(k,'',[]);diz('Pronto, não pode mais usar comandos.');M.ir('adms',true);},{cor:'verm'})));c.append(d);}
+   l.onclick=()=>{const v=(G.adms()[k]||{cmds:[]}).cmds,n=on?v.filter(y=>y!==x):[...v,x];if(!n.length)return diz('É o único comando dessa pessoa. Pra tirar, usa "Tirar da lista".','erro');G.admPoe(k,nome(k),n);diz(on?'':'Vou avisar '+nome(k)+' no privado em alguns segundos.');M.ir('adms',true);G.admAvisaJa(k,8000);};d.append(l);}
+  d.append(linha(botao('Avisar no privado',()=>confirma(d,`Mandar pra ${nome(k)} no privado o que pode fazer?`,'Mandar',async()=>{diz('Mandando…','espera');const t=await G.admAvisaJa(k,0,true);diz(t.replace(/\*/g,''),/^⚠️/.test(t)?'erro':'');}),{cmd:'/adm avisa nome'}),botao('Tirar da lista',()=>{G.admPoe(k,'',[]);diz('Pronto, não pode mais usar comandos.');M.ir('adms',true);},{cor:'verm'})));c.append(d);}
  if(!Object.keys(a).length)c.append(bloco('Só você, por enquanto.'));
  const ls=el('div'),[w,q]=entrada('Liberar alguém (nome ou final do número)','text'),limpa=t=>String(t||'').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'');q.dataset.adm='busca';c.append(w,ls);
  const lista=()=>{const v=limpa(q.value.trim());ls.replaceChildren();if(v.length>=2){const its=ps.filter(p=>!a[p.k]&&(limpa(p.nome).includes(v)||(/^\d{4,}$/.test(v)&&p.k.endsWith(v)))).slice(0,12);if(!its.length)ls.append(el('div',FRACO,'Não achei no grupo.'));
-   for(const p of its){const d=el('div','margin-bottom:6px');d.append(botao(`${p.nome} · final ${p.k.slice(-4)}`,()=>confirma(d,`Liberar o /rocket pra ${p.nome} (final ${p.k.slice(-4)})? Essa pessoa vai poder remover gente do MALORI TCG.`,'Liberar',()=>{G.admPoe(p.k,p.nome,['rocket']);diz(p.nome+' já pode usar o /rocket. Avisa a pessoa.');M.ir('adms',true);}),{css:'width:100%;text-align:left;white-space:normal;overflow-wrap:anywhere;'}));ls.append(d);}}lugar();};
+   for(const p of its){const d=el('div','margin-bottom:6px');d.append(botao(`${p.nome} · final ${p.k.slice(-4)}`,()=>confirma(d,`Liberar o /rocket pra ${p.nome} (final ${p.k.slice(-4)})? Essa pessoa vai poder remover gente do MALORI TCG e recebe no privado um aviso com o que pode fazer.`,'Liberar',()=>{G.admPoe(p.k,p.nome,['rocket']);M.ir('adms',true);diz(p.nome+' já pode usar o /rocket. Mandando o aviso no privado…','espera');G.admAvisaJa(p.k,0).then(t=>{if(t)diz(t.replace(/\*/g,''),/^⚠️/.test(t)?'erro':'');});}),{css:'width:100%;text-align:left;white-space:normal;overflow-wrap:anywhere;'}));ls.append(d);}}lugar();};
  q.addEventListener('input',lista);corpo.replaceChildren(c);}];
 TELAS.comandos=['Comandos do chat',()=>{corpo.replaceChildren(el('div','white-space:pre-wrap;overflow-wrap:anywhere;font-size:12px;line-height:1.5;user-select:text',N().textoCmds().replace(/[*_]/g,'').replace(/^🤖 Comandos dos scripts\s*/,'')));}];
 // ================= CLIENTE =================
@@ -6143,7 +6159,7 @@ quandoPronto(()=>parte('Atualização',()=>{
 const W=U,RAW='https://raw.githubusercontent.com/gabmaloristore-ops/malori-whatsapp/main/malori-whatsapp-codigo.js',K='malori_atualiza';
 // v2.90: a versão "rodando" vem do próprio cabeçalho (@version) que o carregador 4.0 leu; o número fixo abaixo é só reserva.
 // (10/12: a v2.89 subiu o @version mas esqueceu este número → achava que estava velha e recarregava sem parar.)
-let AQUI='3.86';{const cc=(U.__maloriCarregador||{}).codigo;if(cc&&cc!=='?')AQUI=cc;}
+let AQUI='3.87';{const cc=(U.__maloriCarregador||{}).codigo;if(cc&&cc!=='?')AQUI=cc;}
 const sleep=x=>new Promise(r=>setTimeout(r,x));
 const jg=()=>{try{return JSON.parse(localStorage[K]||'{}')}catch(e){return {}}},js=o=>{try{localStorage[K]=JSON.stringify(o)}catch(e){}};
 const num=v=>String(v||'0').split('.').map(x=>parseInt(x)||0),maior=(a,b)=>{const x=num(a),y=num(b);for(let i=0;i<Math.max(x.length,y.length);i++){if((x[i]||0)!==(y[i]||0))return (x[i]||0)>(y[i]||0);}return false;};
