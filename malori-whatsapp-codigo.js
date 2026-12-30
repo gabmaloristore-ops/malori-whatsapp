@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         malori TCG · WhatsApp (tudo num script só)
 // @namespace    malori-tcg
-// @version      3.87
+// @version      3.88
 // @description  Todos os scripts do WhatsApp da malori TCG num arquivo só: Núcleo (um por vez, /pausa, /status, /cmd), spoiler + Pix/envio + dados de envio, ajuste Pix/frete, lista de clientes, status na planilha, leilão automático, oferta do dia no grupo (19h), Caça Pokémon.
 // @match        https://web.whatsapp.com/*
 // @grant        GM_xmlhttpRequest
@@ -25,6 +25,7 @@
 // v2.76 (09/12/2026): abrir conversa — se a busca pelo nome inteiro não acha (emoji, "/" no nome, ex.: "🌊 Mar de Cartas/Grifo Geek", "VIT STORE TCG 💎🔥"), busca pelo pedaço de texto do nome e confere pelo título.
 // v2.75 (09/12/2026): atualização sem o Tampermonkey checar — o script instalado vira um carregador (v3.0) que puxa este arquivo (malori-whatsapp-codigo.js) por @require; com "Recursos externos → Intervalo de atualizações: Sempre" no Tampermonkey, a versão nova entra na próxima recarga.
 // v2.74 (09/12/2026): divulgação — no dia da live, a live passa na frente do leilão; VIT, PJ (2 posts/dia) e Biludo (até 5) recebem live E o outro tema no mesmo dia.
+// v3.88 (30/12/2026): lista de banidos: todo /rocket e /jenny fora anota quem saiu (aba Banidos da planilha), pede no privado o motivo pra quem removeu e avisa no seu chat se a pessoa pedir pra entrar ou voltar. /banidos, /desban 1234, /motivo 1234 texto.
 // v3.87 (30/12/2026): quem é liberado (/adm ok ou menu) recebe no privado um aviso com o que pode fazer e como usar; comando novo liberado depois também avisa. /adm avisa nome manda de novo.
 // v3.86 (30/12/2026): menu > Quem pode usar comandos: libera outra pessoa pra usar o /rocket no MALORI TCG, com chavinha pra /jenny e /lacrado. Pelo chat: /adm ok nome, /adm tira nome, /adm lista. Ela usa respondendo ou marcando a pessoa, e tudo que fizer chega no seu chat.
 // v3.85 (28/12/2026): aviso da lista de alerta traz o nome dos grupos onde a pessoa foi apontada e a data (colunas da planilha), sempre com a explicação completa.
@@ -214,7 +215,7 @@ const __corpo=function(){
 
 const U=typeof unsafeWindow!=='undefined'?unsafeWindow:window;
 if(U.__maloriTudo)return;
-const TUDO=U.__maloriTudo={versao:((U.__maloriCarregador||{}).codigo)||'3.87',partes:{}};
+const TUDO=U.__maloriTudo={versao:((U.__maloriCarregador||{}).codigo)||'3.88',partes:{}};
 const KD_LIGADO=false; // v3.65: jogo /kdpkm desligado a pedido do Gabriel; true traz tudo de volta (jogo, menu, comandos e textos)
 const parte=(nome,fn)=>{try{fn();TUDO.partes[nome]='ok';}catch(e){TUDO.partes[nome]='ERRO: '+e;try{console.error('[malori] parte '+nome+' falhou',e);}catch(x){}}};
 // v2.13: nome que aparece no GRUPO = só o primeiro nome ("Bruna trubby 0770 Ramos" → "Bruna"; "~ João" → "João"; só número → reserva)
@@ -663,6 +664,8 @@ N.textoCmds=()=>['🤖 *Comandos dos scripts*','',
  '• /jenny 1234 · apaga o anúncio e adverte no grupo quem postou lacrado sem permissão (ou responde o anúncio no grupo com /jenny) · /jenny fora 1234 · apaga e remove',
  '• /adm ok nome (ou final do número) · libera essa pessoa pra usar o /rocket no grupo (ou responde a mensagem dela com /adm ok) · /adm ok nome jenny · libera mais um (rocket, jenny, lacrado ou tudo). A pessoa recebe no privado o que pode fazer',
  '   /adm avisa nome · manda esse aviso de novo · /adm tira nome · /adm tira nome jenny · tira só esse · /adm lista · também no menu 🎴 > Quem pode usar comandos',
+ '• /banidos · quem saiu por /rocket ou /jenny fora, com o motivo (também na aba Banidos) · /desban 1234 · libera a pessoa (nome ou final)',
+ '   /motivo 1234 texto · anota por que saiu (ou responde a mensagem do /rocket aqui no seu chat)',
  '• /boasvindas Victor · manda as boas-vindas já (vários: /boasvindas Victor, Ana)','',
  '🔥 *Oferta do dia no grupo* (19h com @todos, da aba Oferta do dia · em dia de leilão: leilão ~12h, ~17h com @todos, ~21h)',
  '• /oferta · prévia da próxima',
@@ -983,6 +986,7 @@ A.tick=async()=>{const l=A.log();l.heartbeat=new Date().toLocaleString('pt-BR');
   const k=A.titleKey[title]||A.titleKeyC[A.cleanT(title)]||(/^\+?\d[\d\s()-]{8,}$/.test(title)?A.key(title):null);
   if(A.ONLY_CLIENTS&&(!k||!A.CLIENTS[k])&&!A.membroLoja(title))continue;
   const prev=(ts[1]||'').replace(/[‎‏‪-‮]/g,'');if(/^~?[^:]{1,40}: /.test(prev)&&!k)continue;
+  if(window.__guarda&&window.__guarda.espera&&window.__guarda.espera(title))continue; // v3.88: está contando o motivo de um /rocket (pode citar pix, envio...)
   if(A.jaMarcada(title,prev))continue; // já li e marquei como não lida; só volta a olhar se chegar mensagem nova
   let tipo=A.classify(prev);
   if(!tipo&&n>=2)tipo='?'; // v1.3: a última não pede nada, mas tem outras não lidas antes
@@ -5574,7 +5578,7 @@ setInterval(P.tick,3000);
 // Foto de lacrado sem nada escrito não dá pra reconhecer. Console: __guarda.estado() · __guarda.anuncio('texto')
 parte('Guarda do grupo',()=>{
 if(U.__guarda)return;
-const G=U.__guarda={v:'1.0',erro:''},GRUPO='MALORI TCG',KEY='malori_guarda',KPERM='malori_guarda_perm',KADM='malori_guarda_adm',GID_LISTA='777600',GID_PERM='777601';
+const G=U.__guarda={v:'1.0',erro:''},GRUPO='MALORI TCG',KEY='malori_guarda',KPERM='malori_guarda_perm',KADM='malori_guarda_adm',KBAN='malori_guarda_banidos',KMOT='malori_guarda_motivos',GID_BAN='777603',GID_LISTA='777600',GID_PERM='777601';
 const DIA=864e5,VALE=30*60000,sem=t=>String(t||'').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'');
 const jget=(k,d)=>{try{return JSON.parse(localStorage[k]||'null')||d;}catch(e){return d;}},jset=(k,v)=>{localStorage[k]=JSON.stringify(v);};
 G.estado=()=>jget(KEY,{});
@@ -5635,6 +5639,13 @@ G.tick=async()=>{const n=U.__nucleo,H=U.__hidetag;if(ocup||!n||!H||!H.ok()||n.ca
   // pedido espera 2 min: se a pessoa entrar nesse tempo, sai só o aviso de que entrou
   s.pa=s.pa||{};for(const k in s.pa)if(agora-s.pa[k]>DIA)delete s.pa[k];
   const peds=ms.filter(m=>m.type==='gp2'&&m.subtype==='membership_approval_request'&&m.t*1000>(s.ped||s.ini)&&agora-m.t*1000>=2*60000).sort((a,b)=>a.t-b.t);
+  // v3.88: banido pedindo pra entrar ou de volta no grupo. Vem antes da lista de alerta pra não depender dela
+  {const b=await G.banidos(),bn=[];s.vb=s.vb||{};s.avb=s.avb||{};for(const k in s.vb)if(agora-s.vb[k]>2*DIA)delete s.vb[k];
+   for(const m of peds){const q=quem(m.author),i=idDe(m);if(q.k&&b[q.k]&&b[q.k].ban&&!s.vb[i]&&!ps.some(p=>p.k===q.k)&&!bn.some(x=>x.k===q.k))bn.push({...q,como:'pediu',i,b:b[q.k]});}
+   for(const p of ps)if(b[p.k]&&b[p.k].ban&&!s.avb[p.k])bn.push({...p,como:'voltou',b:b[p.k]});
+   if(ps.length>=(s.ps.length||0)/2)for(const k in s.avb)if(!ps.some(p=>p.k===k)||!b[k]||!b[k].ban)delete s.avb[k];
+   if(bn.length){if(!await n.pvMod(G.txtBanido(bn.slice(0,8))))throw 'não consegui te avisar do banido';for(const x of bn.slice(0,8))if(x.como==='pediu')s.vb[x.i]=agora;else s.avb[x.k]=agora;n.ev('GUARDA: avisei banido '+bn.length);}
+   jset(KEY,s);}
   const lista=await G.lista(novos.length>0||peds.length>0),its=[],av={...s.av};
   for(const m of peds){const q=quem(m.author);if(q.k&&lista[q.k]&&!ps.some(p=>p.k===q.k)&&!its.some(x=>x.k===q.k))its.push({...q,como:'pediu',l:lista[q.k]});}
   for(const p of ps){const l=lista[p.k],f=l&&(l.concreto?'c':'s');if(l&&s.av[p.k]!==f){its.push({...p,como:novos.some(x=>x.k===p.k)?'entrou':'esta',l,ja:s.pa[p.k]||0});av[p.k]=f;}}
@@ -5717,9 +5728,9 @@ G.rocket=async(txt,ids,noGrupo,cit,res={})=>{const n=U.__nucleo,H=U.__hidetag,g=
   // só conta quem saiu mesmo
   for(let i=0;i<20&&membros(g).some(x=>out.some(p=>p.k===x.k));i++)await new Promise(r=>setTimeout(r,G.passo||500));
   const fica=membros(g);for(const p of out)if(fica.some(x=>x.k===p.k))erros.push(`${p.nome} ainda está no grupo. Confere e remove pelo celular.`);else foi.push(p);}
- res.foi=foi;if(foi.length){n.ev('ROCKET: removi '+foi.length);{const a=G.adms();let mudou=false;for(const p of foi)if(a[p.k]){delete a[p.k];mudou=true;}if(mudou)jset(KADM,a);}if(noGrupo){const ns=foi.map(p=>TUDO.pNome(p.nome,'Alguém')),nm=ns.length>1?ns.slice(0,-1).join(', ')+' e '+ns[ns.length-1]:ns[0];
+ res.foi=foi;if(foi.length){G.banir(foi,res.por);n.ev('ROCKET: removi '+foi.length);{const a=G.adms();let mudou=false;for(const p of foi)if(a[p.k]){delete a[p.k];mudou=true;}if(mudou)jset(KADM,a);}if(noGrupo){const ns=foi.map(p=>TUDO.pNome(p.nome,'Alguém')),nm=ns.length>1?ns.slice(0,-1).join(', ')+' e '+ns[ns.length-1]:ns[0];
    try{await H.mandar(g,(ns.length>1?G.TCHAU[tema][0](nm).replace('virou estrelinha','viraram estrelinhas').replace('saiu do grupo','saíram do grupo'):sorteia(G.TCHAU[tema])(nm)));}catch(e){erros.push('A despedida não saiu no grupo.');}}}
- return (tema==='jenny'?'🤖 👮‍♀️ ':'🤖 🚀 ')+[...foi.map(p=>`*${p.nome}* ${G.fone(p.tel)} ${tema==='jenny'?'saiu':'decolou'} do MALORI TCG.`),...(apg?[`🗑️ Apaguei ${nMsg(apg)}.`]:[]),...(sobrou?[`⚠️ ${nMsg(sobrou)} não consegui apagar. Confere no grupo.`]:[]),...erros.map(e=>'⚠️ '+e)].join('\n');};
+ return (tema==='jenny'?'🤖 👮‍♀️ ':'🤖 🚀 ')+[...foi.map(p=>`*${p.nome}* ${G.fone(p.tel)} ${tema==='jenny'?'saiu':'decolou'} do MALORI TCG.`),...(apg?[`🗑️ Apaguei ${nMsg(apg)}.`]:[]),...(sobrou?[`⚠️ ${nMsg(sobrou)} não consegui apagar. Confere no grupo.`]:[]),...(foi.length&&!res.por?[`📝 Anotei nos banidos. Por que saiu? Responde esta mensagem com o motivo, ou manda /motivo ${foi.map(p=>p.k.slice(-4)).join(' ')} e o texto.`]:[]),...erros.map(e=>'⚠️ '+e)].join('\n');};
 const sorteia=l=>l[Math.floor(Math.random()*l.length)];
 // apaga o anúncio que ele respondeu (ou o último de lacrado da pessoa nas últimas 48 h) e adverte no grupo, marcando a pessoa. Não remove ninguém.
 G.multar=async(g,out,erros,cit)=>{let apg=0;const n=U.__nucleo,foi=[],perm=await G.perm(true).catch(()=>({}));
@@ -5753,7 +5764,7 @@ G.txtAdm=(nome,cmds)=>{const q=x=>cmds.includes(x);return ['🤖 _Mensagem autom
  ...(q('jenny')?['👮‍♀️ */jenny* · apaga o anúncio de lacrado sem permissão e manda uma advertência no grupo'+(q('rocket')?' (*/jenny fora* também remove)':'')]:[]),
  ...(q('lacrado')?['📦 */lacrado ok* · libera a pessoa pra postar lacrado (*/lacrado tira* desfaz)']:[]),
  '','*Como usar:* no grupo, responde a mensagem da pessoa com o comando. Aqui no privado não funciona.','',
- '*Bom saber:*',...(q('rocket')?['• O /rocket vale na hora, sem pedir confirmação',`• Dá pra remover até ${G.MAXDIA} pessoas por dia`]:[]),'• Não funciona com os adms do grupo','• O Gabriel recebe um aviso de tudo que você fizer','• Se não acontecer nada em 1 minuto, chama o Gabriel'].join('\n');};
+ '*Bom saber:*',...(q('rocket')?['• O /rocket vale na hora, sem pedir confirmação',`• Dá pra remover até ${G.MAXDIA} pessoas por dia`,'• Depois de remover, eu te pergunto aqui o motivo, e você responde escrevendo']:[]),'• Não funciona com os adms do grupo','• O Gabriel recebe um aviso de tudo que você fizer','• Se não acontecer nada em 1 minuto, chama o Gabriel'].join('\n');};
 // manda o aviso se tiver comando que a pessoa ainda não sabe (ou sempre, com forca). Devolve a frase pro Gabriel, ou '' se não precisou
 G.admAvisa=async(k,forca)=>{const x=G.adms()[k];if(!x||(!forca&&x.cmds.every(c=>(x.av||[]).includes(c))))return '';const cmds=x.cmds.slice();
  try{const p=G.pessoas().find(y=>y.k===k);if(!p)throw 'a pessoa não está no grupo';await U.__hidetag.pvNumero('+'+p.tel,G.txtAdm(x.nome,cmds));
@@ -5791,17 +5802,77 @@ G.porAdm=async m=>{const a=G.adms()[m.por];if(!a)return null;const c=/^\/l/i.tes
   if(c==='lacrado'){const v=(sem(m.txt).match(/^\/lacrados?\s+(ok|libera|liberar|tira|tirar)\b/)||[])[1];if(!v){await fala('Responde a mensagem da pessoa com /lacrado ok ou /lacrado tira.');return null;}
    if(ks.length>1){await fala('Uma pessoa por vez.');return null;}const q=quem(m.ids[0]),r=await G.cmd(`/lacrado ${v} ${q.tel}`),foi=/✅/.test(r);
    await fala(foi?`✅ ${q.nome} ${/^t/.test(v)?'não pode mais':'pode'} postar lacrado aqui.`:'Não achei essa pessoa no grupo.');return topo+r.replace(/^🤖 /,'');}
-  const res={},r=await G.rocket(m.txt,m.ids,true,m.cit,res);
+  const res={por:{k:m.por,nome:a.nome}},r=await G.rocket(m.txt,m.ids,true,m.cit,res);let ped='';
   if(res.foi.length){const x=G.adms();if(x[m.por]){x[m.por].dia=dia;x[m.por].n=usou+res.foi.length;jset(KADM,x);}}
   if(res.erros.length)await fala(res.erros.map(e=>e.replace(/\s*(Pra tirar:|No grupo, responde).*$/,'').replace(/\s*(\(\d\d\) \d{4,5}-\d{4}|\+\d{8,})/g,'')).join('\n'));
-  return topo+r.replace(/^🤖 /,'');
+  if(res.foi.length)ped='\n'+await G.pedeMotivo(m.por,a.nome,res.foi);
+  return topo+r.replace(/^🤖 /,'')+ped;
  }catch(e){await fala('Não consegui agora. Já avisei o Gabriel.');return topo+'⚠️ Não consegui ('+(e&&e.message||e)+').';}};
+// ================= banidos e motivo (v3.88) =================
+// KBAN (navegador) manda; a aba Banidos (fórmula sobre as linhas "Banido;" de Dados do script) é a cópia que se lê e a reserva se o navegador for limpo
+const limpaB=(t,n)=>corta(String(t||'').replace(/[|]/g,'/'),n||300)||'-',quando=t=>`${new Date(t).toLocaleDateString('pt-BR')} ${hm(t)}`;
+G.banLocal=()=>jget(KBAN,{});
+const banPlanilha=k=>{const x=G.banLocal()[k],L=U.__leilao;if(x&&L&&L.filaPlanilha)L.filaPlanilha('Banido;'+[G.fone(x.tel),limpaB(x.nome,60),quando(x.ts),limpaB(x.por,60),limpaB(x.motivo),x.ban?'Banido':'Liberado'].join('|'));};
+G.banir=(foi,por)=>{const b=G.banLocal();for(const p of foi)b[p.k]={nome:p.nome,tel:p.tel,ts:Date.now(),por:por?por.nome:'Gabriel',motivo:'',ban:true};jset(KBAN,b);for(const p of foi)banPlanilha(p.k);};
+G.banidos=async()=>{let o={};try{for(const r of await aba(GID_BAN,r=>r.some(x=>sem(x).startsWith('telefone'))&&r.some(x=>sem(x).startsWith('situacao')))){const d=r('telefone').replace(/\D/g,'');
+   if(d.length>=8)o[G.chave(d)]={nome:r('nome'),tel:/^\d{10,11}$/.test(d)&&!/^\+/.test(r('telefone'))?'55'+d:d,quando:r('quando'),por:r('quem'),motivo:r('motivo').replace(/^-$/,''),ban:/^ban/.test(sem(r('situacao')))};}}catch(e){G.erroBan=String(e&&e.message||e);}
+ const l=G.banLocal();for(const k in l)o[k]={...l[k],quando:quando(l[k].ts)};return o;};
+G.txtBanido=its=>['🤖 🚫 *Banido de volta no MALORI TCG*',...its.map(x=>{const f=x.k.slice(-4);return ['',`${x.como==='pediu'?'✋':'🚪'} *${x.nome}* ${G.fone(x.tel)} *${x.como==='pediu'?'pediu pra entrar':'está no grupo de novo'}*.`,
+  `Saiu em ${x.b.quando}, por ${x.b.por}${x.b.nome&&x.b.nome!==x.nome?` (na época: ${x.b.nome})`:''}.`,'Motivo: '+(x.b.motivo||'não anotado'),`${x.como==='pediu'?'':`Pra tirar: /rocket ${f} · `}Pra liberar: /desban ${f}`].join('\n');}),'','_Não fiz nada no grupo, a decisão é sua._'].join('\n');
+G.anota=(ks,mot)=>{const b=G.banLocal();for(const k of ks)if(b[k])b[k].motivo=corta(mot,300);jset(KBAN,b);for(const k of ks)banPlanilha(k);};
+// quem do final: o banido mais recente com esse final
+const porFinal=(b,f)=>Object.keys(b).filter(k=>k.endsWith(f)).sort((x,y)=>(b[y].ts||0)-(b[x].ts||0))[0];
+G.cmdBan=async t=>{const b=await G.banidos(),c=sem(t).trim();
+ // o que só está na planilha vem pro navegador antes de mexer
+ const traz=k=>{const l=G.banLocal();if(!l[k]){const x=b[k],q=String(x.quando||'').match(/(\d+)\/(\d+)\/(\d+)(?:\D+(\d+):(\d+))?/);l[k]={nome:x.nome,tel:x.tel,ts:q?+new Date(+q[3],q[2]-1,+q[1],+(q[4]||12),+(q[5]||0)):Date.now(),por:x.por,motivo:x.motivo,ban:x.ban};jset(KBAN,l);}};
+ if(/^\/banidos?\b/.test(c)){const l=Object.keys(b).filter(k=>b[k].ban).sort((x,y)=>(b[y].ts||0)-(b[x].ts||0));
+  return `🤖 🚫 *Banidos do MALORI TCG* (${l.length})\n`+(l.length?l.slice(0,30).map(k=>`• *${b[k].nome}* (final ${k.slice(-4)}) · ${b[k].quando} · por ${b[k].por}\n   ${b[k].motivo||'sem motivo anotado'}`).join('\n')+(l.length>30?'\nO resto está na aba Banidos da planilha.':''):'Ninguém ainda.')+'\n\nPra liberar: /desban 1234 · anotar o motivo: /motivo 1234 texto';}
+ const m=String(t).trim().match(/^\/(\S+)\s*([\s\S]*)$/),arg=(m&&m[2]||'').trim();
+ if(/^\/motivo\b/.test(c)){let r=arg;const ks=[];for(let x;(x=r.match(/^(\d{4})(?=[\s,]|$)[\s,]*/));){const k=porFinal(b,x[1]);if(!k)break;if(!ks.includes(k))ks.push(k);r=r.slice(x[0].length);}
+  if(!ks.length||!r)return '🤖 📝 Manda assim: /motivo 1234 texto (final do número de quem saiu). /banidos mostra a lista.';ks.forEach(traz);G.anota(ks,r);return `🤖 📝 Anotado: *${ks.map(k=>b[k].nome).join(', ')}* saiu porque: ${corta(r,300)}`;}
+ const d=arg.replace(/\D/g,''),at=Object.keys(b).filter(k=>b[k].ban),ks=!arg?[]:d.length===4?at.filter(k=>k.endsWith(d)):d.length>=10?at.filter(k=>k===G.chave(d)):at.filter(k=>sem(b[k].nome).includes(sem(arg)));
+ if(!ks.length)return '🤖 Não achei essa pessoa nos banidos. Manda /desban com o nome ou o final do número. /banidos mostra a lista.';
+ if(ks.length>1)return `🤖 Tem ${ks.length} banidos assim: ${ks.slice(0,8).map(k=>b[k].nome+' ('+k+')').join(', ')}. Manda com o DDD e o número inteiro.`;
+ traz(ks[0]);const l=G.banLocal();l[ks[0]].ban=false;jset(KBAN,l);banPlanilha(ks[0]);return `🤖 ✅ *${b[ks[0]].nome}* saiu dos banidos e pode entrar de novo. Não mandei nada pra essa pessoa.`;};
+// ---- pergunta no privado de quem removeu: [{por,porNome,porTel,al:[{k,nome}],ts}] ----
+const nomesDe=al=>al.map(x=>`*${x.nome}* (final ${x.k.slice(-4)})`).join(', ').replace(/, ([^,]*)$/,' e $1'),AUTO='🤖 _Mensagem automática da malori TCG_\n\n',VENCE=DIA/2,resp={};
+const pergunta=al=>`📝 Você removeu ${nomesDe(al)} do MALORI TCG. Por que?\n\nResponde aqui escrevendo o que aconteceu, pode ser curto. Eu anoto na lista de banidos e passo pro Gabriel.`;
+G.pedeMotivo=async(por,porNome,foi)=>{const al=foi.map(p=>({k:p.k,nome:p.nome}));
+ try{const p=G.pessoas().find(y=>y.k===por);if(!p)throw 'não achei o número';await U.__hidetag.pvNumero('+'+p.tel,AUTO+pergunta(al));
+  jset(KMOT,[...jget(KMOT,[]),{por,porNome,porTel:p.tel,al,ts:Date.now()}]);return `📝 Anotei nos banidos e perguntei o motivo no privado de *${porNome}*. Te conto quando responder.`;}
+ catch(e){return `📝 Anotei nos banidos, mas não consegui perguntar o motivo (${e&&e.message||e}). Pra anotar: /motivo ${al.map(x=>x.k.slice(-4)).join(' ')} e o texto.`;}};
+const pvDe=k=>{const C=col();return C&&C.Chat?C.Chat.getModelsArray().find(c=>c.id&&!/@(g\.us|newsletter|broadcast)$/.test(c.id._serialized||'')&&quem(c.id).k===k):null;};
+// título da conversa de quem está respondendo o motivo (ou respondeu há menos de 10 min)
+G.espera=title=>{try{const ks=new Set(jget(KMOT,[]).map(x=>x.por));for(const k in resp)if(Date.now()-resp[k]<10*60000)ks.add(k);if(!ks.size)return false;const t=String(title||'').trim();return [...ks].some(k=>{const c=pvDe(k);return !!c&&String(c.formattedTitle||'').trim()===t;});}catch(e){return false;}};
+let ocupM=false;
+G.motTick=async()=>{const n=U.__nucleo,H=U.__hidetag;if(ocupM||!n||!H||!H.ok()||n.captura)return;ocupM=true;
+ try{// a) você respondendo a mensagem do /rocket no seu próprio chat
+  const eu=n.selfChat&&n.selfChat();if(eu&&eu.msgs){const ms=eu.msgs.getModelsArray(),K='malori_guarda_cmds',de=Date.now()-DIA*.8;
+   for(const m of ms.filter(m=>m.id&&m.id.fromMe&&m.type==='chat'&&m.quotedStanzaID&&m.t*1000>=de)){const vi=jget(K,{}),i=idDe(m),txt=String(m.body||'').trim();if(vi[i]||!txt||/^[/🤖]/u.test(txt))continue;
+    const q=ms.find(x=>idDe(x)===String(m.quotedStanzaID)),f=String((q&&q.body)||(m.quotedMsg&&m.quotedMsg.body)||'').match(/\/motivo ((?:\d{4} )+)e o texto/);if(!f)continue;
+    vi[i]=Date.now();jset(K,vi);await n.pvMod(await G.cmdBan(`/motivo ${f[1]}${txt}`));}}
+  // b) quem ele liberou respondendo no privado
+  const pend=jget(KMOT,[]),tira=x=>jset(KMOT,jget(KMOT,[]).filter(y=>!(y.por===x.por&&y.ts===x.ts)));
+  for(const x of pend.filter(x=>Date.now()-x.ts>VENCE)){tira(x);await n.pvMod(`🤖 📝 *${x.porNome}* não respondeu por que removeu ${nomesDe(x.al)}. Se souber: /motivo ${x.al.map(y=>y.k.slice(-4)).join(' ')} e o texto.`);}
+  for(const por of new Set(pend.map(x=>x.por))){const meus=jget(KMOT,[]).filter(x=>x.por===por).sort((a,b)=>b.ts-a.ts);if(!meus.length)continue;const ch=pvDe(por);if(!ch||!ch.msgs)continue;
+   const todas=ch.msgs.getModelsArray(),usadas=jget('malori_guarda_cmds',{}),ms=todas.filter(m=>m.id&&!m.id.fromMe&&!usadas[idDe(m)]&&(m.t+1)*1000>=meus[meus.length-1].ts&&/^(chat|image|video|document|ptt|audio|sticker)$/.test(m.type)).sort((a,b)=>a.t-b.t);
+   if(!ms.length||Date.now()-ms[ms.length-1].t*1000<(G.quieto??20000))continue; // espera a pessoa terminar de escrever
+   let x=meus[0];for(const m of ms){const q=m.quotedStanzaID&&todas.find(y=>idDe(y)===String(m.quotedStanzaID)),f=q&&String(q.body||'').match(/final (\d{4})/),y=f&&meus.find(z=>z.al.some(w=>w.k.endsWith(f[1])));if(y)x=y;}
+   const txt=ms.map(m=>String(textoDe(m)||'').trim()).filter(t=>t&&!/^\//.test(t)).join(' ');
+   if(!txt){if(!x.leu&&ms.some(m=>m.type!=='chat')){jset(KMOT,jget(KMOT,[]).map(y=>y.por===por&&y.ts===x.ts?{...y,leu:true}:y));await H.pvNumero('+'+x.porTel,AUTO+'Eu só consigo ler mensagem escrita 😅 Me conta o motivo por texto?').catch(()=>{});}continue;}
+   {const vi=jget('malori_guarda_cmds',{});for(const m of ms)vi[idDe(m)]=Date.now();jset('malori_guarda_cmds',vi);} // cada mensagem vale pra uma remoção só
+   tira(x);resp[por]=Date.now();G.anota(x.al.map(y=>y.k),txt);
+   // sobrou outra remoção sem motivo: pergunta de novo, uma por vez
+   const outra=meus.filter(y=>y!==x)[0];if(outra)jset(KMOT,jget(KMOT,[]).map(y=>y.por===por&&y.ts===outra.ts?{...y,ts:Date.now()}:y));
+   await H.pvNumero('+'+x.porTel,AUTO+'Anotado, valeu! 🙏'+(outra?'\n\n'+pergunta(outra.al):'')).catch(()=>{});
+   await n.pvMod(`🤖 📝 *${x.porNome}* contou por que removeu ${nomesDe(x.al)}:\n"${corta(txt,300)}"\n\nPra trocar o motivo: /motivo ${x.al.map(y=>y.k.slice(-4)).join(' ')} e o texto · pra liberar: /desban ${x.al[0].k.slice(-4)}`);}
+ }catch(e){G.erroMot=String(e&&e.message||e);}finally{ocupM=false;}};
 let ocupC=false;
 G.cmdTick=async()=>{const n=U.__nucleo,H=U.__hidetag;if(ocupC||!n||!n.selfMsgs||!H||!H.ok()||n.captura)return;ocupC=true;
- try{const K='malori_guarda_cmds',vi=jget(K,{});for(const m of [...n.selfMsgs(10),...rocketsNoGrupo()]){if(vi[m.id]||!/^\/(lacrados?|rocket|vaza|jenny|adms?)\b/i.test(m.txt))continue;
-   vi[m.id]=Date.now();for(const k in vi)if(Date.now()-vi[k]>DIA)delete vi[k];jset(K,vi);let r;try{r=m.por?await G.porAdm(m):/^\/adm/i.test(m.txt)?await G.adm(m.txt,m.ids||[]):/^\/l/i.test(m.txt)?await G.cmd(m.txt):await G.rocket(m.txt,m.ids||[],!!m.g,m.cit);}catch(e){r='🤖 ⚠️ Não consegui agora ('+(e&&e.message||e)+'). Manda de novo daqui a pouco.';}if(r)await n.pvMod(r);}
+ try{const K='malori_guarda_cmds',vi=jget(K,{});for(const m of [...n.selfMsgs(10),...rocketsNoGrupo()]){if(vi[m.id]||!/^\/(lacrados?|rocket|vaza|jenny|adms?|banidos?|desban(?:ir)?|motivo)\b/i.test(m.txt))continue;
+   vi[m.id]=Date.now();for(const k in vi)if(Date.now()-vi[k]>DIA)delete vi[k];jset(K,vi);let r;try{r=m.por?await G.porAdm(m):/^\/(ban|desban|motivo)/i.test(m.txt)?await G.cmdBan(m.txt):/^\/adm/i.test(m.txt)?await G.adm(m.txt,m.ids||[]):/^\/l/i.test(m.txt)?await G.cmd(m.txt):await G.rocket(m.txt,m.ids||[],!!m.g,m.cit);}catch(e){r='🤖 ⚠️ Não consegui agora ('+(e&&e.message||e)+'). Manda de novo daqui a pouco.';}if(r)await n.pvMod(r);}
  }catch(e){G.erro=String(e);}finally{ocupC=false;}};
-if(!U.__guardaNoAuto){setTimeout(()=>{setInterval(G.tick,30000);G.tick();},45000);setInterval(G.cmdTick,5000);}
+if(!U.__guardaNoAuto){setTimeout(()=>{setInterval(G.tick,30000);G.tick();},45000);setInterval(G.cmdTick,5000);setInterval(G.motTick,10000);}
 });
 // ======== PARTE: Menu na tela (v2.0, 22/12/2026) ========
 // Botão 🎴 no WhatsApp Web (dá pra arrastar) com: chavinhas de liga/desliga, pausar tudo, divulgação do dia, ofertas, cobrança, live,
@@ -6159,7 +6230,7 @@ quandoPronto(()=>parte('Atualização',()=>{
 const W=U,RAW='https://raw.githubusercontent.com/gabmaloristore-ops/malori-whatsapp/main/malori-whatsapp-codigo.js',K='malori_atualiza';
 // v2.90: a versão "rodando" vem do próprio cabeçalho (@version) que o carregador 4.0 leu; o número fixo abaixo é só reserva.
 // (10/12: a v2.89 subiu o @version mas esqueceu este número → achava que estava velha e recarregava sem parar.)
-let AQUI='3.87';{const cc=(U.__maloriCarregador||{}).codigo;if(cc&&cc!=='?')AQUI=cc;}
+let AQUI='3.88';{const cc=(U.__maloriCarregador||{}).codigo;if(cc&&cc!=='?')AQUI=cc;}
 const sleep=x=>new Promise(r=>setTimeout(r,x));
 const jg=()=>{try{return JSON.parse(localStorage[K]||'{}')}catch(e){return {}}},js=o=>{try{localStorage[K]=JSON.stringify(o)}catch(e){}};
 const num=v=>String(v||'0').split('.').map(x=>parseInt(x)||0),maior=(a,b)=>{const x=num(a),y=num(b);for(let i=0;i<Math.max(x.length,y.length);i++){if((x[i]||0)!==(y[i]||0))return (x[i]||0)>(y[i]||0);}return false;};
