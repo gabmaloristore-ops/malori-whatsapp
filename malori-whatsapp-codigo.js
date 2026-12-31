@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         malori TCG · WhatsApp (tudo num script só)
 // @namespace    malori-tcg
-// @version      4.05
+// @version      4.06
 // @description  Todos os scripts do WhatsApp da malori TCG num arquivo só: Núcleo (um por vez, /pausa, /status, /cmd), spoiler + Pix/envio + dados de envio, ajuste Pix/frete, lista de clientes, status na planilha, leilão automático, oferta do dia no grupo (19h), Caça Pokémon.
 // @match        https://web.whatsapp.com/*
 // @grant        GM_xmlhttpRequest
@@ -25,6 +25,7 @@
 // v2.76 (09/12/2026): abrir conversa — se a busca pelo nome inteiro não acha (emoji, "/" no nome, ex.: "🌊 Mar de Cartas/Grifo Geek", "VIT STORE TCG 💎🔥"), busca pelo pedaço de texto do nome e confere pelo título.
 // v2.75 (09/12/2026): atualização sem o Tampermonkey checar — o script instalado vira um carregador (v3.0) que puxa este arquivo (malori-whatsapp-codigo.js) por @require; com "Recursos externos → Intervalo de atualizações: Sempre" no Tampermonkey, a versão nova entra na próxima recarga.
 // v2.74 (09/12/2026): divulgação — no dia da live, a live passa na frente do leilão; VIT, PJ (2 posts/dia) e Biludo (até 5) recebem live E o outro tema no mesmo dia.
+// v4.06 (31/12/2026): os links de batalha levam um número que muda a cada link, pra o aparelho nunca abrir uma versão velha da página.
 // v4.05 (31/12/2026): /linkbatalha escrito por você em qualquer conversa manda um link de batalha aberto: os dois abrem o mesmo link e jogam, sem ser do grupo nem confirmar quem é. Não vale doce nem ranking.
 // v4.04 (31/12/2026): /cmd aceita um assunto: /cmd nome, /cmd troca, /cmd leilao mostra só os comandos que têm a ver (primeiro os que têm a palavra no próprio comando). /cmd sozinho continua mostrando tudo. No MALORI TCG qualquer um pode mandar /cmd (ou /cmd troca) e vê só os comandos que todo mundo pode usar; os seus e os de adm não aparecem lá.
 // v4.03 (31/12/2026): Batalha: /cancelar desiste do desafio aberto (quem desafiou ou foi desafiado, até os dois pegarem a entrada; o dono cancela qualquer um, a qualquer hora, também com o código).
@@ -232,7 +233,7 @@ const __corpo=function(){
 
 const U=typeof unsafeWindow!=='undefined'?unsafeWindow:window;
 if(U.__maloriTudo)return;
-const TUDO=U.__maloriTudo={versao:((U.__maloriCarregador||{}).codigo)||'4.05',partes:{}};
+const TUDO=U.__maloriTudo={versao:((U.__maloriCarregador||{}).codigo)||'4.06',partes:{}};
 const KD_LIGADO=false; // v3.65: jogo /kdpkm desligado a pedido do Gabriel; true traz tudo de volta (jogo, menu, comandos e textos)
 const parte=(nome,fn)=>{try{fn();TUDO.partes[nome]='ok';}catch(e){TUDO.partes[nome]='ERRO: '+e;try{console.error('[malori] parte '+nome+' falhou',e);}catch(x){}}};
 // v2.13: nome que aparece no GRUPO = só o primeiro nome ("Bruna trubby 0770 Ramos" → "Bruna"; "~ João" → "João"; só número → reserva)
@@ -5591,7 +5592,7 @@ if(U.__pixSite)return;const P=U.__pixSite={v:'1.0',enviados:0,erro:''},KV='malor
 P.PIX='💳 A chave *Pix (CNPJ)* da malori TCG vai na mensagem de baixo, sozinha, pra copiar fácil 👇\n\nAssim que pagar, me manda o comprovante 🙏';
 P.SITE='🛒 Site da malori TCG: https://tinyurl.com/maloritcg\n\nLá tem tudo que está disponível: lacrados, cartas avulsas e acessórios. É só montar o carrinho e finalizar pelo WhatsApp 😉';
 P.BAT='⚔️ Bora uma batalha Pokémon? Nós dois abrimos este mesmo link, cada um no seu celular, e montamos o time na hora:';
-P.linkBat=()=>'https://gabmaloristore-ops.github.io/malori-whatsapp/batalha/#livre='+[...crypto.getRandomValues(new Uint8Array(6))].map(n=>'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'[n%32]).join('');
+P.linkBat=()=>'https://gabmaloristore-ops.github.io/malori-whatsapp/batalha/?'+Date.now().toString(36)+'#livre='+[...crypto.getRandomValues(new Uint8Array(6))].map(n=>'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'[n%32]).join('');
 P.TEXTOS=[P.PIX,P.SITE,P.BAT];
 P.NOME={pix:'a chave Pix',site:'o link do site',pixsite:'o link do site e a chave Pix',batalha:'um link de batalha aberto'};
 // o comando tem que ser a mensagem inteira: "/pix", "/site", "/pix site", "/site pix"
@@ -6389,7 +6390,7 @@ quandoPronto(()=>parte('Atualização',()=>{
 const W=U,RAW='https://raw.githubusercontent.com/gabmaloristore-ops/malori-whatsapp/main/malori-whatsapp-codigo.js',K='malori_atualiza';
 // v2.90: a versão "rodando" vem do próprio cabeçalho (@version) que o carregador 4.0 leu; o número fixo abaixo é só reserva.
 // (10/12: a v2.89 subiu o @version mas esqueceu este número → achava que estava velha e recarregava sem parar.)
-let AQUI='4.05';{const cc=(U.__maloriCarregador||{}).codigo;if(cc&&cc!=='?')AQUI=cc;}
+let AQUI='4.06';{const cc=(U.__maloriCarregador||{}).codigo;if(cc&&cc!=='?')AQUI=cc;}
 const sleep=x=>new Promise(r=>setTimeout(r,x));
 const jg=()=>{try{return JSON.parse(localStorage[K]||'{}')}catch(e){return {}}},js=o=>{try{localStorage[K]=JSON.stringify(o)}catch(e){}};
 const num=v=>String(v||'0').split('.').map(x=>parseInt(x)||0),maior=(a,b)=>{const x=num(a),y=num(b);for(let i=0;i<Math.max(x.length,y.length);i++){if((x[i]||0)!==(y[i]||0))return (x[i]||0)>(y[i]||0);}return false;};
@@ -7023,7 +7024,7 @@ const timeDe=nome=>{const por={},shi=new Set(doJogador(nome).filter(x=>x.s).map(
 const codPk=x=>{let n=BigInt(x.n);for(const v of x.iv)n=n*32n+BigInt(v);n=n*2n+(x.s?1n:0n);let r='';for(let i=0;i<7;i++){r=B64_[Number(n%64n)]+r;n/=64n;}return r;};
 const nomeLink=n=>String(n).replace(/[^\p{L}\p{N} ]/gu,'').trim().slice(0,12).trim()||'Treinador';
 const chaveBat=()=>[...crypto.getRandomValues(new Uint8Array(12))].map(n=>B32_[n%32]).join('');
-const linkBat=(t,id,js,fim='0')=>BAT.URL+'#'+t+'='+id+'.'+js.map(([n,time])=>encodeURIComponent(n)+'.'+time.slice(0,BAT.MAX).map(codPk).join('')).join('.')+'.'+fim;
+const linkBat=(t,id,js,fim='0')=>BAT.URL+'?'+Date.now().toString(36)+'#'+t+'='+id+'.'+js.map(([n,time])=>encodeURIComponent(n)+'.'+time.slice(0,BAT.MAX).map(codPk).join('')).join('.')+'.'+fim;
 const USO_BAT='⚔️ Pra desafiar alguém, responde a mensagem da pessoa com */batalhar*.';
 const faltaTime=(j,n)=>`*${nomeVer(j.nome)}* precisa de pelo menos 3 Pokémon diferentes pra batalhar e tem ${n}. Bora caçar! 🌿`;
 const lerCod=t=>{const c=String(t||'').toUpperCase().replace(/^\s*\/RESULTADO/,'').replace(/[^A-Z0-9]/g,'').slice(0,14);if(c.length!==14||c.slice(10)!==b32_(conta_(c.slice(0,10))%1048576,4))return null;let n=0;for(const x of c.slice(5,10))n=n*32+B32_.indexOf(x);return {id:c.slice(0,5),g:n%2,des:n>>1&1,pe:n>>2&3,n:n>>4&63,dest:n>>10&2047,kos:n>>21&3};};
