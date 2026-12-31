@@ -52,7 +52,7 @@ dialog{border:0;padding:0;margin:auto;width:min(94vw,460px);max-height:92vh;back
 <body>
 <div id="ds">
  <div class="tela"><div id="topo"></div><div id="med" hidden></div></div>
- <div id="abas" role="tablist" hidden><button role="tab" data-a="dex">Pokédex</button><button role="tab" data-a="com">Com você</button><button role="tab" data-a="rank">Ranking</button></div>
+ <div id="abas" role="tablist" hidden><button role="tab" data-a="dex">Pokédex</button><button role="tab" data-a="com">Com você</button><button role="tab" data-a="rank">Treinadores</button></div>
  <div class="tela" style="margin-top:9px"><div id="pn"></div></div>
  <div id="rod" role="status"></div>
 </div>
@@ -90,7 +90,7 @@ const T={
   pn.querySelectorAll('[data-g]').forEach(b=>b.onclick=()=>{G=+b.dataset.g;const x=b.parentNode.scrollLeft;T.dex();pn.querySelector('.fil').scrollLeft=x;});pn.querySelector('input').oninput=e=>{Q=e.target.value;grade();};pn.querySelector('select').onchange=e=>{F=e.target.value;grade();};grade();},
  com(){const c=conta(cur()),l=[...c].map(([n,e])=>[P.get(n),e]).filter(x=>x[0]).sort((a,b)=>b[0].r-a[0].r||a[0].n-b[0].n);
   pn.innerHTML=l.length?[3,2,1,0].map(r=>{const x=l.filter(z=>z[0].r===r);return x.length?`<h2>${['Comuns','Incomuns','Raros','Lendários'][r]} (${x.reduce((s,z)=>s+z[1].q,0)})</h2><div class="gr" style="margin-bottom:14px">${x.map(([p,e])=>cela(p,e,true)).join('')}</div>`:'';}).join(''):`<p class="vz">Nenhum Pokémon ainda. Quando um aparecer no grupo, manda o nome dele!</p>`;},
- rank(){const r=D.r||[];pn.innerHTML=`<h2>Ranking da semana</h2>${r.length?r.map(([id,q,h],i)=>`<button class="li${id===eu?' eu':''}" data-p="${seg(id)}"><span>${['🥇','🥈','🥉'][i]||i+1+'º'}</span><span>${seg(D.p[id]?.n||'Treinador')}<small>${pl(h,'captura','capturas')}</small></span><span>${pl(q,'pt','pts')}</span></button>`).join(''):'<p class="vz">Ninguém capturou nada nesta semana ainda.</p>'}<h2 style="margin-top:16px">Maiores Pokédex</h2>${Object.entries(D.p).map(([id,j])=>[id,j,visto(j).size]).sort((a,b)=>b[2]-a[2]).map(([id,j,n],i)=>`<button class="li${id===eu?' eu':''}" data-p="${seg(id)}"><span>${i+1}º</span><span>${seg(j.n)}</span><span>${n}</span></button>`).join('')}`;
+ rank(){const r=D.r||[];pn.innerHTML=`<p class="leg">Toca em um nome pra ver a Pokédex da pessoa.</p><h2>Ranking da semana</h2>${r.length?r.map(([id,q,h],i)=>`<button class="li${id===eu?' eu':''}" data-p="${seg(id)}"><span>${['🥇','🥈','🥉'][i]||i+1+'º'}</span><span>${seg(D.p[id]?.n||'Treinador')}<small>${pl(h,'captura','capturas')}</small></span><span>${pl(q,'pt','pts')}</span></button>`).join(''):'<p class="vz">Ninguém capturou nada nesta semana ainda.</p>'}<h2 style="margin-top:16px">Todo mundo</h2>${Object.entries(D.p).map(([id,j])=>[id,j,visto(j).size]).sort((a,b)=>b[2]-a[2]).map(([id,j,n],i)=>`<button class="li${id===eu?' eu':''}" data-p="${seg(id)}"><span>${i+1}º</span><span>${seg(j.n)}</span><span>${pl(n,'espécie','espécies')}</span></button>`).join('')}`;
   pn.querySelectorAll('[data-p]').forEach(b=>b.onclick=()=>{ver=b.dataset.p;if(ver===eu)ver='';if(!D.p[b.dataset.p])return;aba='dex';tudo();scrollTo(0,0);});}
 };
 const quem=()=>{const l=Object.entries(D.p).sort((a,b)=>a[1].n.localeCompare(b[1].n,'pt'));pn.innerHTML=l.length?`<h2>Quem é você?</h2><div class="bus" style="grid-template-columns:1fr"><input type="search" placeholder="Procurar nome" aria-label="Procurar nome"></div><div id="qs"></div>`:'<p class="vz">Ninguém capturou nenhum Pokémon ainda. O próximo que aparecer no grupo pode ser seu!</p>';if(!l.length)return;
