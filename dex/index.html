@@ -1,0 +1,124 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex">
+<title>Pokédex do grupo</title>
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Jersey+15&display=swap">
+<style>
+*{box-sizing:border-box;min-width:0}
+body{margin:0;color-scheme:light;background:#1c3557;color:#1d2636;font:400 20px/1.2 'Jersey 15','Trebuchet MS',sans-serif;font-synthesis:none;-webkit-tap-highlight-color:transparent}
+button,input,select{font:inherit;color:inherit;border:0;touch-action:manipulation}button{cursor:pointer}
+:focus-visible{outline:3px solid #ffcf3f;outline-offset:2px}
+[hidden]{display:none!important}
+#ds{max-width:760px;min-height:100vh;margin:auto;padding:10px;background:linear-gradient(100deg,#dfe6ee,#b9c6d6 55%,#9fb0c5);box-shadow:inset 0 0 0 2px #f6f9fc,inset 0 0 0 4px #8696ad}
+.tela{border:5px solid #1a2334;border-radius:8px;overflow:hidden}
+/* cartão do treinador */
+#topo{background:#c8433c;color:#fff;padding:10px 12px 12px;position:relative}
+#topo::after{content:'';position:absolute;right:-46px;top:-46px;width:150px;height:150px;border-radius:50%;border:16px solid #fff2;pointer-events:none}
+#topo h1{margin:0;font-size:38px;line-height:.95;font-weight:400;overflow-wrap:anywhere;padding-right:60px}
+#topo .tr{position:relative;z-index:1;margin-top:6px;min-height:44px;padding:0 14px;border-radius:9px;background:#0003;color:#fff}
+.nu{display:grid;grid-template-columns:repeat(4,1fr);gap:6px;margin-top:8px}.nu div{background:#8e2622;border-radius:8px;padding:5px 7px;line-height:1}.nu b{display:block;font-weight:400;font-size:27px}.nu small{font-size:16px;color:#ffd9d2}
+.bar{height:12px;margin-top:9px;border-radius:7px;background:#8e2622;overflow:hidden}.bar i{display:block;height:100%;background:#ffd95c}
+/* medalhas */
+#med{display:flex;gap:6px;overflow-x:auto;padding:9px 12px;background:#1a2334;scrollbar-width:none}#med span{flex:none;padding:4px 10px;border-radius:8px;background:#2d3c57;color:#9fb0c9;font-size:18px;white-space:nowrap}#med .ok{background:#ffd95c;color:#1d2636}
+/* abas */
+#abas{display:grid;grid-template-columns:repeat(3,1fr);gap:6px;margin:9px 0;position:sticky;top:0;z-index:3}#abas button{min-height:46px;border-radius:9px;background:#33455f;color:#fff;font-size:21px;box-shadow:0 3px 0 #1a2334}#abas [aria-selected=true]{background:#ffd95c;color:#1d2636}
+#pn{background:#f7f3df;padding:10px;min-height:50vh}
+.fil{display:flex;gap:6px;overflow-x:auto;padding-bottom:8px;scrollbar-width:none}.fil button{flex:none;min-height:40px;padding:0 11px;border-radius:9px;background:#dcd5b8;font-size:18px}.fil [aria-pressed=true]{background:#1c3557;color:#fff}.fil small{font-size:16px;opacity:.8}
+.bus{display:grid;grid-template-columns:1fr auto;gap:6px;margin-bottom:9px}.bus input,.bus select,.sel{min-height:44px;border-radius:9px;background:#fff;border:2px solid #b9b08c;padding:0 10px;width:100%}
+.gr{display:grid;grid-template-columns:repeat(auto-fill,minmax(78px,1fr));gap:6px}
+.pk{position:relative;padding:2px 2px 6px;border-radius:9px;background:#fff;box-shadow:inset 0 0 0 2px #d9d1b0;text-align:center;line-height:1;font-size:16px;content-visibility:auto;contain-intrinsic-size:78px 108px}
+.pk img{display:block;width:100%;max-width:84px;aspect-ratio:1;margin:auto;image-rendering:pixelated}.pk b{display:block;font-weight:400;font-size:17px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.pk small{font-size:16px;color:#6d6748}
+.pk.no{background:#e6dfc4}.pk.no img,.sil{filter:brightness(0);opacity:.28}.pk.ja img{opacity:.45}.pk.ja{background:#eee8d0}
+.pk em,.pk u{position:absolute;top:4px;font-style:normal;text-decoration:none;font-size:16px;line-height:1}.pk em{right:5px;background:#1c3557;color:#fff;border-radius:7px;padding:2px 6px}.pk u{left:4px}
+.vz{padding:26px 10px;text-align:center;color:#5c5638}
+.leg{margin:0 0 8px;font-size:18px;color:#5c5638}
+/* ranking e escolha */
+.li{display:grid;grid-template-columns:44px 1fr auto;align-items:center;gap:8px;width:100%;min-height:52px;margin-bottom:6px;padding:4px 12px 4px 6px;border-radius:9px;background:#fff;box-shadow:inset 0 0 0 2px #d9d1b0;text-align:left;font-size:22px}.li>:first-child{text-align:center}.li small{display:block;font-size:17px;color:#6d6748;line-height:1}.li.eu{background:#ffeaa0}.li span:nth-child(2){overflow:hidden;text-overflow:ellipsis}
+h2{font-weight:400;font-size:26px;margin:4px 0 8px}
+/* ficha */
+dialog{border:0;padding:0;margin:auto;width:min(94vw,460px);max-height:92vh;background:#f7f3df;color:inherit;border-radius:12px;box-shadow:0 0 0 5px #1a2334,0 20px 60px #000a}dialog::backdrop{background:#0b1422cc}
+.fx{padding:12px;display:grid;gap:9px}.fx h2{margin:0;font-size:34px;line-height:.95}.fx p{margin:0}.pal{display:flex;justify-content:center;gap:14px;border-radius:10px;padding:6px;background:linear-gradient(#a8dcef 58%,#8fcf72 58%)}.pal img{width:148px;height:148px;image-rendering:pixelated}.pal figure{margin:0;text-align:center;font-size:17px}
+.tp{display:flex;flex-wrap:wrap;gap:6px}.tp span{padding:3px 11px;border-radius:7px;color:#fff;font-size:19px}.lin{display:flex;flex-wrap:wrap;align-items:center;gap:4px}.lin button{width:74px;border-radius:9px;background:#fff;font-size:16px;padding:2px 2px 5px;line-height:1}.lin img{width:62px;height:62px;image-rendering:pixelated}.lin [aria-current]{box-shadow:inset 0 0 0 3px #ffcf3f}
+.b{min-height:46px;width:100%;border-radius:9px;background:#2b7a4b;color:#fff;font-size:21px;padding:4px 10px}.b.c{background:#33455f}.cx{background:#fff;border-radius:10px;padding:9px 11px;box-shadow:inset 0 0 0 2px #d9d1b0;display:grid;gap:7px}.do{display:flex;flex-wrap:wrap;gap:6px}.do button{min-height:40px;padding:0 11px;border-radius:9px;background:#dfe6ee}
+#rod{padding:8px 4px 2px;font-size:17px;color:#33455f;text-align:center}
+@media(max-width:400px){.nu b{font-size:24px}.gr{grid-template-columns:repeat(4,1fr)}}
+@media(prefers-reduced-motion:no-preference){dialog[open]{animation:s .16s ease-out}@keyframes s{from{transform:translateY(14px);opacity:0}}}
+</style>
+</head>
+<body>
+<div id="ds">
+ <div class="tela"><div id="topo"></div><div id="med" hidden></div></div>
+ <div id="abas" role="tablist" hidden><button role="tab" data-a="dex">Pokédex</button><button role="tab" data-a="com">Com você</button><button role="tab" data-a="rank">Ranking</button></div>
+ <div class="tela" style="margin-top:9px"><div id="pn"></div></div>
+ <div id="rod" role="status"></div>
+</div>
+<dialog id="fi" aria-labelledby="fn"></dialog>
+<script src="dados.js"></script>
+<script>
+{
+const FB=window.__dexfb||'https://malori-batalha-default-rtdb.firebaseio.com/dex/pub',GENS=[['Kanto',151],['Johto',251],['Hoenn',386],['Sinnoh',493],['Unova',649],['Kalos',721],['Alola',809],['Galar',905],['Paldea',1025]],RAR=['Comum','Incomum','Raro','Lendário'],CUSTO=[3,5,10,10];
+const NT={normal:['Normal','#8a8a78'],lutador:['Lutador','#b23c31'],voador:['Voador','#6f86d6'],veneno:['Veneno','#934594'],terra:['Terra','#a9822f'],pedra:['Pedra','#8f7d34'],inseto:['Inseto','#7f8f14'],fantasma:['Fantasma','#5f5490'],aco:['Aço','#6f7f92'],fogo:['Fogo','#d9622b'],agua:['Água','#3d7fd0'],planta:['Planta','#4b9a3b'],eletrico:['Elétrico','#a87f00'],psiquico:['Psíquico','#d8467a'],gelo:['Gelo','#35929a'],dragao:['Dragão','#5b48d0'],sombrio:['Sombrio','#5a483d'],fada:['Fada','#c65f9c']};
+const $=i=>document.getElementById(i),seg=s=>String(s??'').replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';'),nz=s=>String(s).toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'');
+const P=new Map(DX.map(([n,nome,t,r,ev])=>[n,{n,nome,t:t.map(i=>TIPOS[i]),r,ev:ev||[],de:0}]));for(const p of P.values())for(const e of p.ev)P.get(e).de=p.n;
+const gen=n=>GENS.findIndex(g=>n<=g[1])+1,img=(n,s)=>`../batalha/p/${s?'s/':''}${n}.png`,mem=(k,v)=>{try{if(v===undefined)return localStorage[k];localStorage[k]=v;}catch(e){}};
+const pl=(n,a,b)=>`${n} ${n===1?a:b}`;
+let D=null,eu=(location.hash.match(/p=(\w+)/)||[])[1]||'',ver='',aba='dex',G=0,F='tudo',Q='';
+// dado publicado pelo script: {t,g:[gerações],p:{ID:{n:nome,m:[[nº,shiny,apelido]],v:[nº que já teve],c:doces,q:pontos,h:capturas}},r:[[ID,pontos,capturas]]}
+const cur=()=>D.p[ver||eu],minha=()=>!ver||ver===eu;
+const lib=()=>[...P.values()].filter(p=>!D.g?.length||D.g.includes(gen(p.n)));
+const conta=j=>{const c=new Map();for(const [n,s,k] of j.m||[]){const e=c.get(n)||{q:0,s:0,k:[]};e.q++;if(s)e.s++;if(k)e.k.push(k);c.set(n,e);}return c;};
+const visto=j=>new Set([...(j.m||[]).map(x=>x[0]),...(j.v||[])]);
+const topo=()=>{const j=D&&cur();if(!j){$('topo').innerHTML='<h1>Pokédex do grupo</h1>';$('med').hidden=$('abas').hidden=true;return;}
+ const v=visto(j),t=lib().length,pos=(D.r||[]).findIndex(r=>r[0]===(ver||eu)),nv=[...v].length;
+ $('topo').innerHTML=`<h1>${seg(j.n)}</h1><button class="tr">${minha()?'Trocar de treinador':'Voltar pra minha Pokédex'}</button><div class="nu"><div><b>${nv}</b><small>espécies</small></div><div><b>${(j.m||[]).length}</b><small>com ${minha()?'você':'a pessoa'}</small></div><div><b>${j.c||0}</b><small>doces</small></div><div><b>${pos>=0?pos+1+'º':'-'}</b><small>na semana</small></div></div><div class="bar" role="img" aria-label="${nv} de ${t} espécies"><i style="width:${Math.min(100,nv/t*100)}%"></i></div>`;
+ $('topo').querySelector('.tr').onclick=()=>{if(minha()){eu='';ver='';mem('dex_eu','');history.replaceState(null,'',location.pathname);}else ver='';tudo();};
+ const c=conta(j),sh=[...c.values()].some(e=>e.s),le=[...v].some(n=>P.get(n)?.r===3),M=[['Primeiro Pokémon',v.size>0],['10 espécies',v.size>=10],['50 espécies',v.size>=50],['100 espécies',v.size>=100],['Primeiro lendário',le],['Primeiro shiny',sh],['Todos os 18 tipos',new Set([...v].flatMap(n=>P.get(n)?.t||[])).size>=18],...GENS.map(([g,f],i)=>{const a=i?GENS[i-1][1]:0,n=[...v].filter(x=>x>a&&x<=f).length;return [`${g} completa`,n>=f-a,n>0||!D.g?.length||D.g.includes(i+1)];}).filter(x=>x[1]||x[2]&&D.g?.includes(GENS.findIndex(z=>x[0].startsWith(z[0]))+1))];
+ M.sort((a,b)=>b[1]-a[1]);$('med').hidden=$('abas').hidden=false;$('med').innerHTML=M.map(([t,o])=>`<span class="${o?'ok':''}">${o?'🏅':'🔒'} ${t}</span>`).join('');
+ document.querySelectorAll('#abas button').forEach(b=>{b.setAttribute('aria-selected',b.dataset.a===aba);if(b.dataset.a==='com')b.textContent=minha()?'Com você':'Com a pessoa';});};
+const cela=(p,e,v)=>{const j=e?'':v?' ja':' no',nome=e||v?p.nome:'???';return `<button class="pk${j}" data-n="${p.n}" aria-label="${nome}, número ${p.n}${e?'':v?', já teve':', falta'}"><img src="${img(p.n,e?.s&&e.s===e.q)}" alt="" loading="lazy" width="84" height="84">${e?.q>1?`<em>${e.q}</em>`:''}${e?.s?'<u>✨</u>':''}<b>${nome}</b><small>${String(p.n).padStart(4,'0')}</small></button>`;};
+const grade=()=>{const j=cur(),c=conta(j),v=visto(j),q=nz(Q.trim());let l=G?[...P.values()].filter(p=>gen(p.n)===G):[...P.values()].filter(p=>v.has(p.n)||!D.g?.length||D.g.includes(gen(p.n)));
+ l=l.filter(p=>(F==='tudo'||F==='tem'&&v.has(p.n)||F==='falta'&&!v.has(p.n)||F==='rep'&&(c.get(p.n)?.q||0)>1||F==='evo'&&c.has(p.n)&&p.ev.length&&CUSTO[p.r]<=(j.c||0))&&(!q||(nz(p.nome).includes(q)||String(p.n)===q)));
+ const el=pn.querySelector('.gr');el.innerHTML=l.map(p=>cela(p,c.get(p.n),v.has(p.n))).join('');pn.querySelector('.vz').hidden=!!l.length;};
+const pn=$('pn');
+const T={
+ dex(){const v=visto(cur()),g=D.g?.length?D.g:GENS.map((_,i)=>i+1);
+  pn.innerHTML=`<div class="fil">${[0,...GENS.map((_,i)=>i+1).filter(i=>g.includes(i)||[...v].some(n=>gen(n)===i))].map(i=>{const a=i>1?GENS[i-2][1]:0,f=i?GENS[i-1][1]:0;return `<button data-g="${i}" aria-pressed="${G===i}">${i?GENS[i-1][0]:'Todas'}${i?` <small>${[...v].filter(n=>n>a&&n<=f).length}/${f-a}</small>`:''}</button>`;}).join('')}</div><div class="bus"><input type="search" placeholder="Nome ou número" aria-label="Procurar Pokémon" value="${seg(Q)}"><select aria-label="Filtro">${[['tudo','Todos'],['tem','Já tive'],['falta','Faltam'],['rep','Repetidos'],['evo','Dá pra evoluir']].map(([k,t])=>`<option value="${k}"${F===k?' selected':''}>${t}</option>`).join('')}</select></div><div class="gr"></div><p class="vz">Nenhum Pokémon aqui.</p>`;
+  pn.querySelectorAll('[data-g]').forEach(b=>b.onclick=()=>{G=+b.dataset.g;const x=b.parentNode.scrollLeft;T.dex();pn.querySelector('.fil').scrollLeft=x;});pn.querySelector('input').oninput=e=>{Q=e.target.value;grade();};pn.querySelector('select').onchange=e=>{F=e.target.value;grade();};grade();},
+ com(){const c=conta(cur()),l=[...c].map(([n,e])=>[P.get(n),e]).filter(x=>x[0]).sort((a,b)=>b[0].r-a[0].r||a[0].n-b[0].n);
+  pn.innerHTML=l.length?[3,2,1,0].map(r=>{const x=l.filter(z=>z[0].r===r);return x.length?`<h2>${['Comuns','Incomuns','Raros','Lendários'][r]} (${x.reduce((s,z)=>s+z[1].q,0)})</h2><div class="gr" style="margin-bottom:14px">${x.map(([p,e])=>cela(p,e,true)).join('')}</div>`:'';}).join(''):`<p class="vz">Nenhum Pokémon ainda. Quando um aparecer no grupo, manda o nome dele!</p>`;},
+ rank(){const r=D.r||[];pn.innerHTML=`<h2>Ranking da semana</h2>${r.length?r.map(([id,q,h],i)=>`<button class="li${id===eu?' eu':''}" data-p="${seg(id)}"><span>${['🥇','🥈','🥉'][i]||i+1+'º'}</span><span>${seg(D.p[id]?.n||'Treinador')}<small>${pl(h,'captura','capturas')}</small></span><span>${pl(q,'pt','pts')}</span></button>`).join(''):'<p class="vz">Ninguém capturou nada nesta semana ainda.</p>'}<h2 style="margin-top:16px">Maiores Pokédex</h2>${Object.entries(D.p).map(([id,j])=>[id,j,visto(j).size]).sort((a,b)=>b[2]-a[2]).map(([id,j,n],i)=>`<button class="li${id===eu?' eu':''}" data-p="${seg(id)}"><span>${i+1}º</span><span>${seg(j.n)}</span><span>${n}</span></button>`).join('')}`;
+  pn.querySelectorAll('[data-p]').forEach(b=>b.onclick=()=>{ver=b.dataset.p;if(ver===eu)ver='';if(!D.p[b.dataset.p])return;aba='dex';tudo();scrollTo(0,0);});}
+};
+const quem=()=>{const l=Object.entries(D.p).sort((a,b)=>a[1].n.localeCompare(b[1].n,'pt'));pn.innerHTML=l.length?`<h2>Quem é você?</h2><div class="bus" style="grid-template-columns:1fr"><input type="search" placeholder="Procurar nome" aria-label="Procurar nome"></div><div id="qs"></div>`:'<p class="vz">Ninguém capturou nenhum Pokémon ainda. O próximo que aparecer no grupo pode ser seu!</p>';if(!l.length)return;
+ const f=q=>{$('qs').innerHTML=l.filter(x=>nz(x[1].n).includes(nz(q))).map(([id,j])=>{const u=(j.m||[]).at(-1);return `<button class="li" data-p="${seg(id)}"><span>${u?`<img src="${img(u[0],u[1])}" alt="" width="44" height="44" style="image-rendering:pixelated">`:''}</span><span>${seg(j.n)}</span><span>${visto(j).size}</span></button>`;}).join('');$('qs').querySelectorAll('button').forEach(b=>b.onclick=()=>{eu=b.dataset.p;mem('dex_eu',eu);history.replaceState(null,'','#p='+eu);tudo();scrollTo(0,0);});};f('');pn.querySelector('input').oninput=e=>f(e.target.value);};
+const tudo=()=>{if(!D)return;if(ver&&!D.p[ver])ver='';if(eu&&!D.p[eu])eu='';topo();if(!cur())return quem();T[aba]();};
+const copia=async(t,b)=>{let ok=false;try{await navigator.clipboard.writeText(t);ok=true;}catch(e){const a=document.createElement('textarea');a.value=t;$('fi').append(a);a.select();try{ok=document.execCommand('copy');}catch(x){}a.remove();}const v=b.textContent;b.textContent=ok?'Copiado! Cola no grupo':'Não copiou, escreve: '+t;setTimeout(()=>{if(b.isConnected)b.textContent=v;},2600);};
+const familia=p=>{let r=p;while(r.de)r=P.get(r.de);const l=[];let n=[r];while(n.length){l.push(n);n=n.flatMap(x=>x.ev.map(e=>P.get(e)));}return l;};
+const ficha=n=>{const p=P.get(n),j=cur(),c=conta(j),e=c.get(n),v=visto(j).has(n),m=eu&&D.p[eu],mc=m&&conta(m),me=mc?.get(n),fi=$('fi');
+ const donos=Object.entries(D.p).filter(([id,x])=>id!==eu&&(x.m||[]).some(z=>z[0]===n)).map(([id,x])=>[id,x.n,x.m.filter(z=>z[0]===n).length]).sort((a,b)=>b[2]-a[2]);
+ const dar=m?[...mc].filter(([k])=>k!==n).sort((a,b)=>(b[1].q>1)-(a[1].q>1)||a[0]-b[0]):[],pode=me&&p.ev.length&&CUSTO[p.r]<=(m.c||0)&&p.ev.some(x=>!D.g?.length||D.g.includes(gen(x)));
+ fi.innerHTML=`<div class="fx"><div class="pal"><figure><img class="${v||e?'':'sil'}" src="${img(n)}" alt=""></figure>${e?.s?`<figure><img src="${img(n,1)}" alt="Versão shiny"><figcaption>✨ Shiny</figcaption></figure>`:''}</div><h2 id="fn">${v||e||me?p.nome:'???'} <small style="color:#6d6748;font-size:22px">nº ${n}</small></h2><div class="tp">${p.t.map(t=>`<span style="background:${NT[t][1]}">${NT[t][0]}</span>`).join('')}<span style="background:#33455f">${RAR[p.r]}</span></div>
+ <p>${e?`${minha()?'Você tem':seg(j.n)+' tem'} ${e.q}${e.s?`, ${e.s} shiny`:''}${e.k.length?'. Apelido: '+seg(e.k.join(', ')):''}.`:v?'Já teve, mas evoluiu ou trocou.':'Ainda não capturou.'}</p>
+ ${familia(p).length>1?`<div class="lin">${familia(p).map((l,i)=>(i?'<span aria-hidden="true">▶</span>':'')+l.map(x=>{const vi=visto(j).has(x.n);return `<button data-n="${x.n}"${x.n===n?' aria-current="true"':''}><img class="${vi?'':'sil'}" src="${img(x.n)}" alt="">${vi?x.nome:'???'}</button>`;}).join('')).join('')}</div>`:''}
+ ${minha()&&me&&p.ev.length?`<div class="cx"><p>Evoluir custa ${CUSTO[p.r]} doces. Você tem ${m.c||0}.</p>${pode?`<button class="b" id="ev">Copiar /evoluir ${seg(nz(p.nome))}</button>`:''}</div>`:''}
+ <div class="cx"><p>${donos.length?`Quem tem${me?' também':''}:`:me?'Só você tem este no grupo.':'Ninguém do grupo tem este ainda.'}</p>${donos.length?`<div class="do">${donos.map(([id,x,q])=>`<button data-p="${seg(id)}">${seg(x)}${q>1?` (${q})`:''}</button>`).join('')}</div>${dar.length?`<label>Você dá em troca<select class="sel" id="dar">${dar.map(([k,x])=>`<option value="${seg(P.get(k).nome)}">${P.get(k).nome}${x.q>1?` (tem ${x.q})`:''}</option>`).join('')}</select></label><button class="b" id="tr">Copiar pedido de troca</button><p class="leg" style="margin:0">Cola no grupo respondendo uma mensagem da pessoa. Ela aceita com /aceito.</p>`:''}`:''}</div>
+ <button class="b c" id="fe">Fechar</button></div>`;
+ fi.querySelectorAll('[data-n]').forEach(b=>b.onclick=()=>ficha(+b.dataset.n));fi.querySelectorAll('[data-p]').forEach(b=>b.onclick=()=>{ver=b.dataset.p;aba='dex';fi.close();tudo();scrollTo(0,0);});$('fe').onclick=()=>fi.close();
+ if($('ev'))$('ev').onclick=x=>copia('/evoluir '+nz(p.nome),x.currentTarget);if($('tr'))$('tr').onclick=x=>copia(`/trocar ${nz($('dar').value)} por ${nz(p.nome)}`,x.currentTarget);
+ if(!fi.open)fi.showModal();fi.scrollTop=0;};
+pn.addEventListener('click',e=>{const b=e.target.closest('.pk');if(b)ficha(+b.dataset.n);});$('fi').addEventListener('click',e=>{if(e.target===$('fi'))$('fi').close();});
+document.querySelectorAll('#abas button').forEach(b=>b.onclick=()=>{aba=b.dataset.a;topo();T[aba]();});
+const rod=()=>{if(!D?.t)return;const m=Math.round((Date.now()-D.t)/60000);$('rod').textContent='Atualizada '+(m<2?'agora':m<60?`há ${m} min`:m<1440?`há ${Math.round(m/60)} h`:`em ${new Date(D.t).toLocaleDateString('pt-BR')}`)+' · malori TCG';};
+const pega=async u=>{const r=await fetch(u,{cache:'no-store'});if(!r.ok)throw r.status;return r.json();};
+const abre=async()=>{try{const x=await pega(FB+'.json');if(!x||!x.d){if(!D)pn.innerHTML='<p class="vz">A Pokédex abre em breve. Volta daqui a pouco!</p>';return;}D={...JSON.parse(x.d),t:x.t};D.p=D.p||{};{const s=mem('dex_eu');if(eu&&s&&s!==eu&&D.p[s]){if(!ver)ver=eu;eu=s;}else if(!eu)eu=s||'';else if(D.p[eu])mem('dex_eu',eu);}const ed=document.activeElement?.matches?.('#pn input');if(!ed&&!$('fi').open)tudo();rod();}catch(e){if(!D){pn.innerHTML='<p class="vz">Não consegui carregar. Confere a internet e tenta de novo.</p><button class="b" id="dn">Tentar de novo</button>';$('dn').onclick=abre;}}};
+topo();pn.innerHTML='<p class="vz">Abrindo a Pokédex…</p>';abre();
+setInterval(async()=>{rod();if(document.hidden||!D)return;try{if(await pega(FB+'/t.json')>D.t)abre();}catch(e){}},60000);
+addEventListener('hashchange',()=>{const i=(location.hash.match(/p=(\w+)/)||[])[1];if(i&&D?.p[i]&&i!==eu){if(eu)ver=i;else{eu=i;mem('dex_eu',i);}tudo();}});
+}
+</script>
+</body>
+</html>
