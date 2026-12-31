@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         malori TCG · WhatsApp (tudo num script só)
 // @namespace    malori-tcg
-// @version      3.98
+// @version      3.99
 // @description  Todos os scripts do WhatsApp da malori TCG num arquivo só: Núcleo (um por vez, /pausa, /status, /cmd), spoiler + Pix/envio + dados de envio, ajuste Pix/frete, lista de clientes, status na planilha, leilão automático, oferta do dia no grupo (19h), Caça Pokémon.
 // @match        https://web.whatsapp.com/*
 // @grant        GM_xmlhttpRequest
@@ -25,6 +25,7 @@
 // v2.76 (09/12/2026): abrir conversa — se a busca pelo nome inteiro não acha (emoji, "/" no nome, ex.: "🌊 Mar de Cartas/Grifo Geek", "VIT STORE TCG 💎🔥"), busca pelo pedaço de texto do nome e confere pelo título.
 // v2.75 (09/12/2026): atualização sem o Tampermonkey checar — o script instalado vira um carregador (v3.0) que puxa este arquivo (malori-whatsapp-codigo.js) por @require; com "Recursos externos → Intervalo de atualizações: Sempre" no Tampermonkey, a versão nova entra na próxima recarga.
 // v2.74 (09/12/2026): divulgação — no dia da live, a live passa na frente do leilão; VIT, PJ (2 posts/dia) e Biludo (até 5) recebem live E o outro tema no mesmo dia.
+// v3.99 (31/12/2026): /ginasio: a mensagem diz pra mandar o comando de novo a cada dia (o link já vem com os Pokémon atualizados), em vez de guardar o link.
 // v3.98 (31/12/2026): CORREÇÃO: /resultado, /ginasio e /topbatalha mandados por você no seu próprio chat não tinham resposta (o botão "Mandar o resultado" abre a conversa da loja, que pra você é o seu chat). O resultado agora é aceito até 3 h depois do fim do prazo do link.
 // v3.97 (30/12/2026): Batalha Pokémon pelo grupo, com chave no menu (vem desligada; desligada, só você consegue desafiar, pra testar). /batalhar respondendo alguém solta o link com os Pokémon dos dois; o resultado volta com /resultado, no grupo ou no privado da loja, e vale uma vez só. /ginasio manda o link do ginásio do dia. Doces por batalha e ginásio, e /topbatalha com o ranking da semana.
 // v3.96 (30/12/2026): Caça Pokémon: propor uma troca nova não apaga mais a anterior. Cada pessoa pode ter até 5 abertas; quem tem mais de uma esperando escolhe com /aceito e o nome do Pokémon.
@@ -225,7 +226,7 @@ const __corpo=function(){
 
 const U=typeof unsafeWindow!=='undefined'?unsafeWindow:window;
 if(U.__maloriTudo)return;
-const TUDO=U.__maloriTudo={versao:((U.__maloriCarregador||{}).codigo)||'3.98',partes:{}};
+const TUDO=U.__maloriTudo={versao:((U.__maloriCarregador||{}).codigo)||'3.99',partes:{}};
 const KD_LIGADO=false; // v3.65: jogo /kdpkm desligado a pedido do Gabriel; true traz tudo de volta (jogo, menu, comandos e textos)
 const parte=(nome,fn)=>{try{fn();TUDO.partes[nome]='ok';}catch(e){TUDO.partes[nome]='ERRO: '+e;try{console.error('[malori] parte '+nome+' falhou',e);}catch(x){}}};
 // v2.13: nome que aparece no GRUPO = só o primeiro nome ("Bruna trubby 0770 Ramos" → "Bruna"; "~ João" → "João"; só número → reserva)
@@ -6351,7 +6352,7 @@ quandoPronto(()=>parte('Atualização',()=>{
 const W=U,RAW='https://raw.githubusercontent.com/gabmaloristore-ops/malori-whatsapp/main/malori-whatsapp-codigo.js',K='malori_atualiza';
 // v2.90: a versão "rodando" vem do próprio cabeçalho (@version) que o carregador 4.0 leu; o número fixo abaixo é só reserva.
 // (10/12: a v2.89 subiu o @version mas esqueceu este número → achava que estava velha e recarregava sem parar.)
-let AQUI='3.98';{const cc=(U.__maloriCarregador||{}).codigo;if(cc&&cc!=='?')AQUI=cc;}
+let AQUI='3.99';{const cc=(U.__maloriCarregador||{}).codigo;if(cc&&cc!=='?')AQUI=cc;}
 const sleep=x=>new Promise(r=>setTimeout(r,x));
 const jg=()=>{try{return JSON.parse(localStorage[K]||'{}')}catch(e){return {}}},js=o=>{try{localStorage[K]=JSON.stringify(o)}catch(e){}};
 const num=v=>String(v||'0').split('.').map(x=>parseInt(x)||0),maior=(a,b)=>{const x=num(a),y=num(b);for(let i=0;i<Math.max(x.length,y.length);i++){if((x[i]||0)!==(y[i]||0))return (x[i]||0)>(y[i]||0);}return false;};
@@ -7010,7 +7011,7 @@ const resultado=(eu,txt)=>{const c=lerCod(txt);if(!c)return {aqui:'Esse código 
  const rk=rankBat(),pos=rk.findIndex(x=>x[0]===v.a),pk=lista().find(x=>x.n===c.dest),dc=[dv&&`${nomeVer(v.a)} +${dv}`,dp&&`${nomeVer(p.a)} +${dp}`].filter(Boolean);
  return {g:b.g,aqui:'Resultado anotado! Já saiu no grupo 👍',grupo:`⚔️ *${nomeVer(v.a).toUpperCase()} VENCEU ${nomeVer(p.a).toUpperCase()}!*\n`+(c.des?`${nomeVer(p.a)} desistiu no meio.`:`${pk?`⭐ Destaque: ${pk.nome}${c.kos?` (${c.kos} ${c.kos===1?'nocaute':'nocautes'})`:''}\n`:''}💪 Terminou com ${c.pe} de pé`)+(dc.length?`\n🍬 ${dc.join(' · ')}`:'')+(pos>=0?`\n🏆 ${pos+1}º na semana, com ${vitorias(rk[pos][1].v)} (*/topbatalha*)`:'')};};
 const linkGin=eu=>{const te=timeDe(eu.nome);if(te.length<3)return faltaTime(eu,te.length);const G=jget(KG)||{p:{}};let id=Object.keys(G.p).find(k=>mesmaPessoa(jog(G.p[k]),eu));if(!id){id=codNovo(c=>!!G.p[c]||batalhas().some(b=>b.id===c));G.p[id]={a:eu.nome,u:eu.ids||[],d:0,i:[]};jset(KG,G);}
- return `🏟️ *GINÁSIO DE HOJE: ${GINS[diaSP()%8].toUpperCase()}*\n*${nomeVer(eu.nome)}*, este link é só seu e já vem com os seus Pokémon. Vencendo, você ganha ${nDoces(BAT.GIN)}.\n\n${linkBat('g',id,[[nomeLink(nomeVer(eu.nome)),te]])}\n\n_Todo dia tem um líder novo no mesmo link._`;};
+ return `🏟️ *GINÁSIO DE HOJE: ${GINS[diaSP()%8].toUpperCase()}*\n*${nomeVer(eu.nome)}*, este link é só seu e já vem com os seus Pokémon. Vencendo, você ganha ${nDoces(BAT.GIN)}.\n\n${linkBat('g',id,[[nomeLink(nomeVer(eu.nome)),te]])}\n\n_Amanhã tem outro líder: é só mandar */ginasio* de novo._`;};
 const resGin=(eu,c,G,p)=>{if(!mesmaPessoa(jog(p),eu))return {aqui:'Esse código é do ginásio de outra pessoa. Manda */ginasio* pra pegar o seu link.'};const h=diaSP(),d=c.n===h%64?h:c.n===(h-1)%64&&new Date().getHours()<3?h-1:0;if(!d)return {aqui:'Esse código é de outro dia. Vence o líder de hoje e manda o novo 😉'};
  if(p.d>=d)return {ja:true,aqui:'O ginásio de hoje já está anotado 👍 Amanhã tem outro líder!'};p.d=d;p.i=[...new Set([...(p.i||[]),d%8])];jset(KG,G);darDoces(eu,BAT.GIN);anotar('ginasio',eu.nome,GINS[d%8],'doces '+BAT.GIN);ev('GINÁSIO · '+eu.nome+' · '+GINS[d%8]);
  return {aqui:`🏅 *${nomeVer(eu.nome)}* venceu o ginásio de *${GINS[d%8]}*!\n🍬 +${BAT.GIN}, agora com ${nDoces(doces(eu.nome))} · Insígnias: ${p.i.length} de 8${p.i.length===8?' 👑':''}`};};
