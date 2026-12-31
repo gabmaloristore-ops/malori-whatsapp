@@ -505,7 +505,7 @@ const chegou=m=>{if(!NET||!m||typeof m!=='object')return;NET.vivo=Date.now();avi
  if(m.t==='pi'){NET.ost=m.st;return ot();}
  if(m.t==='em'){torce(m.e,m.i);if(NET.i===0)paraPl({t:'em',e:m.e,i:m.i});return;}if(m.t==='np')return publico(m.n);if(m.t==='tc')return torcida(m.v);if(m.t==='pla'){NET.tb=m.l;return pla();}
  if(m.t==='oi'){if(m.sid){if(NET.osid&&NET.osid!==m.sid)recomeca();NET.osid=m.sid;}for(const x of NET.log)if(x.q>m.v)manda1(x);return;}
- if(!(m.q>NET.rec))return;NET.rec=m.q;
+ if(!(m.q>NET.rec))return;if(m.q>NET.rec+1&&NET.c?.rl)return manda1({t:'oi',v:NET.rec,sid:NET.sid});NET.rec=m.q;
  if(m.t==='des'&&m.s){NET.saiu=true;if(['fim','time'].includes(S.tela)||!S.L)return foi();}
  if(m.t==='nome'){if(!GRP)NOME[1-NET.i]=limpo(m.n,LADO[1-NET.i][1]);if(!NET.juntos){NET.juntos=true;sitPl();FX.cura();time();$('fala').textContent=`${NOME[1-NET.i]} chegou! Monte seu time.`;}return;}
  if(m.t==='time'){const sel=(Array.isArray(m.sel)?m.sel:[]).filter((x,i,l)=>(GRP?GRP.j[1-NET.i].p.has(x):POR(x))&&l.indexOf(x)===i).slice(0,3);if(sel.length<3)return;if(!GRP)NOME[1-NET.i]=limpo(m.n,LADO[1-NET.i][1]);NET.J[1-NET.i]={sel,it:ITEM[m.it]?m.it:'fruta'};NET.orv=!!m.rv;if(!NET.J[NET.i])FX.cura();sitPl();ot();return vamos();}
@@ -514,7 +514,29 @@ const chegou=m=>{if(!NET||!m||typeof m!=='object')return;NET.vivo=Date.now();avi
 const aviso=(t,sair)=>{const e=$('net');if(e.dataset.t===t)return;e.dataset.t=t;e.hidden=!t;e.innerHTML=t?`<span>${seguro(t)}</span>${sair?'<button class="b">Sair</button>':''}`:'';const b=e.querySelector('button');if(b)b.onclick=sai;};
 const foi=()=>aviso(`${NOME[1-NET.i]} saiu da sala.`,true);
 const liga1=c=>{if(NET.c&&NET.c!==c)try{NET.c.close();}catch(e){}NET.c=c;const abre=()=>{NET.vivo=Date.now();NET.mst='';c.send({t:'oi',v:NET.rec,sid:NET.sid});if(NET.pub.length)c.send({t:'np',n:NET.pub.length});aviso('');if(!NET.juntos&&!NET.disse){NET.disse=true;envia({t:'nome',n:NOME[NET.i]});}};c.on('data',chegou);c.on('open',abre);if(c.open)abre();};
-const novoPeer=(id,pronta)=>{const p=id?new Peer(id,window.__peer||{}):new Peer(window.__peer||{});p.on('open',pronta);p.on('disconnected',()=>{setTimeout(()=>{if(NET?.p===p&&!p.destroyed)try{p.reconnect();}catch(e){}},1500);});p.on('error',e=>{if(NET?.p!==p)return;if(e.type==='peer-unavailable'&&NET.c&&!/-b\b/.test(e.message))NET.c.semOutro=1;
+// Segundo caminho (Firebase): algumas redes, 4G principalmente, não deixam dois celulares se ligarem direto. Aí as jogadas passam por uma
+// caixa de recados na internet: cada aparelho escuta a sua (/b/ID) e escreve na do outro. O objeto imita a conexão normal, então o jogo não muda.
+const FB=window.__fb??'https://malori-batalha-default-rtdb.firebaseio.com';
+const fbUrl=id=>`${FB}/b/${encodeURIComponent(id)}.json`,fbManda=(id,m,o)=>fetch(fbUrl(id),{method:m,body:o===undefined?undefined:JSON.stringify(o)});
+// recados pro mesmo destino saem em ordem e juntos; sem internet, tenta de novo
+const fbFila=new Map(),fbPoe=(dst,x)=>{let f=fbFila.get(dst);if(!f)fbFila.set(dst,f={l:[],v:0});f.l.push(JSON.stringify(x));if(!f.v)fbVai(dst,f);};
+const fbVai=async(dst,f)=>{f.v=1;let er=0;while(f.l.length){let n=0,t=0;while(n<f.l.length&&(!n||t+f.l[n].length<15000))t+=f.l[n++].length+1;let ok=false;try{const r=await fbManda(dst,'POST','['+f.l.slice(0,n).join(',')+']');ok=r.ok||r.status<500;}catch(e){}
+ if(ok||++er>6){f.l.splice(0,n);er=0;}else await new Promise(r=>setTimeout(r,500*er));}fbFila.delete(dst);};
+const desvio=(p,dst,cid,meta)=>{const h={},c={open:false,peer:dst,metadata:meta||{},rl:1,ouvi:Date.now(),on:(e,f)=>{(h[e]=h[e]||[]).push(f);return c;},em:(e,x)=>{for(const f of h[e]||[])f(x);},
+ vai:q=>fbPoe(dst,{s:p.fbId,mb:cid,...q}),send:d=>{if(!c.fim)c.vai({d});},abriu:()=>{if(c.open||c.fim)return;c.open=true;c.em('open');},fecha:()=>{if(c.fim)return;c.fim=1;c.open=false;clearInterval(c.bate);p.rls.delete(dst+cid);c.em('close');},close:()=>{if(c.fim)return;c.vai({x:1});c.fecha();}};
+ // sem notícia por 25 s: o outro sumiu
+ c.bate=setInterval(()=>{if(Date.now()-c.ouvi>25000)return c.fecha();if(c.open)c.vai({h:1});else if(c.pede)c.vai({o:c.metadata});},c.open?6000:3000);p.rls.set(dst+cid,c);return c;};
+const ouveDesvio=(p,id)=>{p.rls=new Map();if(!FB)return p;const li=new Set(),tira={};let es,rel;
+ const recado=(k,t)=>{if(typeof t!=='string'||li.has(k))return;li.add(k);tira[k]=null;rel=rel||setTimeout(()=>{rel=0;const o={...tira};for(const x in o)delete tira[x];fbManda(p.fbId,'PATCH',o).catch(()=>{});},700);
+  let l;try{l=JSON.parse(t);}catch(e){return;}for(const q of Array.isArray(l)?l:[]){if(!q?.mb||!q.s)continue;let c=p.rls.get(q.s+q.mb);
+   if(q.o){if(c){c.ouvi=Date.now();c.vai({k:1});}else if(p.rls.size<60){c=desvio(p,q.s,q.mb,q.o);c.vai({k:1});p.emit('connection',c);const d=c;setTimeout(()=>d.abriu());}continue;}
+   if(!c){if(!q.x&&!q.k)fbPoe(q.s,{s:p.fbId,mb:q.mb,x:1});continue;}c.ouvi=Date.now();if(q.k)c.abriu();else if(q.x)c.fecha();else if(q.d!==undefined)c.em('data',q.d);}};
+ const liga=async()=>{try{await fbManda(p.fbId,'DELETE');}catch(e){}if(p.destroyed)return;es=new EventSource(fbUrl(p.fbId));const le=e=>{let m;try{m=JSON.parse(e.data);}catch(x){return;}if(!m)return;if(m.path==='/'){for(const k of Object.keys(m.data||{}).sort())recado(k,m.data[k]);}else recado(m.path.slice(1),m.data);};es.addEventListener('put',le);es.addEventListener('patch',le);
+  es.onerror=()=>{if(es.readyState===2&&!p.destroyed){const v=es;setTimeout(()=>{if(es===v&&!p.destroyed)liga();},3000);}};};
+ if(id){p.fbId=id;liga();}else p.on('open',i=>{if(!p.fbId){p.fbId=i;liga();}});
+ p.on('close',()=>{for(const c of [...p.rls.values()])c.close();es?.close();if(p.fbId)setTimeout(()=>{if(NET?.p?.fbId!==p.fbId&&NET?.p2?.fbId!==p.fbId)fbManda(p.fbId,'DELETE').catch(()=>{});},800);});return p;};
+const porDesvio=(p,dst,meta)=>{const c=desvio(p,dst,codigo()+codigo(),meta);c.pede=1;c.vai({o:meta});return c;};
+const novoPeer=(id,pronta)=>{const p=ouveDesvio(id?new Peer(id,window.__peer||{}):new Peer(window.__peer||{}),id);p.on('open',pronta);p.on('disconnected',()=>{setTimeout(()=>{if(NET?.p===p&&!p.destroyed)try{p.reconnect();}catch(e){}},1500);});p.on('error',e=>{if(NET?.p!==p)return;if(e.type==='peer-unavailable'&&NET.c&&!/-b\b/.test(e.message))NET.c.semOutro=1;
   if(e.type==='unavailable-id'&&GRP&&!NET.pl){if(!NET.juntos)aviso(`Se ${NOME[NET.i]} já está com a batalha aberta em outro lugar, feche lá.`,true);return setTimeout(refaz,4000);}
   if(e.type==='unavailable-id'&&NET.liv&&!NET.juntos)return abreLivre(1,NET.cod);
   if(e.type==='unavailable-id'&&!NET.juntos){if(NET.volta)return setTimeout(refaz,3000);NET.cod=codigo();return refaz();}
@@ -525,7 +547,7 @@ const novoPeer=(id,pronta)=>{const p=id?new Peer(id,window.__peer||{}):new Peer(
   if(p.destroyed||['network','server-error','socket-error','socket-closed'].includes(e.type)){if(!NET.juntos)aviso('Sem conexão com a sala. Tentando de novo...',true);setTimeout(()=>{if(NET?.p===p&&p.destroyed)refaz();},3000);}});return p;};
 const codigo=()=>Array.from({length:5},()=>'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'[rnd(32)]).join('');
 // desafio com entrada: os dois se acham por um endereço que só vem na entrada de cada um; a plateia usa o endereço do link do grupo
-const abrePub=()=>{if(!NET||NET.pl||!NET.pc)return;try{NET.p2?.destroy();}catch(e){}const p=NET.p2=new Peer(PRE+NET.pc+(NET.i?'-b':''),window.__peer||{});p.on('connection',c=>{if(NET?.i)return;if(c.metadata?.v)entraPl(c);else c.close();});p.on('disconnected',()=>{setTimeout(()=>{if(NET?.p2===p&&!p.destroyed)try{p.reconnect();}catch(e){}},1500);});p.on('error',e=>{if(p.destroyed||e.type==='unavailable-id')setTimeout(()=>{if(NET?.p2===p)abrePub();},5000);});};
+const abrePub=()=>{if(!NET||NET.pl||!NET.pc)return;try{NET.p2?.destroy();}catch(e){}const pi_=PRE+NET.pc+(NET.i?'-b':''),p=NET.p2=new Peer(pi_,window.__peer||{});if(!NET.i)ouveDesvio(p,pi_);p.on('connection',c=>{if(NET?.i)return;if(c.metadata?.v)entraPl(c);else c.close();});p.on('disconnected',()=>{setTimeout(()=>{if(NET?.p2===p&&!p.destroyed)try{p.reconnect();}catch(e){}},1500);});p.on('error',e=>{if(p.destroyed||e.type==='unavailable-id')setTimeout(()=>{if(NET?.p2===p)abrePub();},5000);});};
 // Achou o outro e não ligou: diz o motivo. Se o aparelho de lá respondeu, quem barra é a internet de um dos dois; se nem respondeu, a página de lá está parada.
 const respondeu=c=>!!c?.peerConnection?.remoteDescription;
 const vigia1=c=>{const N=NET;c.on('open',()=>{N.trv=0;});setTimeout(()=>{if(NET!==N||N.c!==c||c.open||c.semOutro||N.juntos||!N.p?.open)return;const o=NOME[1-N.i];
@@ -534,7 +556,11 @@ const vigia1=c=>{const N=NET;c.on('open',()=>{N.trv=0;});setTimeout(()=>{if(NET!
 const refaz=()=>{if(!NET)return;try{NET.p?.destroy();}catch(e){}abrePub();if(NET.i===0&&!NET.pl)NET.p=novoPeer(PRE+NET.cod,()=>{NET.volta=true;NET.no=true;aviso('');if(!NET.juntos&&!GRP)telaSala();});else NET.p=novoPeer('',()=>{aviso('');chama();});if(NET.i===0&&!NET.pl)NET.p.on('connection',c=>{if(c.metadata?.v)return entraPl(c);
   // só entra o primeiro: quem volta depois de cair traz a mesma chave
   const k=String(c.metadata?.k||'');if(NET.k&&NET.k!==k){c.on('open',()=>{c.send({t:'cheia'});setTimeout(()=>c.close(),800);});return;}NET.k=k;liga1(c);if(!NET.juntos)vigia1(c);});};
-const chama=()=>{if(!NET||NET.i!==1&&!NET.pl||!NET.p||NET.p.destroyed||NET.p.disconnected)return;const c=NET.p.connect(PRE+NET.cod,{reliable:true,serialization:'json',metadata:NET.pl?{v:1}:{k:NET.k}});if(NET.pl)return ligaPl(c);c.on('data',m=>{if(m?.t==='cheia'){sai();$('fala').textContent=GRP?'Esse lugar já está ocupado. Você pode assistir.':'Essa sala já tem dois jogadores.';}});liga1(c);if(!NET.juntos)vigia1(c);};
+const chama=()=>{if(!NET||NET.i!==1&&!NET.pl||!NET.p||NET.p.destroyed||NET.p.disconnected)return;const N=NET,p=N.p,meta=N.pl?{v:1}:{k:N.k},usa_=c=>{if(N.pl)return ligaPl(c);c.on('data',m=>{if(m?.t==='cheia'){sai();$('fala').textContent=GRP?'Esse lugar já está ocupado. Você pode assistir.':'Essa sala já tem dois jogadores.';}});liga1(c);if(!NET.juntos)vigia1(c);};
+ if(N.rl)return usa_(porDesvio(p,PRE+N.cod,meta));
+ const c=p.connect(PRE+N.cod,{reliable:true,serialization:'json',metadata:meta});usa_(c);
+ // o outro existe mas os aparelhos não se ligaram em 3 s: vai pelo Firebase, e fica nele
+ if(FB)setTimeout(()=>{if(NET!==N||N.p!==p||N.c!==c||c.open||c.semOutro||p.destroyed)return;N.tent=Date.now();const d=porDesvio(p,PRE+N.cod,meta);d.on('open',()=>{N.rl=1;});usa_(d);},3000);};
 const nova=(i,cod,pl,pc)=>{modo('pvp');semente=0;NOME[i]=guarda('bt_nome0')||LADO[i][1];NOME[1-i]=LADO[1-i][1];NET={i,cod,pc:pc||'',c:null,p:null,env:0,rec:0,log:[],fila:[],esp:null,J:[],vivo:Date.now(),k:i?codigo()+codigo():'',sid:codigo()+codigo(),jr:[],pub:[],pl:!!pl,lt:0};refaz();};
 const criaSala=()=>{nova(0,codigo());fz++;$('fala').textContent='Criando a sala...';pn.innerHTML='<p id="esp">Um instante</p><div class="lin"><button class="b" id="vol">Cancelar</button></div>';lig('#vol',sai);};
 const telaSala=()=>{fz++;const url=location.href.split('#')[0]+(NET.liv?'#livre=':'#sala=')+NET.cod,txt=`Bora batalhar Pokémon? Entra na minha sala: ${url}`;$('fala').textContent=NET.liv?'Você chegou primeiro! Deixe esta tela aberta.':'Mande o link e deixe esta tela aberta.';
