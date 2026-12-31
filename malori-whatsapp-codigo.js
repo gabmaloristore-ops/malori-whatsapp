@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         malori TCG · WhatsApp (tudo num script só)
 // @namespace    malori-tcg
-// @version      4.04
+// @version      4.05
 // @description  Todos os scripts do WhatsApp da malori TCG num arquivo só: Núcleo (um por vez, /pausa, /status, /cmd), spoiler + Pix/envio + dados de envio, ajuste Pix/frete, lista de clientes, status na planilha, leilão automático, oferta do dia no grupo (19h), Caça Pokémon.
 // @match        https://web.whatsapp.com/*
 // @grant        GM_xmlhttpRequest
@@ -25,6 +25,7 @@
 // v2.76 (09/12/2026): abrir conversa — se a busca pelo nome inteiro não acha (emoji, "/" no nome, ex.: "🌊 Mar de Cartas/Grifo Geek", "VIT STORE TCG 💎🔥"), busca pelo pedaço de texto do nome e confere pelo título.
 // v2.75 (09/12/2026): atualização sem o Tampermonkey checar — o script instalado vira um carregador (v3.0) que puxa este arquivo (malori-whatsapp-codigo.js) por @require; com "Recursos externos → Intervalo de atualizações: Sempre" no Tampermonkey, a versão nova entra na próxima recarga.
 // v2.74 (09/12/2026): divulgação — no dia da live, a live passa na frente do leilão; VIT, PJ (2 posts/dia) e Biludo (até 5) recebem live E o outro tema no mesmo dia.
+// v4.05 (31/12/2026): /linkbatalha escrito por você em qualquer conversa manda um link de batalha aberto: os dois abrem o mesmo link e jogam, sem ser do grupo nem confirmar quem é. Não vale doce nem ranking.
 // v4.04 (31/12/2026): /cmd aceita um assunto: /cmd nome, /cmd troca, /cmd leilao mostra só os comandos que têm a ver (primeiro os que têm a palavra no próprio comando). /cmd sozinho continua mostrando tudo. No MALORI TCG qualquer um pode mandar /cmd (ou /cmd troca) e vê só os comandos que todo mundo pode usar; os seus e os de adm não aparecem lá.
 // v4.03 (31/12/2026): Batalha: /cancelar desiste do desafio aberto (quem desafiou ou foi desafiado, até os dois pegarem a entrada; o dono cancela qualquer um, a qualquer hora, também com o código).
 // v4.02 (31/12/2026): /dardoce 5 pra fulano (só o dono, no seu chat ou no grupo respondendo a pessoa; número negativo tira; "calado" não avisa o grupo). Batalha: quem tem um shiny da espécie leva a cor shiny no link.
@@ -231,7 +232,7 @@ const __corpo=function(){
 
 const U=typeof unsafeWindow!=='undefined'?unsafeWindow:window;
 if(U.__maloriTudo)return;
-const TUDO=U.__maloriTudo={versao:((U.__maloriCarregador||{}).codigo)||'4.04',partes:{}};
+const TUDO=U.__maloriTudo={versao:((U.__maloriCarregador||{}).codigo)||'4.05',partes:{}};
 const KD_LIGADO=false; // v3.65: jogo /kdpkm desligado a pedido do Gabriel; true traz tudo de volta (jogo, menu, comandos e textos)
 const parte=(nome,fn)=>{try{fn();TUDO.partes[nome]='ok';}catch(e){TUDO.partes[nome]='ERRO: '+e;try{console.error('[malori] parte '+nome+' falhou',e);}catch(x){}}};
 // v2.13: nome que aparece no GRUPO = só o primeiro nome ("Bruna trubby 0770 Ramos" → "Bruna"; "~ João" → "João"; só número → reserva)
@@ -704,6 +705,7 @@ N.textoCmds=()=>['🤖 *Comandos dos scripts*','',
  '• /meuspkm · os Pokémon que a pessoa tem agora',
  '   (/rankpkm, /dex e /meuspkm também respondem aqui no seu chat, só pra você)',
  '• /trocar caterpie por pikachu · respondendo a mensagem da pessoa (ela manda /aceito ou /recuso; sem responder ninguém, fica aberta)',
+ '• /linkbatalha · em qualquer conversa: manda um link de batalha aberto, pra jogar com quem não é do grupo (sem confirmar quem é; não vale doce nem ranking)',
  '• /cancelar · cancela o desafio de batalha aberto (você cancela qualquer um: respondendo a pessoa, ou /cancelar CODIGO)',
  '• /batalhar · respondendo a mensagem da pessoa: solta o link da batalha · /ginasio · link do ginásio do dia · /topbatalha · ranking da semana (liga no menu 🎴 > Pokémon no grupo)',
  '• /evoluir caterpie · gasta doces: 3 comum, 5 incomum, 10 lendário',
@@ -5588,13 +5590,15 @@ parte('Pix e site',()=>{
 if(U.__pixSite)return;const P=U.__pixSite={v:'1.0',enviados:0,erro:''},KV='malori_pixsite_vistos',JANELA=10*60000;
 P.PIX='💳 A chave *Pix (CNPJ)* da malori TCG vai na mensagem de baixo, sozinha, pra copiar fácil 👇\n\nAssim que pagar, me manda o comprovante 🙏';
 P.SITE='🛒 Site da malori TCG: https://tinyurl.com/maloritcg\n\nLá tem tudo que está disponível: lacrados, cartas avulsas e acessórios. É só montar o carrinho e finalizar pelo WhatsApp 😉';
-P.TEXTOS=[P.PIX,P.SITE];
-P.NOME={pix:'a chave Pix',site:'o link do site',pixsite:'o link do site e a chave Pix'};
+P.BAT='⚔️ Bora uma batalha Pokémon? Nós dois abrimos este mesmo link, cada um no seu celular, e montamos o time na hora:';
+P.linkBat=()=>'https://gabmaloristore-ops.github.io/malori-whatsapp/batalha/#livre='+[...crypto.getRandomValues(new Uint8Array(6))].map(n=>'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'[n%32]).join('');
+P.TEXTOS=[P.PIX,P.SITE,P.BAT];
+P.NOME={pix:'a chave Pix',site:'o link do site',pixsite:'o link do site e a chave Pix',batalha:'um link de batalha aberto'};
 // o comando tem que ser a mensagem inteira: "/pix", "/site", "/pix site", "/site pix"
-P.ler=t=>{const m=String(t||'').trim().toLowerCase().match(/^\/\s?(pix|site|pix\s*(?:e\s+)?site|site\s*(?:e\s+)?pix)$/);return !m?null:m[1]==='pix'||m[1]==='site'?m[1]:'pixsite';};
+P.ler=t=>{if(/^\s*\/\s?link\s?batalha\s*$/i.test(String(t||'')))return 'batalha';const m=String(t||'').trim().toLowerCase().match(/^\/\s?(pix|site|pix\s*(?:e\s+)?site|site\s*(?:e\s+)?pix)$/);return !m?null:m[1]==='pix'||m[1]==='site'?m[1]:'pixsite';};
 P.chave=()=>(U.__auto&&U.__auto.PIX_KEY)||'';
-P.msgs=tipo=>[...(tipo!=='pix'?[P.SITE]:[]),...(tipo!=='site'?[P.PIX,P.chave()]:[])];
-P.mandar=async(chat,tipo)=>{const H=U.__hidetag;if(!H||!H.ok())throw 'o WhatsApp Web não deixou mandar agora';if(tipo!=='site'&&!P.chave())throw 'a chave Pix ainda não carregou';
+P.msgs=tipo=>tipo==='batalha'?[P.BAT+'\n\n'+P.linkBat()]:[...(tipo!=='pix'?[P.SITE]:[]),...(tipo!=='site'?[P.PIX,P.chave()]:[])];
+P.mandar=async(chat,tipo)=>{const H=U.__hidetag;if(!H||!H.ok())throw 'o WhatsApp Web não deixou mandar agora';if(tipo!=='site'&&tipo!=='batalha'&&!P.chave())throw 'a chave Pix ainda não carregou';
  for(const t of P.msgs(tipo)){const r=await H.mandar(chat,t);if(!r||r.messageSendResult!=='OK')throw 'o WhatsApp não confirmou o envio';}
  P.enviados++;return true;};
 const evento=t=>{const n=U.__nucleo;if(n&&n.ev)n.ev(t);};
@@ -6385,7 +6389,7 @@ quandoPronto(()=>parte('Atualização',()=>{
 const W=U,RAW='https://raw.githubusercontent.com/gabmaloristore-ops/malori-whatsapp/main/malori-whatsapp-codigo.js',K='malori_atualiza';
 // v2.90: a versão "rodando" vem do próprio cabeçalho (@version) que o carregador 4.0 leu; o número fixo abaixo é só reserva.
 // (10/12: a v2.89 subiu o @version mas esqueceu este número → achava que estava velha e recarregava sem parar.)
-let AQUI='4.04';{const cc=(U.__maloriCarregador||{}).codigo;if(cc&&cc!=='?')AQUI=cc;}
+let AQUI='4.05';{const cc=(U.__maloriCarregador||{}).codigo;if(cc&&cc!=='?')AQUI=cc;}
 const sleep=x=>new Promise(r=>setTimeout(r,x));
 const jg=()=>{try{return JSON.parse(localStorage[K]||'{}')}catch(e){return {}}},js=o=>{try{localStorage[K]=JSON.stringify(o)}catch(e){}};
 const num=v=>String(v||'0').split('.').map(x=>parseInt(x)||0),maior=(a,b)=>{const x=num(a),y=num(b);for(let i=0;i<Math.max(x.length,y.length);i++){if((x[i]||0)!==(y[i]||0))return (x[i]||0)>(y[i]||0);}return false;};
