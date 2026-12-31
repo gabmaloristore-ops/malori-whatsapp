@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         malori TCG · WhatsApp (tudo num script só)
 // @namespace    malori-tcg
-// @version      4.03
+// @version      4.04
 // @description  Todos os scripts do WhatsApp da malori TCG num arquivo só: Núcleo (um por vez, /pausa, /status, /cmd), spoiler + Pix/envio + dados de envio, ajuste Pix/frete, lista de clientes, status na planilha, leilão automático, oferta do dia no grupo (19h), Caça Pokémon.
 // @match        https://web.whatsapp.com/*
 // @grant        GM_xmlhttpRequest
@@ -25,6 +25,7 @@
 // v2.76 (09/12/2026): abrir conversa — se a busca pelo nome inteiro não acha (emoji, "/" no nome, ex.: "🌊 Mar de Cartas/Grifo Geek", "VIT STORE TCG 💎🔥"), busca pelo pedaço de texto do nome e confere pelo título.
 // v2.75 (09/12/2026): atualização sem o Tampermonkey checar — o script instalado vira um carregador (v3.0) que puxa este arquivo (malori-whatsapp-codigo.js) por @require; com "Recursos externos → Intervalo de atualizações: Sempre" no Tampermonkey, a versão nova entra na próxima recarga.
 // v2.74 (09/12/2026): divulgação — no dia da live, a live passa na frente do leilão; VIT, PJ (2 posts/dia) e Biludo (até 5) recebem live E o outro tema no mesmo dia.
+// v4.04 (31/12/2026): /cmd aceita um assunto: /cmd nome, /cmd troca, /cmd leilao mostra só os comandos que têm a ver (primeiro os que têm a palavra no próprio comando). /cmd sozinho continua mostrando tudo.
 // v4.03 (31/12/2026): Batalha: /cancelar desiste do desafio aberto (quem desafiou ou foi desafiado, até os dois pegarem a entrada; o dono cancela qualquer um, a qualquer hora, também com o código).
 // v4.02 (31/12/2026): /dardoce 5 pra fulano (só o dono, no seu chat ou no grupo respondendo a pessoa; número negativo tira; "calado" não avisa o grupo). Batalha: quem tem um shiny da espécie leva a cor shiny no link.
 // v4.01 (31/12/2026): Batalha: só joga quem foi desafiado. O link do grupo serve pra assistir; quem vai batalhar toca em "Vou batalhar", manda /entrar CODIGO no privado da loja e recebe a entrada dele, depois de o script conferir o contato. O resultado só vale se os dois pegaram a entrada.
@@ -230,7 +231,7 @@ const __corpo=function(){
 
 const U=typeof unsafeWindow!=='undefined'?unsafeWindow:window;
 if(U.__maloriTudo)return;
-const TUDO=U.__maloriTudo={versao:((U.__maloriCarregador||{}).codigo)||'4.03',partes:{}};
+const TUDO=U.__maloriTudo={versao:((U.__maloriCarregador||{}).codigo)||'4.04',partes:{}};
 const KD_LIGADO=false; // v3.65: jogo /kdpkm desligado a pedido do Gabriel; true traz tudo de volta (jogo, menu, comandos e textos)
 const parte=(nome,fn)=>{try{fn();TUDO.partes[nome]='ok';}catch(e){TUDO.partes[nome]='ERRO: '+e;try{console.error('[malori] parte '+nome+' falhou',e);}catch(x){}}};
 // v2.13: nome que aparece no GRUPO = só o primeiro nome ("Bruna trubby 0770 Ramos" → "Bruna"; "~ João" → "João"; só número → reserva)
@@ -630,7 +631,7 @@ N.textoCmds=()=>['🤖 *Comandos dos scripts*','',
  '   no PC dá pra clicar: botão 🎴 na tela do WhatsApp Web',
  '• /volta caca · religa só essa parte',
  '• /volta · religa tudo',
- '• /cmd · esta lista',
+ '• /cmd · esta lista · /cmd nome · só os comandos sobre esse assunto (ex.: /cmd troca, /cmd leilao, /cmd pix)',
  '• /avisos · avisos da apostila (/avisos volta religa)','',
  '_Leilão_',
  '• /iniciarleilao 20 sexta 20h · sorteia e manda a prévia',
@@ -700,15 +701,37 @@ N.textoCmds=()=>['🤖 *Comandos dos scripts*','',
  '• /rankpkm · ranking da caça da semana'+(KD_LIGADO?' e do Quem é esse Pokémon':' (/topcaca faz o mesmo)'),
  '• /dex · Pokédex de quem mandou: tudo que já teve (/dex completo = lista todos)',
  '• /meuspkm · os Pokémon que a pessoa tem agora',
+ '   (/rankpkm, /dex e /meuspkm também respondem aqui no seu chat, só pra você)',
  '• /trocar caterpie por pikachu · respondendo a mensagem da pessoa (ela manda /aceito ou /recuso; sem responder ninguém, fica aberta)',
  '• /cancelar · cancela o desafio de batalha aberto (você cancela qualquer um: respondendo a pessoa, ou /cancelar CODIGO)',
  '• /batalhar · respondendo a mensagem da pessoa: solta o link da batalha · /ginasio · link do ginásio do dia · /topbatalha · ranking da semana (liga no menu 🎴 > Pokémon no grupo)',
  '• /evoluir caterpie · gasta doces: 3 comum, 5 incomum, 10 lendário',
- '• /nomear charizard Foguinho · dá um nome a um raro ou lendário na última forma, 10 doces',
+ '• /nomear charizard Foguinho · dá ou muda o nome (apelido) de um Pokémon raro ou lendário na última forma, 10 doces',
  ...(KD_LIGADO?['• /topcaca · só o ranking da caça da semana']:[]),
- '   (/rankpkm, /dex e /meuspkm também respondem aqui no seu chat, só pra você)',
  '• /dex ricardo · abre a Pokédex de outra pessoa (/dex ricardo completo = lista todos) · só você pode; aqui ninguém vê, no grupo a resposta sai lá',
  '• /meuspkm ricardo · os Pokémon que outra pessoa tem agora · só você pode'].join('\n');
+// v4.04: /cmd assunto. Filtra a própria lista de cima, então comando novo lá já entra na busca
+N.CMD_SIN={pkm:['pokemon','pkm','dex','caca','evoluir','batalha','trocar','doce'],apelido:['nome','apelido'],moderacao:['rocket','jenny','adm','ban','banido','lacrado'],banir:['ban','rocket'],remover:['remove','rocket'],etiqueta:['etiqueta','frete'],frete:['frete','etiqueta'],mudar:['muda'],envio:['frete','etiqueta','envia']};
+N.CMD_SIN.pokemon=N.CMD_SIN.poke=N.CMD_SIN.pkm;
+N.textoCmdsDe=busca=>{
+ const pal=t=>nrm(t).split(/[^a-z0-9]+/).filter(Boolean),fora=/^(o|a|os|as|um|uma|de|do|da|dos|das|pra|para|por|no|na|em|e|cmd|comando|comandos)$/;
+ const termos=pal(busca).filter(t=>!fora.test(t)).map(t=>t.length>3?t.replace(/s$/,''):t);
+ if(!termos.length)return N.textoCmds();
+ const itens=[];let sec=[];
+ for(const l of N.textoCmds().split('\n').slice(1)){
+  if(!l.trim()){sec=[];continue;}
+  const h=l.match(/^(?:[^\s*_]+ )?[*_]([^*_]+)[*_]/);
+  if(l.startsWith('• /cmd'))continue;
+  if(h){sec=pal(h[1]).filter(w=>!/^(seu|chat|voce|grupo|qualquer|conversa|geral|dia)$/.test(w));continue;}
+  if(/^\s/.test(l)&&itens.length)itens[itens.length-1].t+='\n'+l;else itens.push({t:l,sec});}
+ // 2 = está no nome do comando · 1 = está na explicação ou no título da parte · 0 = nada a ver
+ const nota=(i,t)=>Math.max(...(N.CMD_SIN[t]||[t]).map(x=>{
+  const cs=(nrm(i.t.split('\n')[0]).match(/(?:• |· )\/[a-z]+/g)||[]).map(c=>c.replace(/^.*\//,''));
+  return cs.some(c=>x.length>2?c.includes(x):c.startsWith(x)||c.endsWith(x))?2:pal(i.t).concat(i.sec).some(w=>w.startsWith(x))?1:0;}));
+ const a=[],b=[];for(const i of itens){const n=termos.map(t=>nota(i,t));if(n.every(Boolean))(n.includes(2)?a:b).push(i.t);}
+ const q=String(busca).replace(/[*_\n]/g,' ').trim();
+ if(!a.length&&!b.length)return `🤖 Não achei comando sobre "${q}". Tenta uma palavra só (ex.: /cmd nome, /cmd troca, /cmd leilao) ou /cmd pra ver tudo.`;
+ return [`🤖 *Comandos sobre "${q}"*`,...(a.length?['',...a]:[]),...(b.length?['',...(a.length?['_Também falam disso_']:[]),...b]:[]),'','Lista completa: manda /cmd'].join('\n');};
 const RE_CMD=/^\/(pausa|volta|status|cmd|comandos|rankpkm|topcaca|dex|meuspkm)\b/i;N.falhas={};
 N.cmdTick=async()=>{if(N.cmdRodando)return;
  const pv=N.previaSelf(),cmd=pv.find(t=>RE_CMD.test(t)),ult=localStorage.getItem('malori_nucleo_cmdult')||'';
@@ -735,7 +758,7 @@ N.cmdTick=async()=>{if(N.cmdRodando)return;
   else if(/^\/(rankpkm|topcaca|dex|meuspkm)\b/.test(c)){ // v3.64: só pra você ver, nada vai pro grupo
    const K=W.__kdpkm,Z=W.__caca,limpo=t=>String(t).replace(/^🤖 _Mensagem automática da malori TCG_\s*/,''),eu=localStorage.malori_caca_eu||'Gabriel';
    resp=!Z||(KD_LIGADO&&!K)?'🤖 A Caça Pokémon não carregou. Tenta de novo em 1 minuto.':'🤖 '+(c.startsWith('/meuspkm')?limpo(/^\S+\s+\S/.test(c)?Z.dexDe(cmd.trim().replace(/^\S+\s+/,''),null,true):Z.textoMeus(eu)):/^\/dex\s+(?!(completo|completa|tudo|todos)$)\S/.test(c)?limpo(Z.dexDe(cmd.trim().replace(/^\S+\s+/,''))):c.startsWith('/dex')?limpo(/\b(completo|completa|tudo|todos)\b/.test(c)?Z.textoDexCompleto(eu):Z.textoDex(eu)):(c.startsWith('/rankpkm')&&K?limpo(K.textoRank())+'\n\n':'')+limpo(Z.textoTop()));}
-  else if(/^\/(cmd|comandos)\b/.test(c))resp=N.textoCmds();
+  else if(/^\/(cmd|comandos)\b/.test(c))resp=N.textoCmdsDe(cmd.trim().replace(/^\S+\s*/,''));
   else resp=N.textoStatus();
   // a resposta passa na frente de todo mundo, mas espera quem está no meio terminar
   const r=await N.com('nucleo',0,()=>N.pv(resp),{esperar:true,timeout:10*60000});
@@ -6360,7 +6383,7 @@ quandoPronto(()=>parte('Atualização',()=>{
 const W=U,RAW='https://raw.githubusercontent.com/gabmaloristore-ops/malori-whatsapp/main/malori-whatsapp-codigo.js',K='malori_atualiza';
 // v2.90: a versão "rodando" vem do próprio cabeçalho (@version) que o carregador 4.0 leu; o número fixo abaixo é só reserva.
 // (10/12: a v2.89 subiu o @version mas esqueceu este número → achava que estava velha e recarregava sem parar.)
-let AQUI='4.03';{const cc=(U.__maloriCarregador||{}).codigo;if(cc&&cc!=='?')AQUI=cc;}
+let AQUI='4.04';{const cc=(U.__maloriCarregador||{}).codigo;if(cc&&cc!=='?')AQUI=cc;}
 const sleep=x=>new Promise(r=>setTimeout(r,x));
 const jg=()=>{try{return JSON.parse(localStorage[K]||'{}')}catch(e){return {}}},js=o=>{try{localStorage[K]=JSON.stringify(o)}catch(e){}};
 const num=v=>String(v||'0').split('.').map(x=>parseInt(x)||0),maior=(a,b)=>{const x=num(a),y=num(b);for(let i=0;i<Math.max(x.length,y.length);i++){if((x[i]||0)!==(y[i]||0))return (x[i]||0)>(y[i]||0);}return false;};
