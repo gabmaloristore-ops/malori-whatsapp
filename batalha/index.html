@@ -198,7 +198,7 @@ let LV=livre()?S.nv:'normal';
 const CASA=[448,156,127,158,207,378,101,199,299,347,370,96,100,10],RIVAIS=[249,65,697,169,377,695,862,362,8,569,301,12,808,123,74,95,121,130,82,26,94,89,68,106,57,229,126,6,149,148];
 // o Pokémon da pessoa, com a cor shiny se for o caso
 const MEU=id=>({...POR(id),sh:!!(GRP&&GRP.j[NET&&!NET.pl?NET.i:0].p.get(id)?.sh)});
-const meus=()=>GRP?[...GRP.j[NET&&!NET.pl?NET.i:0].p.keys()].map(MEU):[...CASA.map(POR),...GIN.slice(0,INS).map(g=>POR(g.m[2]))];
+const meus=()=>GRP?[...GRP.j[NET&&!NET.pl?NET.i:0].p.keys()].map(MEU):NET?[...new Set([...CASA,...RIVAIS,...GIN.slice(0,INS).map(g=>g.m[2])])].map(POR):[...CASA.map(POR),...GIN.slice(0,INS).map(g=>POR(g.m[2]))];
 const CALMO=matchMedia('(prefers-reduced-motion:reduce)').matches;
 const pulo=()=>!!NET?.pl&&NET.fila.length>1;
 const espera=ms=>pulo()?Promise.resolve():new Promise(r=>setTimeout(r,ms));
@@ -485,9 +485,11 @@ const foi=()=>aviso(`${NOME[1-NET.i]} saiu da sala.`,true);
 const liga1=c=>{if(NET.c&&NET.c!==c)try{NET.c.close();}catch(e){}NET.c=c;const abre=()=>{NET.vivo=Date.now();c.send({t:'oi',v:NET.rec,sid:NET.sid});if(NET.pub.length)c.send({t:'np',n:NET.pub.length});aviso('');if(!NET.juntos&&!NET.disse){NET.disse=true;envia({t:'nome',n:NOME[NET.i]});}};c.on('data',chegou);c.on('open',abre);if(c.open)abre();};
 const novoPeer=(id,pronta)=>{const p=id?new Peer(id,window.__peer||{}):new Peer(window.__peer||{});p.on('open',pronta);p.on('disconnected',()=>{setTimeout(()=>{if(NET?.p===p&&!p.destroyed)try{p.reconnect();}catch(e){}},1500);});p.on('error',e=>{if(NET?.p!==p)return;
   if(e.type==='unavailable-id'&&GRP&&!NET.pl){if(!NET.juntos)aviso(`Se ${NOME[NET.i]} já está com a batalha aberta em outro lugar, feche lá.`,true);return setTimeout(refaz,4000);}
+  if(e.type==='unavailable-id'&&NET.liv&&!NET.juntos&&!NET.volta)return abreLivre(1,NET.cod);
   if(e.type==='unavailable-id'&&!NET.juntos){if(NET.volta)return setTimeout(refaz,3000);NET.cod=codigo();return refaz();}
   if(e.type==='peer-unavailable'&&/-b\b/.test(e.message))return;
   if(e.type==='peer-unavailable'&&GRP){setTimeout(()=>{if(NET?.p===p&&!NET.c?.open)chama();},4000);return;}
+  if(e.type==='peer-unavailable'&&NET.liv&&!NET.juntos){const N=NET;setTimeout(()=>{if(NET===N&&!N.juntos)abreLivre(0,N.cod);},400+rnd(1500));return;}
   if(e.type==='peer-unavailable'&&!NET.juntos){NET.p=null;p.destroy();NET=null;return semSala();}
   if(p.destroyed||['network','server-error','socket-error','socket-closed'].includes(e.type)){if(!NET.juntos)aviso('Sem conexão com a sala. Tentando de novo...',true);setTimeout(()=>{if(NET?.p===p&&p.destroyed)refaz();},3000);}});return p;};
 const codigo=()=>Array.from({length:5},()=>'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'[rnd(32)]).join('');
@@ -499,13 +501,16 @@ const refaz=()=>{if(!NET)return;try{NET.p?.destroy();}catch(e){}abrePub();if(NET
 const chama=()=>{if(!NET||NET.i!==1&&!NET.pl||!NET.p||NET.p.destroyed||NET.p.disconnected)return;const c=NET.p.connect(PRE+NET.cod,{reliable:true,serialization:'json',metadata:NET.pl?{v:1}:{k:NET.k}});if(NET.pl)return ligaPl(c);c.on('data',m=>{if(m?.t==='cheia'){sai();$('fala').textContent=GRP?'Esse lugar já está ocupado. Você pode assistir.':'Essa sala já tem dois jogadores.';}});liga1(c);};
 const nova=(i,cod,pl,pc)=>{modo('pvp');semente=0;NOME[i]=guarda('bt_nome0')||LADO[i][1];NOME[1-i]=LADO[1-i][1];NET={i,cod,pc:pc||'',c:null,p:null,env:0,rec:0,log:[],fila:[],esp:null,J:[],vivo:Date.now(),k:i?codigo()+codigo():'',sid:codigo()+codigo(),jr:[],pub:[],pl:!!pl,lt:0};refaz();};
 const criaSala=()=>{nova(0,codigo());fz++;$('fala').textContent='Criando a sala...';pn.innerHTML='<p id="esp">Um instante</p><div class="lin"><button class="b" id="vol">Cancelar</button></div>';lig('#vol',sai);};
-const telaSala=()=>{fz++;const url=location.href.split('#')[0]+'#sala='+NET.cod,txt=`Bora batalhar Pokémon? Entra na minha sala: ${url}`;$('fala').textContent='Mande o link e deixe esta tela aberta.';
+const telaSala=()=>{fz++;const url=location.href.split('#')[0]+(NET.liv?'#livre=':'#sala=')+NET.cod,txt=`Bora batalhar Pokémon? Entra na minha sala: ${url}`;$('fala').textContent=NET.liv?'Você chegou primeiro! Deixe esta tela aberta.':'Mande o link e deixe esta tela aberta.';
  pn.innerHTML=`<div class="pas"><p>Sua sala</p><h1 class="cod">${NET.cod}</h1><a class="b vz" id="zap" href="https://wa.me/?text=${encodeURIComponent(txt)}" target="_blank" rel="noopener">Mandar no WhatsApp</a><button class="b" id="cpy">Copiar o link</button><p id="vai">Esperando alguém entrar...</p></div><div class="lin"><button class="b" id="vol">Cancelar</button></div>`;
  lig('#cpy',async b=>{try{await navigator.clipboard.writeText(url);b.textContent='Copiado!';}catch(e){b.textContent=url;b.style.fontSize='16px';}});lig('#vol',sai);};
 const entrar=cod=>{S.tela='ini';palco();$('logo').hidden=false;fz++;$('fala').textContent='Chamaram você pra uma batalha!';pn.innerHTML=`<div class="pas"><p>Sala ${cod}</p><label class="nom" style="--c:${LADO[1][0]};width:100%">Seu nome<input id="nom" maxlength="12" autocomplete="off"></label><button class="b" id="ok">Entrar</button></div><div class="lin"><button class="b" id="vol">Ir pro início</button></div>`;
- $('nom').value=guarda('bt_nome0')||'';lig('#ok',()=>{guarda('bt_nome0',limpo($('nom').value,LADO[1][1]));nova(1,cod);$('fala').textContent='Entrando na sala...';pn.innerHTML='<p id="esp">Conectando</p><div class="lin"><button class="b" id="vol">Cancelar</button></div>';lig('#vol',sai);});lig('#vol',()=>{history.replaceState(null,'',location.pathname);casa();});};
+ $('nom').value=guarda('bt_nome0')||'';lig('#ok',()=>{guarda('bt_nome0',limpo($('nom').value,LADO[1][1]));livreLk()?abreLivre(0,cod):nova(1,cod);$('fala').textContent='Entrando na sala...';pn.innerHTML='<p id="esp">Conectando</p><div class="lin"><button class="b" id="vol">Cancelar</button></div>';lig('#vol',sai);});lig('#vol',()=>{history.replaceState(null,'',location.pathname);casa();});};
 const semSala=()=>{fz++;$('fala').textContent='Não achei essa sala.';pn.innerHTML='<p>A sala fechou ou o link é antigo. Peça um link novo pra quem te chamou.</p><div class="lin fimc"><button class="b v" id="de">Tentar de novo</button><button class="b" id="vol">Início</button></div>';const h=salaDoLink();lig('#de',()=>h?entrar(h):casa());lig('#vol',()=>{history.replaceState(null,'',location.pathname);casa();});};
-const salaDoLink=()=>(location.hash.match(/^#sala=([A-Z0-9]{4,8})$/i)||[])[1]?.toUpperCase();
+const salaDoLink=()=>(location.hash.match(/^#(?:sala|livre)=([A-Z0-9]{4,8})$/i)||[])[1]?.toUpperCase();
+// link aberto (/linkbatalha): os dois abrem o mesmo link; o primeiro vira a sala e o segundo entra nela
+const livreLk=()=>/^#livre=/i.test(location.hash);
+const abreLivre=(i,cod)=>{const o=NET;nova(i,cod);NET.liv=1;if(o)try{o.p?.destroy();}catch(e){}if(i){const N=NET;setTimeout(()=>{if(NET===N&&!N.c?.open&&!N.juntos)abreLivre(0,cod);},9000);}};
 const sai=()=>{const n=NET,g=GRP;if(!n)return casa();if(n.juntos&&n.c?.open)envia({t:'des',s:1});NET=null;pega=null;semente=0;clearTimeout(relogio);aviso('');setTimeout(()=>{try{n.p?.destroy();n.p2?.destroy();}catch(e){}},400);publico(0);torcida();if(g){S.J=null;return abreGrp(g);}history.replaceState(null,'',location.pathname);S.J=null;casa();};
 const pronto=()=>{if(NET.saiu)return foi();NET.J[NET.i]={sel:(NET.sel||S.J[NET.i].sel).slice(),it:NET.it||'fruta'};envia({t:'time',...NET.J[NET.i],n:NOME[NET.i]});sitPl();ficha(0);A.e.m=null;espN('monta o time');vamos();};
 const espN=q=>{fz++;$('fala').textContent=`Esperando ${NOME[1-NET.i]}...`;pn.innerHTML=`<p id="esp">${seguro(NOME[1-NET.i])} ${q}</p>`;};
@@ -692,7 +697,7 @@ const telaFim=()=>{if(GRP)return fimGin();const g=S.ganhou,v=g?S.e:S.o,ko=S.ko[g
 window.claude?.hot?.snapshot?.(()=>JSON.parse(JSON.stringify(S)));
 const inicio=d=>{if(d&&d.v===3&&d.tela){S=d;ficha(0);S.gin=S.gin??Math.min(INS,8);S.it=ITEM[S.it]?S.it:'fruta';if(d.e&&!d.L)return time();if(!['time','ini'].includes(d.tela))lados();if(d.cena)cenario(d.cena,lider()?.t);mostraClima();if(d.e&&['menu','troca','luta'].includes(d.tela)){for(const [k,t,i] of [['e',S.e,S.ie],['o',S.o,S.io]]){if(t[i].hp<=0){if(k==='o')S.io=i=t.findIndex(m=>m.hp>0);}if(i>=0&&t[i].hp>0){A[k].m=t[i];vida(k);}}
    if(!S.o.some(m=>m.hp>0))return fim(true);if(!S.e.some(m=>m.hp>0))return fim(false);mus=1;if(pvp())return rodada();return A.e.m?menu():troca(true);}if(d.tela==='fim'&&d.o)return pvp()?fimPvp():telaFim();}S.J=null;const g=leLink();if(g)return g.t==='g'?abreGin(g):abreGrp(g);const h=temNet&&salaDoLink();h?entrar(h):casa();};
-addEventListener('hashchange',()=>{if(/^#[bg]=/.test(location.hash))location.reload();});
+addEventListener('hashchange',()=>{if(/^#([bg]|livre)=/.test(location.hash))location.reload();});
 window.claude?.hot?.ready?window.claude.hot.ready(inicio):inicio(window.claude?.hot?.data??{});
 }
 </script>
