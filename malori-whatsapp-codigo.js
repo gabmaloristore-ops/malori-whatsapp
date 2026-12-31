@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         malori TCG · WhatsApp (tudo num script só)
 // @namespace    malori-tcg
-// @version      4.10
+// @version      4.11
 // @description  Todos os scripts do WhatsApp da malori TCG num arquivo só: Núcleo (um por vez, /pausa, /status, /cmd), spoiler + Pix/envio + dados de envio, ajuste Pix/frete, lista de clientes, status na planilha, leilão automático, oferta do dia no grupo (19h), Caça Pokémon.
 // @match        https://web.whatsapp.com/*
 // @grant        GM_xmlhttpRequest
@@ -25,6 +25,7 @@
 // v2.76 (09/12/2026): abrir conversa — se a busca pelo nome inteiro não acha (emoji, "/" no nome, ex.: "🌊 Mar de Cartas/Grifo Geek", "VIT STORE TCG 💎🔥"), busca pelo pedaço de texto do nome e confere pelo título.
 // v2.75 (09/12/2026): atualização sem o Tampermonkey checar — o script instalado vira um carregador (v3.0) que puxa este arquivo (malori-whatsapp-codigo.js) por @require; com "Recursos externos → Intervalo de atualizações: Sempre" no Tampermonkey, a versão nova entra na próxima recarga.
 // v2.74 (09/12/2026): divulgação — no dia da live, a live passa na frente do leilão; VIT, PJ (2 posts/dia) e Biludo (até 5) recebem live E o outro tema no mesmo dia.
+// v4.11 (31/12/2026): resultado automático da batalha: o menu aberto não segura mais a leitura, e se o Tampermonkey não deixar o script ler (falta a permissão do firebaseio.com) você recebe um aviso no seu chat.
 // v4.10 (31/12/2026): CORREÇÃO: o cadastro (e ficha, venda, Pix) não reconhecia a conversa aberta de número não salvo ou sem foto (a inicial que aparece no lugar da foto entrava como nome). Agora compara também pelo telefone; se ainda assim não reconhecer, o menu diz o que viu no topo.
 // v4.09 (31/12/2026): gerações liberadas na Caça, no menu (vem com todas): sorteio, prêmios, evoluções e o total da Pokédex seguem só as escolhidas. Pokémon que a pessoa já tem não some.
 // v4.08 (31/12/2026): menos bagunça no grupo: uma batalha por vez (dá pra mudar no menu, de 1 a 5), cada pessoa em um desafio só, e /ginasio no grupo só aponta pro privado da loja. O resultado da batalha e do ginásio chega sozinho: a página deixa num recado no Firebase e o script lê a cada 15 s (o /resultado continua valendo).
@@ -237,7 +238,7 @@ const __corpo=function(){
 
 const U=typeof unsafeWindow!=='undefined'?unsafeWindow:window;
 if(U.__maloriTudo)return;
-const TUDO=U.__maloriTudo={versao:((U.__maloriCarregador||{}).codigo)||'4.10',partes:{}};
+const TUDO=U.__maloriTudo={versao:((U.__maloriCarregador||{}).codigo)||'4.11',partes:{}};
 const KD_LIGADO=false; // v3.65: jogo /kdpkm desligado a pedido do Gabriel; true traz tudo de volta (jogo, menu, comandos e textos)
 const parte=(nome,fn)=>{try{fn();TUDO.partes[nome]='ok';}catch(e){TUDO.partes[nome]='ERRO: '+e;try{console.error('[malori] parte '+nome+' falhou',e);}catch(x){}}};
 // v2.13: nome que aparece no GRUPO = só o primeiro nome ("Bruna trubby 0770 Ramos" → "Bruna"; "~ João" → "João"; só número → reserva)
@@ -6405,7 +6406,7 @@ quandoPronto(()=>parte('Atualização',()=>{
 const W=U,RAW='https://raw.githubusercontent.com/gabmaloristore-ops/malori-whatsapp/main/malori-whatsapp-codigo.js',K='malori_atualiza';
 // v2.90: a versão "rodando" vem do próprio cabeçalho (@version) que o carregador 4.0 leu; o número fixo abaixo é só reserva.
 // (10/12: a v2.89 subiu o @version mas esqueceu este número → achava que estava velha e recarregava sem parar.)
-let AQUI='4.10';{const cc=(U.__maloriCarregador||{}).codigo;if(cc&&cc!=='?')AQUI=cc;}
+let AQUI='4.11';{const cc=(U.__maloriCarregador||{}).codigo;if(cc&&cc!=='?')AQUI=cc;}
 const sleep=x=>new Promise(r=>setTimeout(r,x));
 const jg=()=>{try{return JSON.parse(localStorage[K]||'{}')}catch(e){return {}}},js=o=>{try{localStorage[K]=JSON.stringify(o)}catch(e){}};
 const num=v=>String(v||'0').split('.').map(x=>parseInt(x)||0),maior=(a,b)=>{const x=num(a),y=num(b);for(let i=0;i<Math.max(x.length,y.length);i++){if((x[i]||0)!==(y[i]||0))return (x[i]||0)>(y[i]||0);}return false;};
@@ -7110,9 +7111,11 @@ const lerPV=async(vistos,de)=>{const C_=W.require('WAWebCollections'),self=NU().
 // v4.08: resultado que a página deixou no Firebase. Vem com a chave da entrada (k), que só os dois jogadores têm. Aqui: {r:código,k:chave}
 const RES='https://malori-batalha-default-rtdb.firebaseio.com/b/malori-resultado.json',KR='malori_caca_res_vistos';
 const fbRes=(method,data)=>new Promise((ok,rej)=>GM_xmlhttpRequest({method,url:RES,data:data?JSON.stringify(data):undefined,timeout:15000,onload:r=>{if(r.status!==200)return rej('http '+r.status);try{ok(JSON.parse(r.responseText));}catch(e){rej(e);}},onerror:()=>rej('rede'),ontimeout:()=>rej('demorou')}));
-let lendoRes=0;const lerRes=async()=>{const n=NU();if(lendoRes||respondendo||(C.on&&!C.esperando)||!dados()||n.pausado()||n.parado('caca')||n.leilaoRodando())return;
+// pedido de permissão do Tampermonkey esperando (ou negado): avisa o dono, uma vez a cada 12 h
+let resRuim=0;const faltaPerm=()=>{const K='malori_caca_res_aviso';if(Date.now()-(jget(K)||0)<12*36e5)return;jset(K,Date.now());avisaDono('Não estou conseguindo ler o resultado automático das batalhas. No computador, procura uma aba do Tampermonkey pedindo acesso a *firebaseio.com* e clica em *Sempre permitir*. Se não tiver aba nenhuma, manda /atualiza aqui que ela aparece de novo. Até lá, o resultado entra pelo botão de mandar à mão.');};
+let lendoRes=0;const lerRes=async()=>{const n=NU();if(lendoRes||respondendo||(C.on&&!C.esperando)||!dados()||n.pausa()||n.parado('caca')||n.leilaoRodando())return; // só lê e manda texto pelos módulos, não usa a tela: o menu aberto não atrapalha
  const A=Date.now(),G=jget(KG)||{p:{}},l=batalhas();if(!l.some(b=>!b.fim&&!b.c&&b.ate>A-180*60000)&&!Object.values(G.p).some(p=>p.t>A-864e5&&p.d<diaSP()))return;
- lendoRes=1;let o;try{o=await fbRes('GET');}catch(e){ev('resultado automático: '+e);return;}finally{lendoRes=0;}
+ lendoRes=1;let o;const tp=setTimeout(faltaPerm,25000);try{o=await fbRes('GET');resRuim=0;}catch(e){ev('resultado automático: '+e);if(++resRuim>=4)faltaPerm();return;}finally{clearTimeout(tp);lendoRes=0;}
  const vistos=jget(KR)||[],novos=Object.keys(o||{}).filter(k=>!vistos.includes(k)).sort();if(!o||respondendo)return;
  respondendo=true;try{for(const k of novos.slice(0,20)){vistos.push(k);jset(KR,vistos.slice(-200));let x;try{x=JSON.parse(o[k]);}catch(e){continue;}const c=x&&lerCod(x.r);if(!c)continue;
    const pg=G.p[c.id];if(pg){resGin(jog(pg),c,G,pg);continue;}
