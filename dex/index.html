@@ -5,6 +5,13 @@
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="robots" content="noindex">
 <title>Pokédex do grupo</title>
+<meta name="theme-color" content="#1c3557">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Pokédex">
+<link rel="icon" type="image/png" href="app/icone-192.png">
+<link rel="apple-touch-icon" href="app/icone-180.png">
+<link rel="manifest" id="mf" href="app.webmanifest">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Jersey+15&display=swap">
 <style>
@@ -60,6 +67,12 @@ dialog{border:0;padding:0;margin:auto;width:min(94vw,460px);max-height:92vh;back
 #rod{padding:8px 4px 2px;font-size:17px;color:#33455f;text-align:center}
 @media(max-width:400px){.nu b{font-size:24px}.gr{grid-template-columns:repeat(4,1fr)}}
 @media(prefers-reduced-motion:no-preference){dialog[open]{animation:s .16s ease-out}@keyframes s{from{transform:translateY(14px);opacity:0}}}
+/* instalar como app */
+#ap{display:grid;grid-template-columns:1fr 48px;margin-top:8px;border-radius:9px;overflow:hidden;background:#24405f;color:#fff}
+#ap button{min-height:48px;padding:0 12px;background:none;color:inherit;text-align:left}#ap #apx{text-align:center;padding:0;background:#0003}
+#rod button{display:block;margin:6px auto 0;min-height:44px;padding:0 14px;background:none;text-decoration:underline}
+.pas{margin:0 0 12px;padding-left:26px}.pas li{margin:0 0 9px}
+#lk{margin-top:9px;padding:10px;border-radius:9px;background:#fff8dc}#lk p{margin:0 0 7px}
 </style>
 </head>
 <body>
@@ -67,11 +80,14 @@ dialog{border:0;padding:0;margin:auto;width:min(94vw,460px);max-height:92vh;back
  <div class="tela"><div id="topo"></div><div id="med" hidden></div></div>
  <div id="abas" role="tablist" hidden><button role="tab" data-a="dex">Pokédex</button><button role="tab" data-a="com">Com você</button><button role="tab" data-a="loja">Loja</button><button role="tab" data-a="rank">Treinadores</button></div>
  <div id="tq" hidden></div>
+ <div id="ap" hidden><button id="apb">📲 Instalar no celular como app</button><button id="apx" aria-label="Fechar aviso">✕</button></div>
+ <div id="lk" class="cx" hidden></div>
  <button id="tb" hidden></button>
  <div class="tela" style="margin-top:9px"><div id="pn"></div></div>
- <div id="rod" role="status"></div>
+ <div id="rod"><span id="rot" role="status"></span><button id="apr" hidden>Instalar como app</button></div>
 </div>
 <dialog id="fi" aria-labelledby="fn"></dialog>
+<dialog id="ai" aria-labelledby="an"></dialog>
 <script src="dados.js"></script>
 <script>
 {
@@ -183,11 +199,33 @@ const ficha=n=>{const p=P.get(n),j=cur(),c=conta(j),e=c.get(n),v=visto(j).has(n)
  if(!fi.open)fi.showModal();fi.scrollTop=0;};
 pn.addEventListener('click',e=>{const b=e.target.closest('.pk[data-n]');if(b)ficha(+b.dataset.n);});$('fi').addEventListener('click',e=>{if(e.target===$('fi'))$('fi').close();});
 document.querySelectorAll('#abas button').forEach(b=>b.onclick=()=>{aba=b.dataset.a;LM='';topo();T[aba]();});
-const rod=()=>{if(!D?.t)return;const m=Math.round((Date.now()-D.t)/60000);$('rod').textContent='Atualizada '+(m<2?'agora':m<60?`há ${m} min`:m<1440?`há ${Math.round(m/60)} h`:`em ${new Date(D.t).toLocaleDateString('pt-BR')}`)+' · malori TCG';};
-const pega=async u=>{const r=await fetch(u,{cache:'no-store'});if(!r.ok)throw r.status;return r.json();};
+const rod=()=>{if(!D?.t)return;const m=Math.round((Date.now()-D.t)/60000);$('rot').textContent=(SEM?'Sem internet. ':'')+'Atualizada '+(m<2?'agora':m<60?`há ${m} min`:m<1440?`há ${Math.round(m/60)} h`:`em ${new Date(D.t).toLocaleDateString('pt-BR')}`)+' · malori TCG';};
+let SEM=false; // SEM = mostrando a última Pokédex guardada
+const pega=async u=>{let r;try{r=await fetch(u,{cache:'no-store'});}catch(e){SEM=true;throw e;}SEM=!!r.headers.get('x-guardado');if(!r.ok)throw r.status;return r.json();};
 const abre=async()=>{try{const x=await pega(FB+'.json');if(!x||!x.d){if(!D)pn.innerHTML='<p class="vz">A Pokédex abre em breve. Volta daqui a pouco!</p>';return;}D={...JSON.parse(x.d),t:x.t};D.p=D.p||{};{const s=mem('dex_eu');if(eu&&s&&s!==eu&&D.p[s]){if(!ver)ver=eu;eu=s;}else if(!eu)eu=s||'';else if(D.p[eu])mem('dex_eu',eu);}const ed=document.activeElement?.matches?.('#pn input');if(!ed&&!$('fi').open)tudo();rod();}catch(e){if(!D){pn.innerHTML='<p class="vz">Não consegui carregar. Confere a internet e tenta de novo.</p><button class="b" id="dn">Tentar de novo</button>';$('dn').onclick=abre;}}};
 topo();pn.innerHTML='<p class="vz">Abrindo a Pokédex…</p>';abre();
-setInterval(async()=>{rod();if(document.hidden||!D)return;try{if(await pega(FB+'/t.json')>D.t)abre();}catch(e){}},60000);
+const olha=async()=>{rod();if(document.hidden||!D)return;try{if(await pega(FB+'/t.json')>D.t)abre();}catch(e){}rod();};
+setInterval(olha,60000);document.addEventListener('visibilitychange',olha);addEventListener('online',()=>D?olha():abre());addEventListener('offline',()=>{SEM=true;rod();});
+// ---- instalar como app ----
+// No iPhone o app instalado NÃO enxerga o que o Safari guardou. Por isso lá não vai manifesto (ele fixaria o endereço inicial):
+// enquanto o passo a passo está aberto o endereço leva a chave da pessoa, e o ícone nasce já liberado. Se faltar, dá pra colar o link.
+{const ios=/iPhone|iPad|iPod/.test(navigator.userAgent)||/Macintosh/.test(navigator.userAgent)&&navigator.maxTouchPoints>1,app=()=>navigator.standalone===true||matchMedia('(display-mode: standalone)').matches;let conv=null;
+ if(ios)$('mf').remove();
+ const chave=()=>mem('dex_eu')&&mem('dex_k_'+mem('dex_eu'))||'';
+ const mostra=()=>{const f=!app()&&mem('dex_app')!=='1';$('ap').hidden=!(f&&mem('dex_apx')!=='1');$('apr').hidden=!(f&&mem('dex_apx')==='1');
+  const l=$('lk');if(app()&&ios&&!chave()){if(l.hidden){l.hidden=false;l.innerHTML='<p>Pra evoluir e usar a loja neste app, cola aqui o link que a loja te mandou no privado.</p><input class="sel" id="lki" aria-label="Seu link da Pokédex" autocomplete="off"><button class="b" id="lkb">Liberar</button><p class="leg" id="lkr" role="status" style="margin:7px 0 0">Ainda não tem o link? Manda /entrar dex no privado da loja.</p>';
+   $('lkb').onclick=()=>{const m=$('lki').value.match(/p=(\w+)&k=(\w+)/);if(!m){$('lkr').textContent='Esse não parece o seu link. Copia a mensagem inteira que a loja mandou e cola de novo.';return;}location.hash=`p=${m[1]}&k=${m[2]}`;};}}else l.hidden=true;};
+ const limpo=location.pathname+location.search,volta=()=>history.replaceState(null,'',limpo+(eu?'#p='+eu:''));
+ const passos=()=>{const d=$('ai'),k=chave(),pc=!ios&&!/Android/.test(navigator.userAgent);
+  const L=ios?['Toca em <b>Compartilhar</b>, o quadrado com a seta pra cima. Se não achar, ele fica dentro dos três pontinhos.','Desce a lista e toca em <b>Adicionar à Tela de Início</b>.','Se aparecer <b>Abrir como app da web</b>, deixa ligado.','Toca em <b>Adicionar</b>. O ícone aparece junto dos seus apps.']:pc?['Abre esta página no celular.','Toca em Instalar por lá.','No computador, o Chrome e o Edge mostram um ícone de instalar na barra do endereço.']:['Toca nos <b>três pontinhos</b> do navegador.','Toca em <b>Instalar app</b> ou <b>Adicionar à tela inicial</b>.','Confirma. O ícone aparece junto dos seus apps.'];
+  d.innerHTML=`<div class="fx"><h2 id="an">Instalar a Pokédex</h2><ol class="pas">${L.map(x=>`<li>${x}</li>`).join('')}</ol>${ios?`<p class="leg">${k?'Faz isso com este aviso aberto, assim o app já nasce com a sua Pokédex liberada.':'Pra evoluir e usar a loja no app, libera antes: manda /entrar dex no privado da loja e abre o link que chegar.'}</p>`:''}<button class="b c" id="aif">Fechar</button></div>`;
+  if(ios&&k)history.replaceState(null,'',limpo+`#p=${mem('dex_eu')}&k=${k}`);$('aif').onclick=()=>d.close();d.showModal();};
+ $('ai').addEventListener('close',volta);$('ai').addEventListener('click',e=>{if(e.target===$('ai'))$('ai').close();});
+ const instala=async()=>{if(!conv)return passos();const c=conv;conv=null;c.prompt();try{await c.userChoice;}catch(e){}mostra();};
+ $('apb').onclick=$('apr').onclick=instala;$('apx').onclick=()=>{mem('dex_apx','1');mostra();};
+ // o navegador só oferece instalar se o app não estiver instalado: se ofereceu de novo, a pessoa apagou o app
+ addEventListener('beforeinstallprompt',e=>{e.preventDefault();conv=e;mem('dex_app','');mostra();});addEventListener('appinstalled',()=>{mem('dex_app','1');conv=null;mostra();});
+ mostra();if('serviceWorker'in navigator)addEventListener('load',()=>navigator.serviceWorker.register('sw.js').catch(()=>{}));}
 addEventListener('hashchange',()=>{if(/&k=/.test(location.hash))return location.reload();const i=(location.hash.match(/p=(\w+)/)||[])[1];if(i&&D?.p[i]&&i!==eu){if(eu)ver=i;else{eu=i;mem('dex_eu',i);}tudo();}});
 }
 </script>
