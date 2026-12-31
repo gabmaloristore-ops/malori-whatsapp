@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         malori TCG · WhatsApp (tudo num script só)
 // @namespace    malori-tcg
-// @version      3.89
+// @version      3.90
 // @description  Todos os scripts do WhatsApp da malori TCG num arquivo só: Núcleo (um por vez, /pausa, /status, /cmd), spoiler + Pix/envio + dados de envio, ajuste Pix/frete, lista de clientes, status na planilha, leilão automático, oferta do dia no grupo (19h), Caça Pokémon.
 // @match        https://web.whatsapp.com/*
 // @grant        GM_xmlhttpRequest
@@ -25,6 +25,7 @@
 // v2.76 (09/12/2026): abrir conversa — se a busca pelo nome inteiro não acha (emoji, "/" no nome, ex.: "🌊 Mar de Cartas/Grifo Geek", "VIT STORE TCG 💎🔥"), busca pelo pedaço de texto do nome e confere pelo título.
 // v2.75 (09/12/2026): atualização sem o Tampermonkey checar — o script instalado vira um carregador (v3.0) que puxa este arquivo (malori-whatsapp-codigo.js) por @require; com "Recursos externos → Intervalo de atualizações: Sempre" no Tampermonkey, a versão nova entra na próxima recarga.
 // v2.74 (09/12/2026): divulgação — no dia da live, a live passa na frente do leilão; VIT, PJ (2 posts/dia) e Biludo (até 5) recebem live E o outro tema no mesmo dia.
+// v3.90 (30/12/2026): Caça Pokémon: /evoluir responde com a foto do Pokémon novo (se a foto falhar, sai o texto). Pedido no meio de uma caçada é atendido quando ela acaba. Comando com o nome do Pokémon solto não conta mais como palpite.
 // v3.89 (30/12/2026): /ban número motivo põe nos banidos quem nunca entrou no grupo (ou /ban respondendo um cartão de contato no seu chat). Pedido de entrada de quem está banido é recusado sozinho, com aviso no seu chat; se a pessoa entrar de outro jeito, só avisa.
 // v3.88 (30/12/2026): lista de banidos: todo /rocket e /jenny fora anota quem saiu (aba Banidos da planilha), pede no privado o motivo pra quem removeu e avisa no seu chat se a pessoa pedir pra entrar ou voltar. /banidos, /desban 1234, /motivo 1234 texto.
 // v3.87 (30/12/2026): quem é liberado (/adm ok ou menu) recebe no privado um aviso com o que pode fazer e como usar; comando novo liberado depois também avisa. /adm avisa nome manda de novo.
@@ -216,7 +217,7 @@ const __corpo=function(){
 
 const U=typeof unsafeWindow!=='undefined'?unsafeWindow:window;
 if(U.__maloriTudo)return;
-const TUDO=U.__maloriTudo={versao:((U.__maloriCarregador||{}).codigo)||'3.89',partes:{}};
+const TUDO=U.__maloriTudo={versao:((U.__maloriCarregador||{}).codigo)||'3.90',partes:{}};
 const KD_LIGADO=false; // v3.65: jogo /kdpkm desligado a pedido do Gabriel; true traz tudo de volta (jogo, menu, comandos e textos)
 const parte=(nome,fn)=>{try{fn();TUDO.partes[nome]='ok';}catch(e){TUDO.partes[nome]='ERRO: '+e;try{console.error('[malori] parte '+nome+' falhou',e);}catch(x){}}};
 // v2.13: nome que aparece no GRUPO = só o primeiro nome ("Bruna trubby 0770 Ramos" → "Bruna"; "~ João" → "João"; só número → reserva)
@@ -6267,7 +6268,7 @@ quandoPronto(()=>parte('Atualização',()=>{
 const W=U,RAW='https://raw.githubusercontent.com/gabmaloristore-ops/malori-whatsapp/main/malori-whatsapp-codigo.js',K='malori_atualiza';
 // v2.90: a versão "rodando" vem do próprio cabeçalho (@version) que o carregador 4.0 leu; o número fixo abaixo é só reserva.
 // (10/12: a v2.89 subiu o @version mas esqueceu este número → achava que estava velha e recarregava sem parar.)
-let AQUI='3.89';{const cc=(U.__maloriCarregador||{}).codigo;if(cc&&cc!=='?')AQUI=cc;}
+let AQUI='3.90';{const cc=(U.__maloriCarregador||{}).codigo;if(cc&&cc!=='?')AQUI=cc;}
 const sleep=x=>new Promise(r=>setTimeout(r,x));
 const jg=()=>{try{return JSON.parse(localStorage[K]||'{}')}catch(e){return {}}},js=o=>{try{localStorage[K]=JSON.stringify(o)}catch(e){}};
 const num=v=>String(v||'0').split('.').map(x=>parseInt(x)||0),maior=(a,b)=>{const x=num(a),y=num(b);for(let i=0;i<Math.max(x.length,y.length);i++){if((x[i]||0)!==(y[i]||0))return (x[i]||0)>(y[i]||0);}return false;};
@@ -6534,7 +6535,7 @@ const nomeVer=(a,reserva)=>{if(!/^\+/.test(String(a)))return pNome(a,reserva);le
 const depoisDados=(ini,antes)=>{const ch=NU()&&NU().chatPor&&NU().chatPor(CFG.GRUPO);if(!ch||!ch.msgs)return null;
  const ms=ch.msgs.getModelsArray().filter(m=>m&&m.id).map((m,i)=>({m,i})).sort((a,b)=>a.m.t-b.m.t||a.i-b.i).map(x=>x.m);
  let k=-1;ms.forEach((m,i)=>{if(m.id.fromMe&&(antes?!antes.has(String(m.id.id)):m.t*1000>=ini-60000)&&/SELVAGEM APARECEU/.test(String(m.caption||m.body||'')))k=i;});if(k<0)return null;
- return ms.slice(k+1).filter(m=>m.type==='chat'&&!String(m.body||'').includes('🤖'));};
+ return ms.slice(k+1).filter(m=>m.type==='chat'&&!String(m.body||'').includes('🤖')&&!/^\s*\//.test(String(m.body||'')));}; // v3.90: comando não é palpite
 // primeira resposta certa. null = ninguém (ou não deu pra ler por aqui)
 const acertoDados=(pk,ini,antes)=>{try{const m=(depoisDados(ini,antes)||[]).find(m=>acertou(String(m.body||''),pk));if(!m)return null;
  const id=String(m.id.id||'');if(!msgs().some(x=>x.id===id||(id&&x.id.includes(id))))ev('resposta certa lida pelos dados: não estava desenhada na tela');
@@ -6671,7 +6672,7 @@ const cacar=async(motivo,f)=>{
   // só valem as mensagens que estão DEPOIS da aparição na conversa (a ordem da tela é a ordem em que chegaram)
   const depois=()=>{const rows=[...document.querySelectorAll('#main [role=row]')];let i=-1;rows.forEach((x,j)=>{if(/SELVAGEM APARECEU/.test(x.innerText)&&!antes.has(x.querySelector('[data-id]')?.getAttribute('data-id')))i=j;});
    return i<0?null:new Set(rows.slice(i+1).map(x=>x.querySelector('[data-id]')?.getAttribute('data-id')).filter(Boolean));};
-  const ler=()=>{const ok=depois();for(const m of novas(ini)){if(ok&&!ok.has(m.id))continue;marcar(m.id);if(m.txt.includes('🤖'))continue;chuta.push(m.txt);if(tentou(m.txt)||acertou(m.txt,pk))chutou.add(m.autor);if(acertou(m.txt,pk)){vencedor={nome:m.autor==='?'?'Alguém':m.autor,ids:[]};if(m.meu&&m.autor!=='?')localStorage.malori_caca_eu=m.autor;return;}}};
+  const ler=()=>{const ok=depois();for(const m of novas(ini)){if(ok&&!ok.has(m.id))continue;marcar(m.id);if(m.txt.includes('🤖')||/^\s*\//.test(m.txt))continue;chuta.push(m.txt);if(tentou(m.txt)||acertou(m.txt,pk))chutou.add(m.autor);if(acertou(m.txt,pk)){vencedor={nome:m.autor==='?'?'Alguém':m.autor,ids:[]};if(m.meu&&m.autor!=='?')localStorage.malori_caca_eu=m.autor;return;}}};
   // v3.67: se dá pra ler pelos dados, solta a tela enquanto espera (são até 4 min) e pega de novo só pra anunciar
   const lendo=()=>{try{return dados()&&!!depoisDados(ini,antesD);}catch(e){return false;}};
   if(lendo()){C.esperando=true;soltar();}
@@ -6767,7 +6768,8 @@ const doces=a=>capturas().reduce((s,x)=>s+(dono0(x)===a?(x.ev?-(x.dc||0):x.g?0:G
 const podeEvoluir=a=>{const d=doces(a),q=new Set(doJogador(a).map(x=>x.n));return lista().filter(p=>q.has(p.n)&&evolucoes(p).length&&custoEv(p)<=d);};
 const pkExato=k=>{k=norm(k).replace(/[^a-z0-9]/g,'');return k?lista().find(p=>(p.aceita||[]).includes(k)):null;};
 const nDoces=n=>n+(n===1?' doce':' doces');
-const evoluir=(eu,arg)=>{const querS=/(^|\s)(shiny|brilhante)(?=\s|$)/.test(arg),tk=arg.split(/\s+/).filter(x=>x&&!/^(shiny|brilhante)$/.test(x)),d=doces(eu.nome);
+let evoluiu=null; // última evolução feita, pra foto
+const evoluir=(eu,arg)=>{evoluiu=null;const querS=/(^|\s)(shiny|brilhante)(?=\s|$)/.test(arg),tk=arg.split(/\s+/).filter(x=>x&&!/^(shiny|brilhante)$/.test(x)),d=doces(eu.nome);
  if(!tk.length){const l=podeEvoluir(eu.nome);return `🍬 *${nomeVer(eu.nome)}*, você tem *${nDoces(d)}*. `+(l.length?`Dá pra evoluir: ${l.slice(0,10).map(p=>p.nome).join(', ')}.\nManda */evoluir ${l[0].nome.toLowerCase()}*.`:`${DOCE_TXT}\nEvoluir custa 3 (comum), 5 (incomum) ou 10 (lendário).`);}
  let pk=null,resto='';for(let k=tk.length;k>=1&&!pk;k--){pk=pkExato(tk.slice(0,k).join(''));if(pk)resto=tk.slice(k).join('');}
  if(!pk)pk=achaPk(tk.join(''));if(!pk)return `Não achei o Pokémon "${arg}". Confere o nome?`;
@@ -6777,7 +6779,7 @@ const evoluir=(eu,arg)=>{const querS=/(^|\s)(shiny|brilhante)(?=\s|$)/.test(arg)
  let novo=rnd(ev_);if(resto){novo=ev_.find(p=>(p.aceita||[]).some(a=>a.startsWith(resto)));if(!novo)return `*${pk.nome}* evolui pra ${ev_.map(p=>p.nome).join(', ')}. Escolhe um desses, ou manda só */evoluir ${pk.nome.toLowerCase()}* que eu sorteio.`;}
  // vai o que não é shiny (a não ser que escreva "shiny" ou só tenha ele), com o melhor IV. A evolução herda o shiny e o IV, com +3 em cada atributo (v3.74)
  const u=tem.sort((a,b)=>(a.s?1:0)-(b.s?1:0)||ivPct(b.iv)-ivPct(a.iv))[0],l=capturas(),x=l.find(y=>y.ts===u.ts&&y.n===u.n&&y.a===u.a&&!!y.s===!!u.s&&!y.fora);if(!x)return 'Não consegui agora. Tenta de novo.';x.fora=true;jset(CAP,l);
- const shiny=!!u.s,r=rar(novo),inedito=!especies(eu.nome).has(novo.n);guardar(eu,novo,r,shiny,0,false,{ev:true,iv:u.iv.map(v=>Math.min(31,v+3)),dc:custo});ev('EVOLUÇÃO · '+eu.nome+' · '+pk.nome+' > '+novo.nome+' · '+custo+' doces');
+ const shiny=!!u.s,r=rar(novo),inedito=!especies(eu.nome).has(novo.n);guardar(eu,novo,r,shiny,0,false,{ev:true,iv:u.iv.map(v=>Math.min(31,v+3)),dc:custo});ev('EVOLUÇÃO · '+eu.nome+' · '+pk.nome+' > '+novo.nome+' · '+custo+' doces');evoluiu={pk:novo,r,shiny};
  return `♻️ *${nomeVer(eu.nome)} evoluiu ${pk.nome} em ${shiny?'✨':''}${novo.nome.toUpperCase()}${shiny?' SHINY✨':''}!*\n${ICO_RAR[r]} ${NOME_RAR[r]}`+(inedito?'\n🆕 Novo na Pokédex!':'')+`\n📘 Pokédex: ${especies(eu.nome).size}/${lista().length}\n🍬 Gastou ${custo}, sobrou ${doces(eu.nome)}`;};
 
 // ---------- v3.73: dar nome ----------
@@ -6833,9 +6835,13 @@ const freio=async(m,ch,g,t)=>{if(m.id.fromMe)return false;const eu=quemMandou(m)
  if(!u.some(x=>x.aviso)){u[u.length-1].aviso=true;await W.__hidetag.responder(ch.id._serialized,x=>String(x.id.id)===String(m.id.id),CAB+`⏳ *${nomeVer(eu.nome)}*, vai com calma 😅 Espera uns minutinhos e manda de novo.`);}
  ev(g+': '+c+' ignorado, muitos comandos seguidos de '+eu.nome);return true;};
 const RG=/^\/(trocar|aceito|aceitar|recuso|recusar|evoluir|nomear)(\s|$)/;
+// v3.90: manda a evolução com a foto do Pokémon novo. false = não saiu (todo erro do sendFoto é antes de enviar), aí vai o texto
+const fotoEvolucao=async(sp,txt,g)=>{if(C.on)return false;C.on=true;let tela=false;const G0=CFG.GRUPO;
+ try{tela=await NU().esperar('caca',4,{timeout:60000});if(!tela)throw 'tela ocupada';const img=await montar(sp,true,'EVOLUIU!');CFG.GRUPO=g;if(!await abrir())throw 'nao abriu o grupo';await sendFoto(img,txt);return true;}
+ catch(e){ev('foto da evolução falhou, vai em texto: '+e);return false;}finally{CFG.GRUPO=G0;if(tela)soltar();C.on=false;}};
 const jogoCmd=async(m,ch,g,t)=>{const eu=quemMandou(m),C_=W.require('WAWebCollections'),c=soCmd(t),arg=t.replace(/^\S+\s*/,'').replace(/@\S+/g,' ').replace(/\s+/g,' ').trim();let r;
  if(eu.nome==='Alguém')r='Não consegui ver quem você é. Tenta de novo daqui a pouco.';
- else if(c==='/evoluir')r=evoluir(eu,arg);
+ else if(c==='/evoluir'){r=evoluir(eu,arg);if(evoluiu&&await fotoEvolucao(evoluiu,CAB+r,g))return;}
  else if(c==='/nomear')r=nomear(eu,m.body);
  else if(c==='/trocar'){let alvo=null;const marc=(m.mentionedJidList||[]).filter(Boolean),q=m.quotedStanzaID&&ch.msgs.getModelsArray().find(x=>String(x.id&&x.id.id)===String(m.quotedStanzaID)),eus=new Set(NU().meusIds?NU().meusIds():[]);let w=marc[0];
   if(marc.length>1)r='Marca só uma pessoa por troca.';
@@ -7054,7 +7060,7 @@ const lerCmds=async()=>{const n=NU();if(respondendo||(C.on&&!C.esperando)||!dado
  const vistos=jget(KC)||[],de=Math.max(boot-180000,Date.now()-600000);
  for(const g of [null,LOJA,TRUBBY]){if(g===LOJA&&n.leilaoRodando())continue;const ch=g?n.chatPor(g):n.selfChat();if(!ch||!ch.msgs)continue;
   const m=ch.msgs.getModelsArray().find(m=>{if(!m.id||m.type!=='chat'||m.t*1000<de)return false;const id=String(m.id.id),t=norm(m.body).trim();
-   if(!(g&&(RC.test(t)||RG.test(t)||(m.id.fromMe&&RD.test(t))))&&!(m.id.fromMe&&(g?[CFG.CMD_FORCAR,CFG.CMD_DAR]:CMDS_DONO).includes(soCmd(t))))return false;return !vistos.includes(id)&&!done.has(id)&&![...done].some(d=>d.includes(id));});
+   if(!(g&&(RC.test(t)||RG.test(t)||(m.id.fromMe&&RD.test(t))))&&!(m.id.fromMe&&(g?[CFG.CMD_FORCAR,CFG.CMD_DAR]:CMDS_DONO).includes(soCmd(t))))return false;if(C.on&&soCmd(t)==='/evoluir')return false;return !vistos.includes(id)&&!done.has(id)&&![...done].some(d=>d.includes(id));});
   if(!m)continue;respondendo=true;try{vistos.push(String(m.id.id));jset(KC,vistos.slice(-200)); // marca antes: se falhar, não repete
    const t=norm(m.body).trim();if(g&&(RG.test(t)||RC.test(t))&&await freio(m,ch,g,t))return;
    if(g&&RG.test(t)){await jogoCmd(m,ch,g,t);ev(g+': '+soCmd(t)+' respondido');return;}
