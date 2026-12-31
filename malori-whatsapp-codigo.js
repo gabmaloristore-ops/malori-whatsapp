@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         malori TCG · WhatsApp (tudo num script só)
 // @namespace    malori-tcg
-// @version      4.09
+// @version      4.10
 // @description  Todos os scripts do WhatsApp da malori TCG num arquivo só: Núcleo (um por vez, /pausa, /status, /cmd), spoiler + Pix/envio + dados de envio, ajuste Pix/frete, lista de clientes, status na planilha, leilão automático, oferta do dia no grupo (19h), Caça Pokémon.
 // @match        https://web.whatsapp.com/*
 // @grant        GM_xmlhttpRequest
@@ -25,6 +25,7 @@
 // v2.76 (09/12/2026): abrir conversa — se a busca pelo nome inteiro não acha (emoji, "/" no nome, ex.: "🌊 Mar de Cartas/Grifo Geek", "VIT STORE TCG 💎🔥"), busca pelo pedaço de texto do nome e confere pelo título.
 // v2.75 (09/12/2026): atualização sem o Tampermonkey checar — o script instalado vira um carregador (v3.0) que puxa este arquivo (malori-whatsapp-codigo.js) por @require; com "Recursos externos → Intervalo de atualizações: Sempre" no Tampermonkey, a versão nova entra na próxima recarga.
 // v2.74 (09/12/2026): divulgação — no dia da live, a live passa na frente do leilão; VIT, PJ (2 posts/dia) e Biludo (até 5) recebem live E o outro tema no mesmo dia.
+// v4.10 (31/12/2026): CORREÇÃO: o cadastro (e ficha, venda, Pix) não reconhecia a conversa aberta de número não salvo ou sem foto (a inicial que aparece no lugar da foto entrava como nome). Agora compara também pelo telefone; se ainda assim não reconhecer, o menu diz o que viu no topo.
 // v4.09 (31/12/2026): gerações liberadas na Caça, no menu (vem com todas): sorteio, prêmios, evoluções e o total da Pokédex seguem só as escolhidas. Pokémon que a pessoa já tem não some.
 // v4.08 (31/12/2026): menos bagunça no grupo: uma batalha por vez (dá pra mudar no menu, de 1 a 5), cada pessoa em um desafio só, e /ginasio no grupo só aponta pro privado da loja. O resultado da batalha e do ginásio chega sozinho: a página deixa num recado no Firebase e o script lê a cada 15 s (o /resultado continua valendo).
 // v4.07 (31/12/2026): a mensagem do link de batalha diz qual é a sala (o mesmo código aparece na página).
@@ -236,7 +237,7 @@ const __corpo=function(){
 
 const U=typeof unsafeWindow!=='undefined'?unsafeWindow:window;
 if(U.__maloriTudo)return;
-const TUDO=U.__maloriTudo={versao:((U.__maloriCarregador||{}).codigo)||'4.09',partes:{}};
+const TUDO=U.__maloriTudo={versao:((U.__maloriCarregador||{}).codigo)||'4.10',partes:{}};
 const KD_LIGADO=false; // v3.65: jogo /kdpkm desligado a pedido do Gabriel; true traz tudo de volta (jogo, menu, comandos e textos)
 const parte=(nome,fn)=>{try{fn();TUDO.partes[nome]='ok';}catch(e){TUDO.partes[nome]='ERRO: '+e;try{console.error('[malori] parte '+nome+' falhou',e);}catch(x){}}};
 // v2.13: nome que aparece no GRUPO = só o primeiro nome ("Bruna trubby 0770 Ramos" → "Bruna"; "~ João" → "João"; só número → reserva)
@@ -478,7 +479,7 @@ N.embrulhar=embrulhar;
 N.DONO='Gabriel Malanzuk';N.GRUPO='Trubby x Malori 🧬';N.GCHK='Trubby x Malori';
 const limpa=N.limpa=s=>String(s||'').normalize('NFC').replace(/[^\p{L}\p{N} ]/gu,'').replace(/\s+/g,' ').trim();
 const nrm=N.norm=s=>String(s||'').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g,'').replace(/[‎‏‪-‮]/g,'');
-const header=()=>document.querySelector('#main header')?.innerText||'';
+const header=N.header=()=>(document.querySelector('#main header')?.innerText||'').replace(/^\s*\p{L}\s*\n+(?=\s*\S)/u,'');
 const click=el=>{const r=el.getBoundingClientRect();const o={bubbles:true,cancelable:true,view:W,clientX:r.x+r.width/2,clientY:r.y+r.height/2,button:0};['pointerdown','mousedown','pointerup','mouseup','click'].forEach(t=>el.dispatchEvent(new (t.startsWith('pointer')?PointerEvent:MouseEvent)(t,{...o,pointerId:1,isPrimary:true})));};
 const wait=async(fn,t=10000)=>{const s=agora();while(agora()-s<t){const v=fn();if(v)return v;await sleep(300);}return null};
 const setSearch=N.setSearch=v=>{const inp=document.querySelector('#side input');
@@ -492,7 +493,13 @@ N.chatPor=title=>{try{if(!title)return null;if(title===N.DONO)return N.selfChat(
  {const id=N.fixos&&N.fixos[title],c=id&&C.Chat.getModelsArray().find(x=>x.id&&x.id._serialized===id);if(c&&String(c.formattedTitle||c.name||'').trim()===String(title).trim())return c;} // v3.48: parceiro com código guardado (vale mesmo com dois grupos de nome igual)
  const cs=C.Chat.getModelsArray().filter(c=>c.id&&!/@(newsletter|broadcast)$/.test(c.id._serialized||'')),nm=c=>String(c.formattedTitle||c.name||'').trim(),t=String(title).trim();
  let a=cs.filter(c=>nm(c)===t);if(!a.length&&limpa(t))a=cs.filter(c=>limpa(nm(c))===limpa(t));return a.length===1?a[0]:null;}catch(e){return null;}}; // dois com o mesmo nome: não arrisca
-N.ativo=()=>{try{const C=mod('WAWebCollections'),a=C&&C.Chat&&C.Chat.getModelsArray().find(c=>c.active);if(!a)return null;const h=limpa(header().split('\n')[0]);return h&&limpa(a.formattedTitle||a.name)===h?a:null;}catch(e){return null;}}; // só confia se bate com o topo da conversa
+N.telDe=c=>{const so=x=>String(x||'').replace(/\D/g,''),k=c.contact||{},u=x=>x&&(x.user||String(x._serialized||x).replace(/@.*/,''));let t=so(u(k.phoneNumber))||(c.id.server==='c.us'||/@c\.us$/.test(c.id._serialized||'')?so(c.id.user):'');
+ if(!t)try{const m=mod('WAWebApiContact');t=so(u(m&&m.getPhoneNumber&&m.getPhoneNumber(c.id)));}catch(e){}return t;};
+// só confia se bate com o topo da conversa. v4.10: olha as 3 primeiras linhas do topo (a inicial da foto pode vir antes do nome) e, em número não salvo, compara só os dígitos
+const ehTel=x=>/^\+?[\d\s().\-‑–\u200e\u202a-\u202e\u2066-\u2069]{8,}$/.test(String(x||'').trim())&&String(x).replace(/\D/g,'').length>=8;N.telTopo=()=>{const l=header().split('\n').slice(0,3).find(ehTel);return l?l.replace(/\D/g,''):'';};
+N.ativo=()=>{try{const C=mod('WAWebCollections'),as=C&&C.Chat?C.Chat.getModelsArray().filter(c=>c.active):[];if(!as.length)return null;const hs=header().split('\n').map(limpa).filter(Boolean).slice(0,3);if(!hs.length)return null;
+ const grupo=c=>/@g\.us$/.test(c.id&&c.id._serialized||''),a=as.find(c=>limpa(c.formattedTitle||c.name)===hs[0])||as.find(c=>!grupo(c)&&hs.includes(limpa(c.formattedTitle||c.name)));if(a)return a;
+ const p=N.telTopo().slice(-8);return as.find(c=>{if(grupo(c)||!c.id)return false;const k=c.contact||{};return [k.name,k.pushname,k.verifiedName].some(x=>x&&limpa(x)&&limpa(x)===hs[0])||!!p&&[N.telDe(c),ehTel(c.formattedTitle)?c.formattedTitle:''].some(x=>x&&String(x).replace(/\D/g,'').slice(-8)===p);})||null;}catch(e){return null;}};
 N.abrirMod=async chat=>{const m=mod('WAWebCmd'),Cmd=m&&m.Cmd;if(!chat||!Cmd||typeof Cmd.openChatBottom!=='function')return false;const la=()=>mesmo(N.ativo(),chat);if(la())return true;
  for(const arg of [{chat},chat]){try{Promise.resolve(Cmd.openChatBottom(arg)).catch(()=>{});}catch(e){continue;}if(await wait(la,5000)){await sleep(500);return true;}} // o jeito de chamar mudou entre versões do WhatsApp
  return false;};
@@ -829,7 +836,7 @@ const start=async()=>{
 const ms=window.__ms=window.__ms||{};
 ms.sleep=x=>new Promise(r=>setTimeout(r,x));
 ms.click=el=>{const r=el.getBoundingClientRect();const o={bubbles:true,cancelable:true,view:window,clientX:r.x+r.width/2,clientY:r.y+r.height/2,button:0};['pointerdown','mousedown','pointerup','mouseup','click'].forEach(t=>el.dispatchEvent(new (t.startsWith('pointer')?PointerEvent:MouseEvent)(t,{...o,pointerId:1,isPrimary:true})));};
-ms.header=()=>document.querySelector('#main header')?.innerText||'';
+ms.header=()=>(document.querySelector('#main header')?.innerText||'').replace(/^\s*\p{L}\s*\n+(?=\s*\S)/u,'');
 ms.wait=async(fn,t=10000)=>{const s=Date.now();while(Date.now()-s<t){const v=fn();if(v)return v;await ms.sleep(300);}return null};
 ms.setSearch=v=>{const inp=document.querySelector('#side input');if(!inp)return;const set=Object.getOwnPropertyDescriptor(HTMLInputElement.prototype,'value').set;set.call(inp,v);inp.dispatchEvent(new Event('input',{bubbles:true}));};
 // v1.3: aceita título igual ou começando com o nome + espaço (ex.: "Gabriel Malanzuk (você)")
@@ -1469,7 +1476,7 @@ const L = W.__leilao = { VER: '0.18.6' };
 const ms = W.__ms = W.__ms || { busy: false };
 const sleep = x => new Promise(r => setTimeout(r, x));
 const wait = async (fn, t = 8000) => { const s = Date.now(); while (Date.now() - s < t) { const v = fn(); if (v) return v; await sleep(300); } return null; };
-const header = () => document.querySelector('#main header')?.innerText || '';
+const header = () => (document.querySelector('#main header')?.innerText || '').replace(/^\s*\p{L}\s*\n+(?=\s*\S)/u,'');
 const click = el => { const r = el.getBoundingClientRect(); const o = { bubbles: true, cancelable: true, view: W, clientX: r.x + r.width / 2, clientY: r.y + r.height / 2, button: 0 }; ['pointerdown', 'mousedown', 'pointerup', 'mouseup', 'click'].forEach(t => el.dispatchEvent(new (t.startsWith('pointer') ? PointerEvent : MouseEvent)(t, { ...o, pointerId: 1, isPrimary: true }))); };
 const brl = v => 'R$ ' + (Number.isInteger(v) ? String(v) : v.toFixed(2).replace('.', ','));
 const num = v => Number.isInteger(v) ? String(v) : v.toFixed(2).replace('.', ',');
@@ -5498,7 +5505,7 @@ A.continuar=async()=>{const e=jget(K.estado,null);if(!e)return;
  try{
   await sleep(1500);
   // guarda o nome da conversa que abriu pelo número; o colarEnviar confere que ainda é ela na hora de enviar
-  const cab=(document.querySelector('#main header')?.innerText||'').split('\n')[0].trim();
+  const cab=(document.querySelector('#main header')?.innerText||'').replace(/^\s*\p{L}\s*\n+(?=\s*\S)/u,'').split('\n')[0].trim();
   if(!cab)throw 'sem cabeçalho da conversa';
   const texto=e.texto+CFG.RODAPE;
   await n.colarEnviar(texto,{check:cab,limparRobo:true});
@@ -6263,7 +6270,7 @@ TELAS.comandos=['Comandos do chat',()=>{corpo.replaceChildren(el('div','white-sp
 // ================= CLIENTE =================
 // quem está na conversa aberta: {id, titulo, tel, nome} ou null (grupo, seu chat, nada aberto)
 M.conversa=()=>{try{const n=N(),c=n&&n.ativo();if(!c||!c.id||/@(g\.us|newsletter|broadcast)$/.test(c.id._serialized||''))return null;const s=n.selfChat();if(s&&s.id._serialized===c.id._serialized)return null;
- const k=c.contact||{},pn=k.phoneNumber,tel=so((pn&&(pn.user||String(pn._serialized||pn).replace(/@.*/,'')))||(c.id.server==='c.us'||/@c\.us$/.test(c.id._serialized)?c.id.user:''));
+ const k=c.contact||{},tel=n.telDe(c)||n.telTopo();
  const salvo=(k.isAddressBookContact||k.isMyContact)&&k.name?String(k.name).trim():'';return {id:c.id._serialized,titulo:String(c.formattedTitle||'').trim(),tel,salvo,nome:salvo||String(k.pushname||k.notifyName||k.verifiedName||'').trim(),chat:c};}catch(e){return null;}};
 const fone=t=>{let d=so(t);if(d.startsWith('55')&&d.length>=12)d=d.slice(2);return d.length>=10&&d.length<=11?`(${d.slice(0,2)}) ${d.slice(2,-4)}-${d.slice(-4)}`:t?'+'+so(t):'';};
 TELAS.cliente=['Cliente',async()=>{const vale=pedido(),cv=M.conversa();M.cvId=cv?cv.id:'';
@@ -6296,7 +6303,7 @@ TELAS.pix=['Mandar Pix ou site',()=>{const p=W.__pixSite,a=M.aberta(),c=el('div'
 TELAS.cadastro=['Cadastrar cliente',()=>{const l=L().mn,nv=M.novo||{conversa:M.conversa()};M.novo=null;const cv=nv.conversa||null,ve=nv.velho||null,c=el('div'),I={},W_={},ab=M.conversa(),avisa=el('div');
  const cad=M.cad={velho:!!ve,id:cv?cv.id:ab?ab.id:'',mexeu:false,avisa};c.addEventListener('input',()=>{cad.mexeu=true;});
  if(ve)nomeTela.textContent='Completar cadastro';
- c.append(bloco(ve?`${ve.apelido}: preenche só o que falta. O que já está na planilha não muda.`:cv?'Dados da conversa com '+(cv.titulo||fone(cv.tel))+'. Confere antes de salvar.':'Cliente novo. Abre a conversa dele no WhatsApp que eu puxo o nome e o telefone.'),avisa);
+ c.append(bloco(ve?`${ve.apelido}: preenche só o que falta. O que já está na planilha não muda.`:cv?'Dados da conversa com '+(cv.titulo||fone(cv.tel))+'. Confere antes de salvar.':'Cliente novo. Abre a conversa dele no WhatsApp que eu puxo o nome e o telefone.'+(()=>{try{const n=N(),h=n.header().split('\n')[0];return h&&!n.ativo()?'\n⚠️ Vi "'+h.slice(0,40)+'" aberto, mas não reconheci. Me manda um print disso.':'';}catch(e){return '';}})()),avisa);
  if(cv&&!cv.tel&&!ve)c.append(bloco('⚠️ O WhatsApp não mostrou o telefone dessa conversa. Preenche ele na mão.'));
  const [wc,cola]=entrada('Cola aqui a mensagem com os dados que eu preencho','area');
  const preenche=(texto,vazio)=>{const {g,avisos}=l.lerDados(texto),m={nome:g.nome,cpf:g.cpf,cep:g.cep,rua:g.rua,num:g.num,compl:g.compl,bairro:g.bairro,cid:g.cid,uf:g.uf,zap:g.zap&&!ve?fone(g.zap):''};let n=0;for(const k in m)if(m[k]&&I[k]&&!I[k].disabled){I[k].value=m[k];n++;cad.mexeu=true;}
@@ -6398,7 +6405,7 @@ quandoPronto(()=>parte('Atualização',()=>{
 const W=U,RAW='https://raw.githubusercontent.com/gabmaloristore-ops/malori-whatsapp/main/malori-whatsapp-codigo.js',K='malori_atualiza';
 // v2.90: a versão "rodando" vem do próprio cabeçalho (@version) que o carregador 4.0 leu; o número fixo abaixo é só reserva.
 // (10/12: a v2.89 subiu o @version mas esqueceu este número → achava que estava velha e recarregava sem parar.)
-let AQUI='4.09';{const cc=(U.__maloriCarregador||{}).codigo;if(cc&&cc!=='?')AQUI=cc;}
+let AQUI='4.10';{const cc=(U.__maloriCarregador||{}).codigo;if(cc&&cc!=='?')AQUI=cc;}
 const sleep=x=>new Promise(r=>setTimeout(r,x));
 const jg=()=>{try{return JSON.parse(localStorage[K]||'{}')}catch(e){return {}}},js=o=>{try{localStorage[K]=JSON.stringify(o)}catch(e){}};
 const num=v=>String(v||'0').split('.').map(x=>parseInt(x)||0),maior=(a,b)=>{const x=num(a),y=num(b);for(let i=0;i<Math.max(x.length,y.length);i++){if((x[i]||0)!==(y[i]||0))return (x[i]||0)>(y[i]||0);}return false;};
@@ -6492,7 +6499,7 @@ const S=x=>new Promise(r=>setTimeout(r,x));
 const rnd=a=>a[Math.floor(Math.random()*a.length)];
 const norm=s=>(s||'').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g,'').replace(/[‎‏‪-‮]/g,'');
 const limpa=s=>(s||'').replace(/[^\p{L}\p{N} ]/gu,'').replace(/\s+/g,' ').trim();
-const header=()=>document.querySelector('#main header')?.innerText||'';
+const header=()=>(document.querySelector('#main header')?.innerText||'').replace(/^\s*\p{L}\s*\n+(?=\s*\S)/u,'');
 const noGrupo=()=>{const h=limpa(header().split('\n')[0]);return !!h&&h===limpa(CFG.GRUPO);};
 const click=el=>{const r=el.getBoundingClientRect();const o={bubbles:true,cancelable:true,view:W,clientX:r.x+r.width/2,clientY:r.y+r.height/2,button:0};['pointerdown','mousedown','pointerup','mouseup','click'].forEach(t=>el.dispatchEvent(new (t.startsWith('pointer')?PointerEvent:MouseEvent)(t,{...o,pointerId:1,isPrimary:true})));};
 const wait=async(fn,t=10000)=>{const s=Date.now();while(Date.now()-s<t){const v=fn();if(v)return v;await S(300);}return null};
@@ -7462,7 +7469,7 @@ const S=x=>new Promise(r=>setTimeout(r,x));
 const rnd=a=>a[Math.floor(Math.random()*a.length)];
 const norm=s=>(s||'').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g,'').replace(/[‎‏‪-‮]/g,'');
 const limpa=s=>(s||'').replace(/[^\p{L}\p{N} ]/gu,'').replace(/\s+/g,' ').trim();
-const header=()=>document.querySelector('#main header')?.innerText||'';
+const header=()=>(document.querySelector('#main header')?.innerText||'').replace(/^\s*\p{L}\s*\n+(?=\s*\S)/u,'');
 const noGrupo=()=>{const h=limpa(header().split('\n')[0]);return !!h&&h===limpa(CFG.GRUPO);};
 const click=el=>{const r=el.getBoundingClientRect();const o={bubbles:true,cancelable:true,view:W,clientX:r.x+r.width/2,clientY:r.y+r.height/2,button:0};['pointerdown','mousedown','pointerup','mouseup','click'].forEach(t=>el.dispatchEvent(new (t.startsWith('pointer')?PointerEvent:MouseEvent)(t,{...o,pointerId:1,isPrimary:true})));};
 const wait=async(fn,t=10000)=>{const s=Date.now();while(Date.now()-s<t){const v=fn();if(v)return v;await S(300);}return null};
