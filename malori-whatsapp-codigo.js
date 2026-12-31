@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         malori TCG · WhatsApp (tudo num script só)
 // @namespace    malori-tcg
-// @version      3.92
+// @version      3.93
 // @description  Todos os scripts do WhatsApp da malori TCG num arquivo só: Núcleo (um por vez, /pausa, /status, /cmd), spoiler + Pix/envio + dados de envio, ajuste Pix/frete, lista de clientes, status na planilha, leilão automático, oferta do dia no grupo (19h), Caça Pokémon.
 // @match        https://web.whatsapp.com/*
 // @grant        GM_xmlhttpRequest
@@ -25,6 +25,7 @@
 // v2.76 (09/12/2026): abrir conversa — se a busca pelo nome inteiro não acha (emoji, "/" no nome, ex.: "🌊 Mar de Cartas/Grifo Geek", "VIT STORE TCG 💎🔥"), busca pelo pedaço de texto do nome e confere pelo título.
 // v2.75 (09/12/2026): atualização sem o Tampermonkey checar — o script instalado vira um carregador (v3.0) que puxa este arquivo (malori-whatsapp-codigo.js) por @require; com "Recursos externos → Intervalo de atualizações: Sempre" no Tampermonkey, a versão nova entra na próxima recarga.
 // v2.74 (09/12/2026): divulgação — no dia da live, a live passa na frente do leilão; VIT, PJ (2 posts/dia) e Biludo (até 5) recebem live E o outro tema no mesmo dia.
+// v3.93 (30/12/2026): Caça Pokémon: o sorteio agora é entre quem acertar até 5 segundos depois do primeiro (antes eram os 30 segundos inteiros, e dava pra copiar). Só vale se o primeiro acertar nos 30 segundos iniciais; depois disso, leva o primeiro.
 // v3.92 (30/12/2026): Caça Pokémon: quem acerta nos primeiros 30 segundos entra num sorteio, com mais chance pra quem acertou antes (chave no menu). O dono só captura se mais ninguém acertar e fica fora do ranking e do pódio. Evoluções, trocas e nomes vão pra planilha. Pokémon por compra passa pro MALORI TCG, dizendo só quem ganhou o quê.
 // v3.91 (30/12/2026): Caça Pokémon: botão "Começar do zero" no menu (zera Pokédex, doces, nomes e ranking de todo mundo, com cópia de segurança e desfazer) e aviso de temporada nova pro MALORI TCG. /resetdex também guarda a cópia. Tempo até o Pokémon fugir (mínimo e máximo) ajustável no menu.
 // v3.90 (30/12/2026): Caça Pokémon: /evoluir responde com a foto do Pokémon novo (se a foto falhar, sai o texto). Pedido no meio de uma caçada é atendido quando ela acaba. Comando com o nome do Pokémon solto não conta mais como palpite.
@@ -219,7 +220,7 @@ const __corpo=function(){
 
 const U=typeof unsafeWindow!=='undefined'?unsafeWindow:window;
 if(U.__maloriTudo)return;
-const TUDO=U.__maloriTudo={versao:((U.__maloriCarregador||{}).codigo)||'3.92',partes:{}};
+const TUDO=U.__maloriTudo={versao:((U.__maloriCarregador||{}).codigo)||'3.93',partes:{}};
 const KD_LIGADO=false; // v3.65: jogo /kdpkm desligado a pedido do Gabriel; true traz tudo de volta (jogo, menu, comandos e textos)
 const parte=(nome,fn)=>{try{fn();TUDO.partes[nome]='ok';}catch(e){TUDO.partes[nome]='ERRO: '+e;try{console.error('[malori] parte '+nome+' falhou',e);}catch(x){}}};
 // v2.13: nome que aparece no GRUPO = só o primeiro nome ("Bruna trubby 0770 Ramos" → "Bruna"; "~ João" → "João"; só número → reserva)
@@ -6110,7 +6111,7 @@ TELAS.pokemon=['Pokémon no MALORI TCG',()=>{const k=W.__caca;if(!k||!k.loja){co
  // v3.91: quanto tempo ele fica antes de fugir
  const tp=(rot,campo)=>{const l=el('div','display:flex;align-items:center;gap:8px;margin:6px 0'),v=o[campo],bt=(t,x,r)=>{const e=botao(t,()=>muda({[campo]:v+x}),{css:'flex:none;width:40px;font-size:16px'});e.setAttribute('aria-label',r);e.disabled=v+x<1||v+x>k.FICA;if(e.disabled)e.style.opacity='.4';return e;},n=el('strong','min-width:52px;text-align:center;font-size:16px',v+' min');n.dataset[campo]='1';l.append(el('span','flex:1;font-size:14px',rot),bt('−',-1,rot+': menos'),n,bt('+',1,rot+': mais'));return l;};
  c.append(el('div','font-size:14px;margin-top:8px','Tempo até fugir'),el('div',FRACO,o.fmin===o.fmax?`Sempre ${o.fmin} min, nos dois grupos.`:`Sorteado entre ${o.fmin} e ${o.fmax} min, nos dois grupos. Vale pro próximo.`),tp('Mínimo','fmin'),tp('Máximo','fmax'));
- c.append(chave('Sorteio nos 30 segundos','Quem acerta nesse tempo concorre, com mais chance pra quem acertou antes. Desligado, leva o primeiro. Você só leva se mais ninguém acertar.',o.sorteio,()=>muda({sorteio:!o.sorteio}),'sorteio'));
+ c.append(chave('Sorteio entre quem acerta junto','Se o primeiro acerta nos 30 segundos iniciais, quem acertar até 5 segundos depois concorre com ele. Desligado, leva o primeiro. Você só leva se ninguém acertar até 5 segundos depois.',o.sorteio,()=>muda({sorteio:!o.sorteio}),'sorteio'));
  c.append(chave('Dica no meio do tempo','Só sai se alguém tentou e errou. Vale nos dois grupos.',o.dica,()=>muda({dica:!o.dica}),'dica'));
  c.append(chave('Pokémon por compra','No MALORI TCG: quem compra e paga ganha um. O grupo só vê quem ganhou e qual. Comum; a partir de R$ 50 incomum, R$ 150 raro, R$ 500 lendário.',o.compra,()=>muda({compra:!o.compra}),'compra'),chave('Campeão da semana','Pódio no MALORI TCG na segunda e um raro pro 1º. Soma os dois grupos. Você não entra.',o.campeao,()=>muda({campeao:!o.campeao}),'campeao'));
  const vp=el('div');c.append(linha(botao('Ver prévia do pódio',async()=>{vp.replaceChildren(bloco('Montando a arte…'));lugar();try{const p=await k.previaPodio(),i=el('img','display:block;width:100%;border-radius:8px;margin:6px 0');i.alt='Prévia do pódio';i.onload=()=>{URL.revokeObjectURL(i.src);lugar();};i.src=URL.createObjectURL(p.img);vp.replaceChildren(i,el('div',FRACO,'Só prévia, nada foi mandado.'+(p.foto?'':' Não achei a foto de perfil: a pessoa não tem, deixou privada ou o WhatsApp não liberou.')));}catch(e){vp.replaceChildren(bloco('⚠️ '+erroTxt(e)));}lugar();})),vp);
@@ -6283,7 +6284,7 @@ quandoPronto(()=>parte('Atualização',()=>{
 const W=U,RAW='https://raw.githubusercontent.com/gabmaloristore-ops/malori-whatsapp/main/malori-whatsapp-codigo.js',K='malori_atualiza';
 // v2.90: a versão "rodando" vem do próprio cabeçalho (@version) que o carregador 4.0 leu; o número fixo abaixo é só reserva.
 // (10/12: a v2.89 subiu o @version mas esqueceu este número → achava que estava velha e recarregava sem parar.)
-let AQUI='3.92';{const cc=(U.__maloriCarregador||{}).codigo;if(cc&&cc!=='?')AQUI=cc;}
+let AQUI='3.93';{const cc=(U.__maloriCarregador||{}).codigo;if(cc&&cc!=='?')AQUI=cc;}
 const sleep=x=>new Promise(r=>setTimeout(r,x));
 const jg=()=>{try{return JSON.parse(localStorage[K]||'{}')}catch(e){return {}}},js=o=>{try{localStorage[K]=JSON.stringify(o)}catch(e){}};
 const num=v=>String(v||'0').split('.').map(x=>parseInt(x)||0),maior=(a,b)=>{const x=num(a),y=num(b);for(let i=0;i<Math.max(x.length,y.length);i++){if((x[i]||0)!==(y[i]||0))return (x[i]||0)>(y[i]||0);}return false;};
@@ -6365,7 +6366,7 @@ const CFG={
   PESO:{comum:55,incomum:28,raro:14,lendario:3},   // chance de cada raridade (%)
   PTS:{comum:1,incomum:2,raro:4,lendario:10},      // pontos por captura
   MULT_SHINY:3,                // shiny vale 3x
-  SORTEIO_SEG:30,              // v3.92: quem acerta nesses segundos entra no sorteio (chave no menu). O dono espera o mesmo tempo antes de levar
+  SORTEIO_SEG:30, SORTEIO_JUNTO:5, // v3.93: se o primeiro acerta nesses 30 s, quem acertar até 5 s depois dele também concorre (chave no menu). O dono espera os mesmos 5 s antes de levar
   ADIA_MIN:10,                 // v0.6: tela ocupada/pausa na hora de aparecer → tenta de novo em 10 min
 };
 const NOME_RAR={comum:'Comum',incomum:'Incomum',raro:'Raro',lendario:'Lendário'};
@@ -6554,16 +6555,18 @@ const depoisDados=(ini,antes)=>{const ch=NU()&&NU().chatPor&&NU().chatPor(CFG.GR
  return ms.slice(k+1).filter(m=>m.type==='chat'&&!String(m.body||'').includes('🤖')&&!/^\s*\//.test(String(m.body||'')));}; // v3.90: comando não é palpite
 // v3.92: todo mundo que acertou, um por pessoa, na ordem. seg = segundos entre a aparição chegar no grupo e a resposta ser vista (pelo relógio daqui, sem depender do da pessoa). null = não deu pra ler por aqui
 const acertosDados=(pk,ini,antes,vistos,desde)=>{try{const ms=depoisDados(ini,antes);if(!ms)return null;const l=[];
- for(const m of ms){const id=String(m.id.id||'');if(!vistos[id])vistos[id]=Date.now();if(!acertou(String(m.body||''),pk))continue;const j=quemMandou(m);if(l.some(x=>x.j.nome===j.nome||j.ids.some(i=>x.j.ids.includes(i))))continue;l.push({j,dono:!!m.id.fromMe,seg:Math.max(0,Math.round((vistos[id]-desde)/1000)),id});}
+ for(const m of ms){const id=String(m.id.id||'');if(!vistos[id])vistos[id]=Date.now();if(!acertou(String(m.body||''),pk))continue;const j=quemMandou(m);if(l.some(x=>x.j.nome===j.nome||j.ids.some(i=>x.j.ids.includes(i))))continue;l.push({j,dono:!!m.id.fromMe,seg:Math.max(0,Math.round((vistos[id]-desde)/1000)),visto:vistos[id],t:m.t,id});}
  return l;}catch(e){if(!C.erroDados){C.erroDados=String(e);ev('não li as respostas pelos dados ('+e+'), sigo pela tela');}return null;}};
-// peso no sorteio: com 30 s, quem acerta em 3 s tem peso 37 e quem acerta em 26 s, 14
-const pesoSorteio=(seg,jan)=>Math.max(1,jan+10-seg);
-const sortearAcerto=(l,jan)=>{const t=l.reduce((s,x)=>s+pesoSorteio(x.seg,jan),0);let n=Math.random()*t;for(const x of l){n-=pesoSorteio(x.seg,jan);if(n<0)return x;}return l[0];};
-// quem leva, ou null pra continuar esperando. acabou = o tempo do Pokémon terminou
-const quemLeva=(l,jan,desde,acabou)=>{if(!l||!l.length)return null;const passou=(Date.now()-desde)/1000,outros=l.filter(x=>!x.dono),dono=l.find(x=>x.dono);
- if(!acabou&&jan&&passou<jan+1)return null;
- if(outros.length){const d=jan?outros.filter(x=>x.seg<=jan):[];return d.length>1?{x:sortearAcerto(d,jan),lista:d}:{x:outros[0],lista:[]};}
- return acabou||passou>=dono.seg+CFG.SORTEIO_SEG?{x:dono,lista:[]}:null;}; // só o dono acertou: dá mais um tempo pra outra pessoa
+// peso no sorteio: d = segundos depois do primeiro. O primeiro tem 8, quem veio 5 s depois tem 3
+const pesoSorteio=x=>Math.max(1,CFG.SORTEIO_JUNTO+3-x.d);
+const sortearAcerto=l=>{const t=l.reduce((s,x)=>s+pesoSorteio(x),0);let n=Math.random()*t;for(const x of l){n-=pesoSorteio(x);if(n<0)return x;}return l[0];};
+// quem leva, ou null pra continuar esperando. jan = segundos em que vale o sorteio (0 = desligado). acabou = o tempo do Pokémon terminou
+const quemLeva=(l,jan,desde,acabou)=>{if(!l||!l.length)return null;const p=l[0],sorteia=jan>0&&p.seg<=jan;
+ if(!p.dono&&!sorteia)return {x:p,lista:[]};
+ if(!acabou&&Date.now()<p.visto+(CFG.SORTEIO_JUNTO+2)*1000)return null; // 2 s de folga pra mensagem que demora a chegar
+ const c=l.map(x=>({...x,d:Math.max(0,x.t-p.t)})).filter(x=>!x.dono&&x.d<=CFG.SORTEIO_JUNTO).map(x=>({...x,seg:p.seg+x.d}));
+ if(!c.length)return {x:p,lista:[]};
+ return c.length>1&&sorteia?{x:sortearAcerto(c),lista:c}:{x:c[0],lista:[]};};
 
 // ---------- coleção e ranking ----------
 const capturas=()=>jget(CAP)||[];
@@ -6682,7 +6685,7 @@ const cacar=async(motivo,f)=>{
   const ini=Date.now();
   const JAN=loja().sorteio&&dados()?CFG.SORTEIO_SEG:0,vistos={};let sorteados=[];
   const cap=CAB+`🌿 *UM POKÉMON SELVAGEM APARECEU!*\n${ICO_RAR[r]} Raridade: *${NOME_RAR[r]}*`+(shiny?'\n✨✨ *E ELE ESTÁ BRILHANDO! É SHINY!* ✨✨':'')+
-   `\n\nManda o *nome* dele aqui pra capturar!`+(JAN?`\n🎲 Quem acertar nos primeiros ${JAN} segundos entra no sorteio, e quem acerta antes tem mais chance.`:'')+`\n⏳ Corre, ele pode fugir a qualquer momento!`;
+   `\n\nManda o *nome* dele aqui pra capturar!`+(JAN?`\n🎲 Nos primeiros ${JAN} segundos, quem acertar até ${CFG.SORTEIO_JUNTO}s depois do primeiro também concorre.`:'')+`\n⏳ Corre, ele pode fugir a qualquer momento!`;
   let saiu=false;
   const antes=new Set(msgs().map(m=>m.id)),antesD=(()=>{try{return new Set(NU().chatPor(CFG.GRUPO).msgs.getModelsArray().map(m=>String(m.id.id)));}catch(e){return null;}})();
   // v0.8: a imagem colorida da captura já começa a ser montada agora (antes só depois do acerto, e demorava)
@@ -6712,7 +6715,7 @@ const cacar=async(motivo,f)=>{
   const chuta=[],chutou=new Set();let tela=!C.esperando;
   // v3.66: ninguém acertou até a metade: uma pista, respondendo a própria aparição (se já saiu sem foto, a pista já foi). v3.67: só se alguém tentou
   let falta=saiu&&loja().dica,meio=Date.now()+fuga*500;
-  while(Date.now()<fim&&!vencedor){await S(1500);vencedor=leva(false);if(vencedor)break;
+  while(Date.now()<fim&&!vencedor){await S(1000);vencedor=leva(false);if(vencedor)break;
    if(falta&&Date.now()>=meio&&!(acertosDados(pk,ini,antesD,vistos,desde)||[]).length){falta=false;let tent=chuta.some(tentou);try{tent=tent||(depoisDados(ini,antesD)||[]).some(m=>tentou(String(m.body||'')));}catch(e){}if(!tent){ev('sem dica: ninguém tentou até a metade');continue;}try{const H=W.__hidetag,ch=dados()&&NU().chatPor(CFG.GRUPO),L=norm(pk.nome).replace(/[^a-z]/g,'');
      if(ch)await H.responder(ch.id._serialized,x=>x.id.fromMe&&!(antesD&&antesD.has(String(x.id.id)))&&/SELVAGEM APARECEU/.test(String(x.caption||x.body||'')),CAB+`💡 *Dica:* ${(pk.tipos||[]).length?'é do tipo '+pk.tipos.join('/')+', ':''}começa com "${L[0].toUpperCase()}" e tem ${L.length} letras. Ele ainda tá aqui!`);}catch(e){ev('dica não saiu: '+e);}continue;}
    if(!noGrupo()){if(tela)await abrir();continue;}if(!lendo())ler();}
@@ -6968,7 +6971,7 @@ C.zerarTudo=()=>{if(C.on)throw 'Tem um Pokémon solto agora. Espera a caçada ac
 // volta o que foi zerado e mantém o que capturaram depois
 C.desfazZerar=()=>{if(C.on)throw 'Tem um Pokémon solto agora. Espera a caçada acabar.';const q=copias(),o=q.pop();if(!o)throw 'Não tem cópia guardada.';jset(CAP,[...o.cap,...capturas()].sort((a,b)=>a.ts-b.ts));jset(KZ,q);ev('DESFEZ o zerar · '+o.cap.length+' capturas de volta');return o.cap.length;};
 C.textoInicio=()=>{const o=loja();return CAB+`🎮 *A CAÇA POKÉMON COMEÇOU PRA VALER!*\n\nPokédex, doces e ranking zerados: todo mundo sai do mesmo ponto.\n\n`+
- `🌿 Apareceu um Pokémon? Manda o *nome certo* pra capturar.\n`+(o.sorteio?`🎲 Quem acertar nos primeiros ${CFG.SORTEIO_SEG} segundos entra no sorteio, e quem acerta antes tem mais chance.\n`:'')+(o.auto?`⏰ Todo dia, das ${LJ.DE}h às ${LJ.ATE}h.\n`:'')+
+ `🌿 Apareceu um Pokémon? Manda o *nome certo* pra capturar.\n`+(o.sorteio?`🎲 Nos primeiros ${CFG.SORTEIO_SEG} segundos, quem acertar até ${CFG.SORTEIO_JUNTO}s depois do primeiro entra num sorteio com ele. O primeiro tem mais chance.\n`:'')+(o.auto?`⏰ Todo dia, das ${LJ.DE}h às ${LJ.ATE}h.\n`:'')+
  `⚪ Comum: ${CFG.PTS.comum} pt · 🟢 Incomum: ${CFG.PTS.incomum} pts · 🔵 Raro: ${CFG.PTS.raro} pts · 🟣 Lendário: ${CFG.PTS.lendario} pts · ✨ Shiny vale o triplo\n\n`+
  `🍬 Cada captura dá doces. Com eles você pode */evoluir* seu Pokémon ou */nomear* os raros e lendários.\n🔁 Tem repetido? Responde alguém com */trocar caterpie por pikachu*.\n`+
  (o.campeao?`🏆 Toda segunda sai o campeão da semana, que ganha um Pokémon raro.\n`:'')+`\n*${CFG.CMD_DEX}* mostra sua coleção e *${CFG.CMD_TOP2}* o ranking. Boa caçada!`;};
