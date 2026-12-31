@@ -73,6 +73,7 @@ dialog{border:0;padding:0;margin:auto;width:min(94vw,460px);max-height:92vh;back
 #rod button{display:block;margin:6px auto 0;min-height:44px;padding:0 14px;background:none;text-decoration:underline}
 .pas{margin:0 0 12px;padding-left:26px}.pas li{margin:0 0 9px}
 #lk{margin-top:9px;padding:10px;border-radius:9px;background:#fff8dc}#lk p{margin:0 0 7px}
+#rb{display:block;margin-top:8px;text-align:center;text-decoration:none}
 </style>
 </head>
 <body>
@@ -82,6 +83,7 @@ dialog{border:0;padding:0;margin:auto;width:min(94vw,460px);max-height:92vh;back
  <div id="tq" hidden></div>
  <div id="ap" hidden><button id="apb">📲 Instalar no celular como app</button><button id="apx" aria-label="Fechar aviso">✕</button></div>
  <div id="lk" class="cx" hidden></div>
+ <a id="rb" class="b" hidden></a>
  <button id="tb" hidden></button>
  <div class="tela" style="margin-top:9px"><div id="pn"></div></div>
  <div id="rod"><span id="rot" role="status"></span><button id="apr" hidden>Instalar como app</button></div>
@@ -106,7 +108,8 @@ const cur=()=>D.p[ver||eu],minha=()=>!ver||ver===eu;
 const lib=()=>[...P.values()].filter(p=>!D.g?.length||D.g.includes(gen(p.n)));
 const conta=j=>{const c=new Map();for(const [n,s,k] of j.m||[]){const e=c.get(n)||{q:0,s:0,k:[]};e.q++;if(s)e.s++;if(k)e.k.push(k);c.set(n,e);}return c;};
 const visto=j=>new Set([...(j.m||[]).map(x=>x[0]),...(j.v||[])]);
-const faixaT=()=>{const z=D?.z,b=$('tb');b.hidden=!z||!cur();if(b.hidden)return;b.setAttribute('aria-pressed',aba==='tor');const n=z.i.length,c=z.j.find(m=>m[0]==='f');b.textContent='🏆 '+(z.s==='insc'?`Torneio: inscrições abertas (${n} de ${z.v})`:z.s==='jogo'?'Torneio rolando: ver a chave':`Torneio encerrado. 1º lugar: ${nomeT(c?.[3])}`);};
+const faixaR=()=>{const w=D?.w,b=$('rb');b.hidden=!w||Date.now()>w[3]*1000;if(b.hidden)return;b.textContent=`🟣 ${P.get(w[1])?.nome||'Lendário'} está no grupo: ${Date.now()<w[2]*1000?'entrar na sala':'lutar agora'}`;b.href=`../batalha/#r=${w[0]}.${w[1]}.${w[2].toString(36)}.${w[3].toString(36)}.${w[4]}`;};
+const faixaT=()=>{faixaR();const z=D?.z,b=$('tb');b.hidden=!z||!cur();if(b.hidden)return;b.setAttribute('aria-pressed',aba==='tor');const n=z.i.length,c=z.j.find(m=>m[0]==='f');b.textContent='🏆 '+(z.s==='insc'?`Torneio: inscrições abertas (${n} de ${z.v})`:z.s==='jogo'?'Torneio rolando: ver a chave':`Torneio encerrado. 1º lugar: ${nomeT(c?.[3])}`);};
 // q = trocas abertas no grupo: [id,de,pra ('' = qualquer um),dá,shiny,quer,shiny,até]
 const trocasT=()=>{const b=$('tq'),j=D?.p?.[eu],ch=mem('dex_k_'+eu);const l=!j||ver?[]:(D.q||[]).filter(o=>o[7]>Date.now()&&(o[2]===eu||o[1]===eu||!o[2]&&o[1]!==eu&&(j.m||[]).some(m=>m[0]===o[5]&&!!m[1]===!!o[6])));b.hidden=!l.length;
  b.innerHTML=l.map(o=>{const me=o[1]===eu,pk=(n,s)=>`<figure><img src="${img(n,s)}" alt="">${s?'✨':''}${P.get(n)?.nome||''}</figure>`,qm=seg(D.p[o[1]]?.n||'Treinador');return `<div class="cx"><p>${me?`Sua troca${o[2]&&D.p[o[2]]?` com ${seg(D.p[o[2]].n)}`:''}: esperando resposta`:`${qm} quer trocar${o[2]?' com você':''}`}</p><div class="lin">${pk(o[3],o[4])}<span>${me?'por':'pelo seu'}</span>${pk(o[5],o[6])}</div>${ch?`<div class="du"${me||!o[2]?' style="grid-template-columns:1fr"':''}>${me?'':`<button class="b tsi" data-q="${seg(o[0])}">Aceitar</button>`}${me||o[2]?`<button class="b c tno" data-q="${seg(o[0])}">${me?'Cancelar':'Recusar'}</button>`:''}</div>`:me?'':'<p class="leg" style="margin:0">Responde no grupo com /aceito ou /recuso.</p>'}</div>`;}).join('')+(l.length?'<p class="cx rs" role="status" hidden></p>':'');
