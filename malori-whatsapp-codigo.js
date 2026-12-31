@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         malori TCG · WhatsApp (tudo num script só)
 // @namespace    malori-tcg
-// @version      4.14
+// @version      4.15
 // @description  Todos os scripts do WhatsApp da malori TCG num arquivo só: Núcleo (um por vez, /pausa, /status, /cmd), spoiler + Pix/envio + dados de envio, ajuste Pix/frete, lista de clientes, status na planilha, leilão automático, oferta do dia no grupo (19h), Caça Pokémon.
 // @match        https://web.whatsapp.com/*
 // @grant        GM_xmlhttpRequest
@@ -25,6 +25,7 @@
 // v2.76 (09/12/2026): abrir conversa — se a busca pelo nome inteiro não acha (emoji, "/" no nome, ex.: "🌊 Mar de Cartas/Grifo Geek", "VIT STORE TCG 💎🔥"), busca pelo pedaço de texto do nome e confere pelo título.
 // v2.75 (09/12/2026): atualização sem o Tampermonkey checar — o script instalado vira um carregador (v3.0) que puxa este arquivo (malori-whatsapp-codigo.js) por @require; com "Recursos externos → Intervalo de atualizações: Sempre" no Tampermonkey, a versão nova entra na próxima recarga.
 // v2.74 (09/12/2026): divulgação — no dia da live, a live passa na frente do leilão; VIT, PJ (2 posts/dia) e Biludo (até 5) recebem live E o outro tema no mesmo dia.
+// v4.15 (31/12/2026): evoluir custa mais: 6 doces (comum), 15 (incomum) e 25 (lendário). Antes: 3, 5 e 10.
 // v4.14 (31/12/2026): Pokédex online: dá pra evoluir e dar nome pela página. Na primeira vez a pessoa manda /entrar dex no privado da loja e recebe um link só dela, com uma chave. A página manda o pedido assinado com essa chave pelo Firebase e o script confere, faz e publica a resposta. Não sai nada no grupo.
 // v4.13 (31/12/2026): /explica: explicação curta de cada assunto do jogo (/explica dex, /explica batalha...). Qualquer um usa, no grupo ou no privado da loja; no seu chat a resposta vem só pra você. /explica sozinho mostra os assuntos.
 // v4.12 (31/12/2026): CORREÇÃO: salvar o contato no WhatsApp usava o número digitado (com o 9 a mais) e não dizia qual era a conversa; em conta antiga, sem o 9, ou com o código novo do WhatsApp, o nome não aparecia. Agora usa o número e o código da própria conversa. Batalha: cada pessoa começa até 3 desafios por dia (de 1 a 10, no menu; você fica fora do limite). Pokédex online: o script publica no Firebase a Pokédex de cada um (nome que já sai no grupo, Pokémon, doces e ranking; sem telefone e sem IV) a cada mudança, e o /dex passa a mandar o link da pessoa. Só liga depois que as regras novas forem coladas no Firebase (menu > Pokémon no grupo > Pokédex online).
@@ -241,7 +242,7 @@ const __corpo=function(){
 
 const U=typeof unsafeWindow!=='undefined'?unsafeWindow:window;
 if(U.__maloriTudo)return;
-const TUDO=U.__maloriTudo={versao:((U.__maloriCarregador||{}).codigo)||'4.14',partes:{}};
+const TUDO=U.__maloriTudo={versao:((U.__maloriCarregador||{}).codigo)||'4.15',partes:{}};
 const KD_LIGADO=false; // v3.65: jogo /kdpkm desligado a pedido do Gabriel; true traz tudo de volta (jogo, menu, comandos e textos)
 const parte=(nome,fn)=>{try{fn();TUDO.partes[nome]='ok';}catch(e){TUDO.partes[nome]='ERRO: '+e;try{console.error('[malori] parte '+nome+' falhou',e);}catch(x){}}};
 // v2.13: nome que aparece no GRUPO = só o primeiro nome ("Bruna trubby 0770 Ramos" → "Bruna"; "~ João" → "João"; só número → reserva)
@@ -730,7 +731,7 @@ N.textoCmds=()=>['🤖 *Comandos dos scripts*','',
  '• /linkbatalha · em qualquer conversa: manda um link de batalha aberto, pra jogar com quem não é do grupo (sem confirmar quem é; não vale doce nem ranking)',
  '• /cancelar · cancela o desafio de batalha aberto (você cancela qualquer um: respondendo a pessoa, ou /cancelar CODIGO)',
  '• /batalhar · respondendo a mensagem da pessoa: solta o link da batalha · /ginasio · link do ginásio do dia · /topbatalha · ranking da semana (liga no menu 🎴 > Pokémon no grupo)',
- '• /evoluir caterpie · gasta doces: 3 comum, 5 incomum, 10 lendário',
+ '• /evoluir caterpie · gasta doces: 6 comum, 15 incomum, 25 lendário',
  '• /nomear charizard Foguinho · dá ou muda o nome (apelido) de um Pokémon raro ou lendário na última forma, 10 doces',
  ...(KD_LIGADO?['• /topcaca · só o ranking da caça da semana']:[]),
  '• /dex ricardo · abre a Pokédex de outra pessoa (/dex ricardo completo = lista todos) · só você pode; aqui ninguém vê, no grupo a resposta sai lá',
@@ -6421,7 +6422,7 @@ quandoPronto(()=>parte('Atualização',()=>{
 const W=U,RAW='https://raw.githubusercontent.com/gabmaloristore-ops/malori-whatsapp/main/malori-whatsapp-codigo.js',K='malori_atualiza';
 // v2.90: a versão "rodando" vem do próprio cabeçalho (@version) que o carregador 4.0 leu; o número fixo abaixo é só reserva.
 // (10/12: a v2.89 subiu o @version mas esqueceu este número → achava que estava velha e recarregava sem parar.)
-let AQUI='4.14';{const cc=(U.__maloriCarregador||{}).codigo;if(cc&&cc!=='?')AQUI=cc;}
+let AQUI='4.15';{const cc=(U.__maloriCarregador||{}).codigo;if(cc&&cc!=='?')AQUI=cc;}
 const sleep=x=>new Promise(r=>setTimeout(r,x));
 const jg=()=>{try{return JSON.parse(localStorage[K]||'{}')}catch(e){return {}}},js=o=>{try{localStorage[K]=JSON.stringify(o)}catch(e){}};
 const num=v=>String(v||'0').split('.').map(x=>parseInt(x)||0),maior=(a,b)=>{const x=num(a),y=num(b);for(let i=0;i<Math.max(x.length,y.length);i++){if((x[i]||0)!==(y[i]||0))return (x[i]||0)>(y[i]||0);}return false;};
@@ -6953,7 +6954,7 @@ const darDoces=(j,q)=>{if(!q)return;const l=jget(KD_)||[],x=l.find(x=>x.a===j.no
 // ---------- v3.68: evoluir ----------
 const evolucoes=(pk,todas)=>pk?String(pk.para||'').split('/').map(x=>x.trim()).filter(Boolean).map(n=>lista().find(p=>p.nome===n)).filter(p=>p&&(todas||loja().gens.includes(gen(p.n)))):[];
 // v3.72: doces por captura (v3.73: pela raridade; presente, troca e evolução não dão). Ficam com quem capturou, mesmo se trocar o Pokémon. dc = doces gastos naquela evolução
-const GANHA={comum:1,incomum:2,raro:3,lendario:5},DOCE_TXT='Captura dá 1 (comum), 2 (incomum), 3 (raro) ou 5 (lendário).',CUSTO={comum:3,incomum:5,raro:10,lendario:10},custoEv=pk=>CUSTO[rar(pk)];
+const GANHA={comum:1,incomum:2,raro:3,lendario:5},DOCE_TXT='Captura dá 1 (comum), 2 (incomum), 3 (raro) ou 5 (lendário).',CUSTO=C.custo={comum:6,incomum:15,raro:25,lendario:25},custoEv=pk=>CUSTO[rar(pk)];
 // pg = doces gastos pra dar nome, com quem pagou (o Pokémon pode ter vindo de troca)
 const doces=a=>docesBat(a)+capturas().reduce((s,x)=>s+(dono0(x)===a?(x.ev?-(x.dc||0):x.g?0:GANHA[x.r]||1):0)-(x.pg||[]).reduce((t,p)=>t+(p.a===a?p.q:0),0),0);
 const podeEvoluir=a=>{const d=doces(a),q=new Set(doJogador(a).map(x=>x.n));return lista().filter(p=>q.has(p.n)&&evolucoes(p).length&&custoEv(p)<=d);};
@@ -6961,7 +6962,7 @@ const pkExato=k=>{k=norm(k).replace(/[^a-z0-9]/g,'');return k?lista().find(p=>(p
 const nDoces=n=>n+(n===1?' doce':' doces');
 let evoluiu=null; // última evolução feita, pra foto
 const evoluir=(eu,arg,dir)=>{evoluiu=null;const querS=/(^|\s)(shiny|brilhante)(?=\s|$)/.test(arg),tk=arg.split(/\s+/).filter(x=>x&&!/^(shiny|brilhante)$/.test(x)),d=doces(eu.nome);
- if(!tk.length){const l=podeEvoluir(eu.nome);return `🍬 *${nomeVer(eu.nome)}*, você tem *${nDoces(d)}*. `+(l.length?`Dá pra evoluir: ${l.slice(0,10).map(p=>p.nome).join(', ')}.\nManda */evoluir ${l[0].nome.toLowerCase()}*.`:`${DOCE_TXT}\nEvoluir custa 3 (comum), 5 (incomum) ou 10 (lendário).`);}
+ if(!tk.length){const l=podeEvoluir(eu.nome);return `🍬 *${nomeVer(eu.nome)}*, você tem *${nDoces(d)}*. `+(l.length?`Dá pra evoluir: ${l.slice(0,10).map(p=>p.nome).join(', ')}.\nManda */evoluir ${l[0].nome.toLowerCase()}*.`:`${DOCE_TXT}\nEvoluir custa ${CUSTO.comum} (comum), ${CUSTO.incomum} (incomum) ou ${CUSTO.lendario} (lendário).`);}
  let pk=dir?dir.pk:null,resto='';for(let k=tk.length;k>=1&&!pk;k--){pk=pkExato(tk.slice(0,k).join(''));if(pk)resto=tk.slice(k).join('');}
  if(!pk)pk=achaPk(tk.join(''));if(!pk)return `Não achei o Pokémon "${arg}". Confere o nome?`;
  const ev_=evolucoes(pk);if(!ev_.length){const x=evolucoes(pk,true)[0];return x?`*${pk.nome}* evolui pra uma geração que ainda não foi liberada (${gen(x.n)}ª, ${GENS[gen(x.n)-1][0]}).`:`*${pk.nome}* não tem evolução.`;}
@@ -7151,7 +7152,7 @@ const dexNome=a=>{const n=nomeVer(a,'Treinador');return /^Final \d/.test(n)?'Tre
 const dexDados=()=>{const G=new Map(),de=a=>{if(!G.has(a))G.set(a,{a,u:[],m:[],v:new Set(),q:0,h:0});return G.get(a);};
  for(const c of capturas()){const x=de(c.a);if(c.u&&!x.u.length)x.u=c.u;if(c.fora)x.v.add(c.n);else x.m.push([c.n,c.s?1:0,...(c.nk?[c.nk]:[])]);for(const z of jaTeve(c))if(z.a!==c.a){const y=de(z.a);y.v.add(c.n);if(z.u&&!y.u.length)y.u=z.u;}const o=de(dono0(c));o.q+=c.p;if(!c.g&&!c.ev)o.h++;}
  G.delete('Alguém');const ids=dexIds([...G.values()]),p={};for(const x of G.values()){const t=new Set(x.m.map(y=>y[0]));p[ids.get(x.a)]={n:dexNome(x.a),m:x.m,v:[...x.v].filter(n=>!t.has(n)),c:doces(x.a),q:x.q,h:x.h};}
- return {txt:JSON.stringify({g:loja().gens,p,o:Object.fromEntries((jget(DEXO.KO)||[]).filter(x=>Date.now()-x[3]<15*60000).map(x=>[x[0],[x[1],x[2]]])),r:rankSemana().filter(([a])=>ids.has(a)).slice(0,30).map(([a,x])=>[ids.get(a),x.pts,x.cap])}),ids};};
+ return {txt:JSON.stringify({g:loja().gens,e:[CUSTO.comum,CUSTO.incomum,CUSTO.raro,CUSTO.lendario],p,o:Object.fromEntries((jget(DEXO.KO)||[]).filter(x=>Date.now()-x[3]<15*60000).map(x=>[x[0],[x[1],x[2]]])),r:rankSemana().filter(([a])=>ids.has(a)).slice(0,30).map(([a,x])=>[ids.get(a),x.pts,x.cap])}),ids};};
 const dexStatus=()=>jget(DEXO.KS)||{};
 let dexIndo=false,dexUlt='',dexVez=0;
 const dexManda=async(ja)=>{const n=NU();if(dexIndo||(!ja&&(!jget(DEXO.KC)||n.pausa()||n.parado('caca')||Date.now()<dexVez)))return dexStatus();const d=dexDados(),st=dexStatus();
