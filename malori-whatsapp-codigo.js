@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         malori TCG · WhatsApp (tudo num script só)
 // @namespace    malori-tcg
-// @version      3.95
+// @version      3.96
 // @description  Todos os scripts do WhatsApp da malori TCG num arquivo só: Núcleo (um por vez, /pausa, /status, /cmd), spoiler + Pix/envio + dados de envio, ajuste Pix/frete, lista de clientes, status na planilha, leilão automático, oferta do dia no grupo (19h), Caça Pokémon.
 // @match        https://web.whatsapp.com/*
 // @grant        GM_xmlhttpRequest
@@ -25,6 +25,7 @@
 // v2.76 (09/12/2026): abrir conversa — se a busca pelo nome inteiro não acha (emoji, "/" no nome, ex.: "🌊 Mar de Cartas/Grifo Geek", "VIT STORE TCG 💎🔥"), busca pelo pedaço de texto do nome e confere pelo título.
 // v2.75 (09/12/2026): atualização sem o Tampermonkey checar — o script instalado vira um carregador (v3.0) que puxa este arquivo (malori-whatsapp-codigo.js) por @require; com "Recursos externos → Intervalo de atualizações: Sempre" no Tampermonkey, a versão nova entra na próxima recarga.
 // v2.74 (09/12/2026): divulgação — no dia da live, a live passa na frente do leilão; VIT, PJ (2 posts/dia) e Biludo (até 5) recebem live E o outro tema no mesmo dia.
+// v3.96 (30/12/2026): Caça Pokémon: propor uma troca nova não apaga mais a anterior. Cada pessoa pode ter até 5 abertas; quem tem mais de uma esperando escolhe com /aceito e o nome do Pokémon.
 // v3.95 (30/12/2026): Caça Pokémon: a Pokédex (tudo que a pessoa já teve) e os Pokémon que ela tem agora viraram duas listas. Quem troca não perde mais o registro na Pokédex. Comando novo: /meuspkm.
 // v3.94 (30/12/2026): lembretes no MALORI TCG de vez em quando (padrão: 1 a cada 3 dias, entre 11h e 18h), alternando a Pokédex da Caça e o link do site. Tela no menu 🎴 > Lembretes do grupo; /pausa lembrete desliga.
 // v3.93 (30/12/2026): Caça Pokémon: o sorteio agora é entre quem acertar até 5 segundos depois do primeiro (antes eram os 30 segundos inteiros, e dava pra copiar). Só vale se o primeiro acertar nos 30 segundos iniciais; depois disso, leva o primeiro.
@@ -222,7 +223,7 @@ const __corpo=function(){
 
 const U=typeof unsafeWindow!=='undefined'?unsafeWindow:window;
 if(U.__maloriTudo)return;
-const TUDO=U.__maloriTudo={versao:((U.__maloriCarregador||{}).codigo)||'3.95',partes:{}};
+const TUDO=U.__maloriTudo={versao:((U.__maloriCarregador||{}).codigo)||'3.96',partes:{}};
 const KD_LIGADO=false; // v3.65: jogo /kdpkm desligado a pedido do Gabriel; true traz tudo de volta (jogo, menu, comandos e textos)
 const parte=(nome,fn)=>{try{fn();TUDO.partes[nome]='ok';}catch(e){TUDO.partes[nome]='ERRO: '+e;try{console.error('[malori] parte '+nome+' falhou',e);}catch(x){}}};
 // v2.13: nome que aparece no GRUPO = só o primeiro nome ("Bruna trubby 0770 Ramos" → "Bruna"; "~ João" → "João"; só número → reserva)
@@ -6346,7 +6347,7 @@ quandoPronto(()=>parte('Atualização',()=>{
 const W=U,RAW='https://raw.githubusercontent.com/gabmaloristore-ops/malori-whatsapp/main/malori-whatsapp-codigo.js',K='malori_atualiza';
 // v2.90: a versão "rodando" vem do próprio cabeçalho (@version) que o carregador 4.0 leu; o número fixo abaixo é só reserva.
 // (10/12: a v2.89 subiu o @version mas esqueceu este número → achava que estava velha e recarregava sem parar.)
-let AQUI='3.95';{const cc=(U.__maloriCarregador||{}).codigo;if(cc&&cc!=='?')AQUI=cc;}
+let AQUI='3.96';{const cc=(U.__maloriCarregador||{}).codigo;if(cc&&cc!=='?')AQUI=cc;}
 const sleep=x=>new Promise(r=>setTimeout(r,x));
 const jg=()=>{try{return JSON.parse(localStorage[K]||'{}')}catch(e){return {}}},js=o=>{try{localStorage[K]=JSON.stringify(o)}catch(e){}};
 const num=v=>String(v||'0').split('.').map(x=>parseInt(x)||0),maior=(a,b)=>{const x=num(a),y=num(b);for(let i=0;i<Math.max(x.length,y.length);i++){if((x[i]||0)!==(y[i]||0))return (x[i]||0)>(y[i]||0);}return false;};
@@ -6913,7 +6914,7 @@ const tirarNome=q=>{const k=limpa(norm(q)),l=capturas(),a=l.filter(x=>x.nk&&!x.f
  for(const x of t){anotar('nome apagado',x.a,x.nome,x.nk);delete x.nk;}jset(CAP,l);ev('NOME apagado: '+q);return 'Nome apagado: '+t.map(x=>`${x.nome} de ${x.a}`).join(', ')+'. Os doces não voltam.';};
 
 // ---------- v3.68: trocar ----------
-const KT='malori_caca_trocas',MIN_TROCA=30,mesmaPessoa=(a,b)=>a.nome===b.nome||(a.ids||[]).some(i=>(b.ids||[]).includes(i));
+const KT='malori_caca_trocas',MIN_TROCA=30,MAX_TROCA=5,mesmaPessoa=(a,b)=>a.nome===b.nome||(a.ids||[]).some(i=>(b.ids||[]).includes(i));
 const trocas=()=>(jget(KT)||[]).filter(o=>o.ate>Date.now());
 const lePkTroca=t=>{const tk=t.split(/\s+/).filter(Boolean),shiny=tk.some(x=>x==='shiny'||x==='brilhante'),q=tk.filter(x=>!/^(shiny|brilhante|um|uma|o|a|meu|minha|seu|sua)$/.test(x)).join(' '),pk=pkExato(q)||achaPk(q);return pk?{n:pk.n,nome:pk.nome,shiny}:null;};
 const nomeItem=i=>(i.shiny?'✨':'')+i.nome+(i.shiny?' shiny':'');
@@ -6924,11 +6925,16 @@ const USO_TROCA='🔁 Pra trocar, responde a mensagem da pessoa com */trocar cat
 const trocar=(eu,arg,alvo,g)=>{const p=arg.split(/\s+por\s+/);if(p.length!==2||!p[0].trim()||!p[1].trim())return USO_TROCA;const da=lePkTroca(p[0]),quer=lePkTroca(p[1]);
  if(!da||!quer)return `Não achei o Pokémon "${(da?p[1]:p[0]).trim()}". Confere o nome?`;if(alvo&&mesmaPessoa(alvo,eu))return 'Não dá pra trocar com você mesmo 😅';
  const a=exemplar(eu.nome,da);if(a.erro)return `*${nomeVer(eu.nome)}*, você ${a.erro}.`;if(alvo){const b=exemplar(alvo.nome,quer);if(b.erro)return `*${nomeVer(alvo.nome)}* ${b.erro}.`;}
- jset(KT,[...trocas().filter(o=>!mesmaPessoa(o.de,eu)),{de:eu,pra:alvo||null,da,quer,g,ate:Date.now()+MIN_TROCA*60000}]);ev('TROCA proposta · '+eu.nome+' · '+da.nome+' por '+quer.nome+(alvo?' · '+alvo.nome:' · aberta'));
+ // v3.96: a troca nova só substitui outra igual (mesma pessoa, mesmo Pokémon). As outras continuam valendo
+ const igual=o=>mesmaPessoa(o.de,eu)&&o.g===g&&(o.pra?!!alvo&&mesmaPessoa(o.pra,alvo):!alvo)&&nomeItem(o.da)===nomeItem(da)&&nomeItem(o.quer)===nomeItem(quer),ficam=trocas().filter(o=>!igual(o));
+ if(ficam.filter(o=>mesmaPessoa(o.de,eu)).length>=MAX_TROCA)return `*${nomeVer(eu.nome)}*, você já tem ${MAX_TROCA} trocas abertas. Manda */recuso* pra cancelar a última ou espera vencer.`;
+ jset(KT,[...ficam,{id:Date.now()+'-'+Math.random().toString(36).slice(2,7),de:eu,pra:alvo||null,da,quer,g,ate:Date.now()+MIN_TROCA*60000}]);ev('TROCA proposta · '+eu.nome+' · '+da.nome+' por '+quer.nome+(alvo?' · '+alvo.nome:' · aberta'));
  return `🔁 *TROCA NA MESA*\n*${nomeVer(eu.nome)}* dá *${nomeItem(da)}* e quer *${nomeItem(quer)}*.\n\n`+(alvo?`*${nomeVer(alvo.nome)}*, manda */aceito* pra fechar ou */recuso*.`:'Quem tiver e topar, manda */aceito*.')+`\n_Vale por ${MIN_TROCA} minutos._`;};
-const responderTroca=(eu,sim,arg,g)=>{const vale=trocas().filter(o=>o.g===g),meus=vale.filter(o=>o.pra&&mesmaPessoa(o.pra,eu)),abertas=vale.filter(o=>!o.pra&&!mesmaPessoa(o.de,eu)),tira=o=>jset(KT,trocas().filter(x=>!mesmaPessoa(x.de,o.de)));
- const bate=l=>arg?l.filter(o=>limpa(norm(o.de.nome+' '+nomeVer(o.de.nome))).includes(limpa(arg))):l;
- if(!sim){const o=bate(meus).pop()||(!arg&&vale.find(o=>mesmaPessoa(o.de,eu)));if(!o)return '';tira(o);return `❌ Troca de ${nomeItem(o.da)} por ${nomeItem(o.quer)} cancelada.`;}
+const responderTroca=(eu,sim,arg,g)=>{const vale=trocas().filter(o=>o.g===g),meus=vale.filter(o=>o.pra&&mesmaPessoa(o.pra,eu)),abertas=vale.filter(o=>!o.pra&&!mesmaPessoa(o.de,eu)),chave=o=>o.id||[o.de.nome,o.da.nome,o.quer.nome,o.ate].join('|'),tira=o=>jset(KT,trocas().filter(x=>chave(x)!==chave(o)));
+ const bate=l=>arg?l.filter(o=>[o.de.nome,nomeVer(o.de.nome),nomeItem(o.da),nomeItem(o.quer),o.pra?o.pra.nome:''].some(n=>limpa(norm(n)).includes(limpa(arg)))):l;
+ // mais de uma esperando a pessoa: ela diz qual
+ const qual=l=>l.length<2?'':`*${nomeVer(eu.nome)}*, tem ${l.length} trocas esperando você:\n`+l.map(o=>`• ${nomeVer(o.de.nome)} dá *${nomeItem(o.da)}* e quer *${nomeItem(o.quer)}*`).join('\n')+`\n\nDiz qual, assim: */${sim?'aceito':'recuso'} ${l[l.length-1].da.nome.toLowerCase()}*`,dv=qual(bate(meus));if(dv)return dv;
+ if(!sim){const o=bate(meus).pop()||bate(vale.filter(o=>mesmaPessoa(o.de,eu))).pop();if(!o)return '';tira(o);return `❌ Troca de ${nomeItem(o.da)} por ${nomeItem(o.quer)} cancelada.`;}
  const o=bate(meus).pop()||bate(abertas).filter(o=>exemplar(eu.nome,o.quer).x).pop();if(!o)return abertas.length?`*${nomeVer(eu.nome)}*, você não tem o que estão pedindo na troca aberta.`:'Não tem troca esperando você agora.';
  const a=exemplar(o.de.nome,o.da),b=exemplar(eu.nome,o.quer);if(a.erro||b.erro){if(a.erro)tira(o);return a.erro?`*${nomeVer(o.de.nome)}* ${a.erro}. Troca cancelada.`:`*${nomeVer(eu.nome)}*, você ${b.erro}.`;}
  const nA=!especies(eu.nome).has(o.da.n),nB=!especies(o.de.nome).has(o.quer.n),l=capturas(),x=passa(l,a.x,eu),y=passa(l,b.x,o.de);jset(CAP,l);tira(o);
