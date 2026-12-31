@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         malori TCG · WhatsApp (tudo num script só)
 // @namespace    malori-tcg
-// @version      4.23
+// @version      4.24
 // @description  Todos os scripts do WhatsApp da malori TCG num arquivo só: Núcleo (um por vez, /pausa, /status, /cmd), spoiler + Pix/envio + dados de envio, ajuste Pix/frete, lista de clientes, status na planilha, leilão automático, oferta do dia no grupo (19h), Caça Pokémon.
 // @match        https://web.whatsapp.com/*
 // @grant        GM_xmlhttpRequest
@@ -25,6 +25,7 @@
 // v2.76 (09/12/2026): abrir conversa — se a busca pelo nome inteiro não acha (emoji, "/" no nome, ex.: "🌊 Mar de Cartas/Grifo Geek", "VIT STORE TCG 💎🔥"), busca pelo pedaço de texto do nome e confere pelo título.
 // v2.75 (09/12/2026): atualização sem o Tampermonkey checar — o script instalado vira um carregador (v3.0) que puxa este arquivo (malori-whatsapp-codigo.js) por @require; com "Recursos externos → Intervalo de atualizações: Sempre" no Tampermonkey, a versão nova entra na próxima recarga.
 // v2.74 (09/12/2026): divulgação — no dia da live, a live passa na frente do leilão; VIT, PJ (2 posts/dia) e Biludo (até 5) recebem live E o outro tema no mesmo dia.
+// v4.24 (31/12/2026): a revanche também sai no grupo, como amistosa e com o placar do duelo. Não dá doce nem conta no ranking.
 // v4.23 (31/12/2026): o Pokémon extra por movimento pode aparecer a qualquer hora.
 // v4.22 (31/12/2026): Pokémon extra por movimento no MALORI TCG, além dos do dia: quando várias pessoas conversam ou jogam, aparece um de surpresa. Divulgação, link, mensagem encaminhada, robô e as suas não contam. Limite por dia e chave no menu.
 // v4.21 (31/12/2026): /testefoto no seu chat: manda uma foto sem abrir a tela. Se der certo, as fotos da Caça (aparição, captura, presente, evolução, ovo) passam a sair assim; se falhar, continua pela tela como antes. /testefoto não desliga.
@@ -250,7 +251,7 @@ const __corpo=function(){
 
 const U=typeof unsafeWindow!=='undefined'?unsafeWindow:window;
 if(U.__maloriTudo)return;
-const TUDO=U.__maloriTudo={versao:((U.__maloriCarregador||{}).codigo)||'4.23',partes:{}};
+const TUDO=U.__maloriTudo={versao:((U.__maloriCarregador||{}).codigo)||'4.24',partes:{}};
 const KD_LIGADO=false; // v3.65: jogo /kdpkm desligado a pedido do Gabriel; true traz tudo de volta (jogo, menu, comandos e textos)
 const parte=(nome,fn)=>{try{fn();TUDO.partes[nome]='ok';}catch(e){TUDO.partes[nome]='ERRO: '+e;try{console.error('[malori] parte '+nome+' falhou',e);}catch(x){}}};
 // v2.13: nome que aparece no GRUPO = só o primeiro nome ("Bruna trubby 0770 Ramos" → "Bruna"; "~ João" → "João"; só número → reserva)
@@ -6450,7 +6451,7 @@ quandoPronto(()=>parte('Atualização',()=>{
 const W=U,RAW='https://raw.githubusercontent.com/gabmaloristore-ops/malori-whatsapp/main/malori-whatsapp-codigo.js',K='malori_atualiza';
 // v2.90: a versão "rodando" vem do próprio cabeçalho (@version) que o carregador 4.0 leu; o número fixo abaixo é só reserva.
 // (10/12: a v2.89 subiu o @version mas esqueceu este número → achava que estava velha e recarregava sem parar.)
-let AQUI='4.23';{const cc=(U.__maloriCarregador||{}).codigo;if(cc&&cc!=='?')AQUI=cc;}
+let AQUI='4.24';{const cc=(U.__maloriCarregador||{}).codigo;if(cc&&cc!=='?')AQUI=cc;}
 const sleep=x=>new Promise(r=>setTimeout(r,x));
 const jg=()=>{try{return JSON.parse(localStorage[K]||'{}')}catch(e){return {}}},js=o=>{try{localStorage[K]=JSON.stringify(o)}catch(e){}};
 const num=v=>String(v||'0').split('.').map(x=>parseInt(x)||0),maior=(a,b)=>{const x=num(a),y=num(b);for(let i=0;i<Math.max(x.length,y.length);i++){if((x[i]||0)!==(y[i]||0))return (x[i]||0)>(y[i]||0);}return false;};
@@ -7270,6 +7271,11 @@ const resultado=(eu,txt)=>{const c=lerCod(txt);if(!c)return {aqui:'Esse código 
  const rk=rankBat(),pos=rk.findIndex(x=>x[0]===v.a),pk=lista().find(x=>x.n===c.dest),dc=[dv&&`${nomeVer(v.a)} +${dv}`,dp&&`${nomeVer(p.a)} +${dp}`].filter(Boolean);
  const tt=torneio(),tx_=b.tor!=null&&tt&&tt.ts===b.tt?torAvanca(b.tor,torI(tt,jog(v))):'';
  return {g:b.g,aqui:'Resultado anotado! Já saiu no grupo 👍',grupo:`⚔️ *${nomeVer(v.a).toUpperCase()} VENCEU ${nomeVer(p.a).toUpperCase()}!*\n`+(c.des?`${nomeVer(p.a)} desistiu no meio.`:`${pk?`⭐ Destaque: ${pk.nome}${c.kos?` (${c.kos} ${c.kos===1?'nocaute':'nocautes'})`:''}\n`:''}💪 Terminou com ${c.pe}${b.tor!=null&&c.pe===3?' ou mais':''} de pé`)+(dc.length?`\n🍬 ${dc.join(' · ')}`:'')+(pos>=0?`\n🏆 ${pos+1}º na semana, com ${vitorias(rk[pos][1].v)} (*/topbatalha*)`:'')+(tx_?'\n\n'+tx_:'')};};
+// v4.24: revanche (amistosa): só avisa no grupo. Os dois celulares mandam o mesmo código, então o segundo é ignorado. rv = [[quem venceu, hora, código]]
+const REV={MAX:10,HORAS:3,JUNTO:45};
+const revanche=(id,cod)=>{const c=lerCod(cod),l=batalhas(),b=c&&c.id===id&&l.find(b=>b.id===id);if(!b||!b.fim||b.c||b.tor!=null||Date.now()-b.fim>REV.HORAS*3600000)return null;const a=b.rv||(b.rv=[]);if(a.length>=REV.MAX||a.some(x=>x[2]===cod)||a.length&&Date.now()-a.at(-1)[1]<REV.JUNTO*1000)return null;
+ a.push([c.g,Date.now(),cod]);salvaBat(l);const v=c.g?b.y:b.x,p=c.g?b.x:b.y,q=i=>(b.g_===i?1:0)+a.filter(x=>x[0]===i).length,pk=lista().find(x=>x.n===c.dest);ev('REVANCHE · '+v.a+' venceu '+p.a);
+ return {g:b.g,grupo:`🔁 *${nomeVer(v.a).toUpperCase()} VENCEU A REVANCHE CONTRA ${nomeVer(p.a).toUpperCase()}!*\n`+(c.des?`${nomeVer(p.a)} desistiu no meio.`:`${pk?`⭐ Destaque: ${pk.nome}${c.kos?` (${c.kos} ${c.kos===1?'nocaute':'nocautes'})`:''}\n`:''}💪 Terminou com ${c.pe} de pé`)+`\n📊 Placar entre os dois: ${nomeVer(b.x.a)} ${q(0)} x ${q(1)} ${nomeVer(b.y.a)}\n_Amistosa: não vale doce nem ranking._`};};
 const linkGin=eu=>{const te=timeDe(eu.nome);if(te.length<3)return faltaTime(eu,te.length);const G=jget(KG)||{p:{}};let id=Object.keys(G.p).find(k=>mesmaPessoa(jog(G.p[k]),eu));if(!id){id=codNovo(c=>!!G.p[c]||batalhas().some(b=>b.id===c));G.p[id]={a:eu.nome,u:eu.ids||[],d:0,i:[]};}G.p[id].t=Date.now();jset(KG,G);
  return `🏟️ *GINÁSIO DE HOJE: ${GINS[diaSP()%8].toUpperCase()}*\n*${nomeVer(eu.nome)}*, este link é só seu e já vem com os seus Pokémon. Vencendo, você ganha ${nDoces(BAT.GIN)}.\n\n${linkBat('g',id,[[nomeLink(nomeVer(eu.nome)),te,itLink(eu)]])}\n\n_Amanhã tem outro líder: é só mandar */ginasio* de novo._`;};
 const resGin=(eu,c,G,p)=>{if(!mesmaPessoa(jog(p),eu))return {aqui:'Esse código é do ginásio de outra pessoa. Manda */ginasio* pra pegar o seu link.'};const h=diaSP(),d=c.n===h%64?h:c.n===(h-1)%64&&new Date().getHours()<3?h-1:0;if(!d)return {aqui:'Esse código é de outro dia. Vence o líder de hoje e manda o novo 😉'};
@@ -7297,10 +7303,10 @@ const fbRes=(method,data)=>new Promise((ok,rej)=>GM_xmlhttpRequest({method,url:R
 // pedido de permissão do Tampermonkey esperando (ou negado): avisa o dono, uma vez a cada 12 h
 let resRuim=0;const faltaPerm=()=>{const K='malori_caca_res_aviso';if(Date.now()-(jget(K)||0)<12*36e5)return;jset(K,Date.now());avisaDono('Não estou conseguindo ler o resultado automático das batalhas. No computador, procura uma aba do Tampermonkey pedindo acesso a *firebaseio.com* e clica em *Sempre permitir*. Se não tiver aba nenhuma, manda /atualiza aqui que ela aparece de novo. Até lá, o resultado entra pelo botão de mandar à mão.');};
 let lendoRes=0;const lerRes=async()=>{const n=NU();if(lendoRes||respondendo||(C.on&&!C.esperando)||!dados()||n.pausa()||n.parado('caca')||n.leilaoRodando())return; // só lê e manda texto pelos módulos, não usa a tela: o menu aberto não atrapalha
- const A=Date.now(),G=jget(KG)||{p:{}},l=batalhas();if(!l.some(b=>!b.fim&&!b.c&&b.ate>A-180*60000)&&!Object.values(G.p).some(p=>p.t>A-864e5&&p.d<diaSP()))return;
+ const A=Date.now(),G=jget(KG)||{p:{}},l=batalhas();if(!l.some(b=>!b.c&&(b.fim?b.k&&A-b.fim<REV.HORAS*3600000:b.ate>A-180*60000))&&!Object.values(G.p).some(p=>p.t>A-864e5&&p.d<diaSP()))return;
  lendoRes=1;let o;const tp=setTimeout(faltaPerm,25000);try{o=await fbRes('GET');resRuim=0;}catch(e){ev('resultado automático: '+e);if(++resRuim>=4)faltaPerm();return;}finally{clearTimeout(tp);lendoRes=0;}
  const vistos=jget(KR)||[],novos=Object.keys(o||{}).filter(k=>!vistos.includes(k)).sort();if(!o||respondendo)return;
- respondendo=true;try{for(const k of novos.slice(0,20)){vistos.push(k);jset(KR,vistos.slice(-200));let x;try{x=JSON.parse(o[k]);}catch(e){continue;}const c=x&&lerCod(x.r);if(!c)continue;
+ respondendo=true;try{for(const k of novos.slice(0,20)){vistos.push(k);jset(KR,vistos.slice(-200));let x;try{x=JSON.parse(o[k]);}catch(e){continue;}if(x&&x.rv){const cr=lerCod(x.rv),b=cr&&batalhas().find(b=>b.id===cr.id);if(!b||!b.k||b.k!==x.k)continue;const res=revanche(cr.id,String(x.rv));if(res){await naoGrupo(res.g,res.grupo);ev('revanche no grupo: '+b.id);}continue;}const c=x&&lerCod(x.r);if(!c)continue;
    const pg=G.p[c.id];if(pg){resGin(jog(pg),c,G,pg);continue;}
    const b=batalhas().find(b=>b.id===c.id);if(!b||!b.k||b.k!==x.k)continue;const res=resultado(jog(b.x),'/resultado '+x.r);if(res.grupo){await naoGrupo(res.g,res.grupo);ev('resultado automático: '+b.id);}}
   if(Object.keys(o).length)await fbRes('PATCH',Object.fromEntries(Object.keys(o).map(k=>[k,null]))).catch(()=>{});
