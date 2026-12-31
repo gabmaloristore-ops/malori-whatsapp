@@ -208,7 +208,13 @@ const tipos=t=>`<span class="tp">${t.map(x=>`<em style="${cor(x)}">${NT[x]}</em>
 
 // ===== som (Web Audio, tudo original) =====
 let mudo=guarda('bt_mudo')==='1',ac=null,vm=null,mus=0;
-const liga=()=>{if(!ac)try{ac=new(window.AudioContext||window.webkitAudioContext)();vm=ac.createGain();vm.gain.value=mudo?0:1;vm.connect(ac.destination);}catch(e){return;}if(ac.state==='suspended')ac.resume().catch(()=>{});};
+const liga=()=>{if(!ac)try{ac=new(window.AudioContext||window.webkitAudioContext)();vm=ac.createGain();vm.gain.value=mudo?0:1;vm.connect(ac.destination);}catch(e){return;}
+ // iPhone: a chave de silencioso cala o som de páginas, a não ser que a página avise que é mídia
+ try{if(navigator.audioSession)navigator.audioSession.type=mudo?'auto':'playback';else if(!mudo&&navigator.maxTouchPoints>1&&/iPhone|iPad|Macintosh/.test(navigator.userAgent)){if(!liga.a){const n=800,b=new Uint8Array(44+n).fill(128),d=new DataView(b.buffer),w=(o,t)=>[...t].forEach((c,i)=>{b[o+i]=c.charCodeAt(0);});w(0,'RIFF');d.setUint32(4,36+n,true);w(8,'WAVEfmt ');d.setUint32(16,16,true);d.setUint16(20,1,true);d.setUint16(22,1,true);d.setUint32(24,8000,true);d.setUint32(28,8000,true);d.setUint16(32,1,true);d.setUint16(34,8,true);w(36,'data');d.setUint32(40,n,true);liga.a=new Audio(URL.createObjectURL(new Blob([b],{type:'audio/wav'})));liga.a.loop=true;}if(liga.a.paused)liga.a.play().catch(()=>{});}else if(mudo)liga.a?.pause();}catch(e){}
+ if(ac.state==='running'){liga.t=0;return;}
+ // voltou do WhatsApp ou de uma ligação e o som não acordou mesmo tocando na tela: começa outro
+ if(liga.t&&Date.now()-liga.t>1500){liga.t=0;try{ac.close();}catch(e){}ac=null;return liga();}
+ liga.t=liga.t||Date.now();ac.resume().catch(()=>{});};
 const nota_=(f,t,d,tipo='square',v=.05,f2)=>{if(!ac)return;const o=ac.createOscillator(),g=ac.createGain();o.type=tipo;o.frequency.setValueAtTime(f,t);if(f2)o.frequency.exponentialRampToValueAtTime(f2,t+d);g.gain.setValueAtTime(v,t);g.gain.exponentialRampToValueAtTime(.0008,t+d);o.connect(g).connect(vm);o.start(t);o.stop(t+d);};
 const chiado=(d,v=.12,fq=1200)=>{if(!ac)return;const b=ac.createBuffer(1,ac.sampleRate*d,ac.sampleRate),x=b.getChannelData(0);for(let i=0;i<x.length;i++)x[i]=(Math.random()*2-1)*(1-i/x.length);const s=ac.createBufferSource(),f=ac.createBiquadFilter(),g=ac.createGain();f.type='lowpass';f.frequency.value=fq;g.gain.value=v;s.buffer=b;s.connect(f).connect(g).connect(vm);s.start();};
 const T=()=>ac?ac.currentTime:0;
@@ -265,6 +271,9 @@ setInterval(()=>{if(!ac||mudo||document.hidden||ac.state!=='running')return;mont
  while(prox<T()+.35){if(!passo)tenso=f.ab&&ultimo()?1:0;const l=ks.flat(),k=l[comp]||l[0],st=15/f.v/(tenso?1.07:1);eco.delayTime.value=Math.min(.9,st*3);tocaPasso(k,passo,prox,st,tenso?2:0,1);prox+=st;if(++passo>15){passo=0;if(++comp>=l.length)comp=ks.slice(0,f.l).flat().length;}}},100);
 const rotSom=()=>{$('som').textContent=mudo?'Som: desligado':'Som: ligado';};rotSom();
 $('som').onclick=()=>{mudo=!mudo;guarda('bt_mudo',mudo?'1':'0');liga();if(vm)vm.gain.value=mudo?0:1;rotSom();};
+// no celular o navegador só libera o som quando o dedo solta
+for(const e of ['pointerup','touchend','click','keydown'])addEventListener(e,liga,{passive:true,capture:true});
+addEventListener('visibilitychange',()=>{if(document.hidden)liga.a?.pause();});
 addEventListener('pointerdown',()=>{liga();ritmo=.4;},{passive:true});addEventListener('pointerup',()=>{ritmo=base;},{passive:true});addEventListener('pointercancel',()=>{ritmo=base;},{passive:true});
 let base=guarda('bt_rapido')==='1'?.5:1,ritmo=base; // segurar o dedo na tela acelera o texto; o botão deixa sempre rápido
 const rotVz=()=>{$('vz').textContent=base<1?'Rápido: sim':'Rápido: não';};rotVz();
@@ -485,7 +494,7 @@ const foi=()=>aviso(`${NOME[1-NET.i]} saiu da sala.`,true);
 const liga1=c=>{if(NET.c&&NET.c!==c)try{NET.c.close();}catch(e){}NET.c=c;const abre=()=>{NET.vivo=Date.now();c.send({t:'oi',v:NET.rec,sid:NET.sid});if(NET.pub.length)c.send({t:'np',n:NET.pub.length});aviso('');if(!NET.juntos&&!NET.disse){NET.disse=true;envia({t:'nome',n:NOME[NET.i]});}};c.on('data',chegou);c.on('open',abre);if(c.open)abre();};
 const novoPeer=(id,pronta)=>{const p=id?new Peer(id,window.__peer||{}):new Peer(window.__peer||{});p.on('open',pronta);p.on('disconnected',()=>{setTimeout(()=>{if(NET?.p===p&&!p.destroyed)try{p.reconnect();}catch(e){}},1500);});p.on('error',e=>{if(NET?.p!==p)return;
   if(e.type==='unavailable-id'&&GRP&&!NET.pl){if(!NET.juntos)aviso(`Se ${NOME[NET.i]} já está com a batalha aberta em outro lugar, feche lá.`,true);return setTimeout(refaz,4000);}
-  if(e.type==='unavailable-id'&&NET.liv&&!NET.juntos&&!NET.volta)return abreLivre(1,NET.cod);
+  if(e.type==='unavailable-id'&&NET.liv&&!NET.juntos)return abreLivre(1,NET.cod);
   if(e.type==='unavailable-id'&&!NET.juntos){if(NET.volta)return setTimeout(refaz,3000);NET.cod=codigo();return refaz();}
   if(e.type==='peer-unavailable'&&/-b\b/.test(e.message))return;
   if(e.type==='peer-unavailable'&&GRP){setTimeout(()=>{if(NET?.p===p&&!NET.c?.open)chama();},4000);return;}
@@ -533,8 +542,15 @@ const rodadaNet=async()=>{const N0=NET;S.tela='luta';
  const eu1=ac.g?{g:eu().g.indexOf(ac.g)}:ac;diario({t:'ac',a:NET.i?[b,eu1]:[eu1,b]});
  S.tela='luta';turno(ac,le('o',b));};
 // sinal de vida: percebe quem caiu e tenta religar
-setInterval(()=>{if(!NET)return;if(NET.pl)return vivoPl();manda1({t:'pi'});for(const c of NET.pub)try{c.send({t:'pi'});}catch(e){}if(!NET.juntos||NET.saiu)return;const s=Date.now()-NET.vivo;if(s>12000){aviso(`${NOME[1-NET.i]} caiu. Esperando voltar...`,s>40000);if(NET.i===1&&s-(NET.ult||0)>0&&Date.now()-(NET.tent||0)>6000){NET.tent=Date.now();if(NET.p?.disconnected)try{NET.p.reconnect();}catch(e){}else chama();}}},3000);
-addEventListener('visibilitychange',()=>{if(document.hidden||!NET)return;const p=NET.p;if(!p||p.destroyed)refaz();else if(p.disconnected)try{p.reconnect();}catch(e){refaz();}if(NET.p2?.disconnected&&!NET.p2.destroyed)try{NET.p2.reconnect();}catch(e){}});
+setInterval(()=>{if(!NET)return;if(NET.pl)return vivoPl();manda1({t:'pi'});for(const c of NET.pub)try{c.send({t:'pi'});}catch(e){}if(NET.saiu)return;
+ // ainda não se acharam: ninguém fica preso esperando, tenta de novo sozinho
+ if(!NET.juntos){const t=Date.now();if(NET.c?.open||!NET.tent)NET.tent=t;else if(t-NET.tent>9000){NET.tent=t;if(!NET.p?.open)refaz();else if(NET.i===1&&!NET.liv)chama();}return;}const s=Date.now()-NET.vivo;if(s>12000){aviso(`${NOME[1-NET.i]} caiu. Esperando voltar...`,s>40000);if(NET.i===1&&s-(NET.ult||0)>0&&Date.now()-(NET.tent||0)>6000){NET.tent=Date.now();if(NET.p?.disconnected)try{NET.p.reconnect();}catch(e){}else chama();}}},3000);
+// página velha guardada no aparelho: confere com a do servidor e troca sozinha, só na tela inicial
+const novaVersao=async()=>{try{const r=await fetch(location.pathname,{method:'HEAD',cache:'no-store'}),d=Date.parse(r.headers.get('last-modified')||''),a=Date.parse(document.lastModified);if(!r.ok||!(d-a>2000)||sessionStorage.bt_v===String(d)||NET||S.tela!=='ini')return;sessionStorage.bt_v=String(d);location.replace(location.pathname+'?'+d.toString(36)+location.hash);}catch(e){}};
+let sumiu=0;
+addEventListener('visibilitychange',()=>{if(document.hidden){sumiu=Date.now();return;}if(!NET)return void novaVersao();const p=NET.p;
+ // saiu pro WhatsApp antes do outro entrar: a ligação pode ter morrido sem avisar, então refaz
+ if(!NET.juntos&&!NET.c?.open&&!NET.pl&&sumiu&&Date.now()-sumiu>4000)return NET.liv?abreLivre(0,NET.cod):refaz();if(!p||p.destroyed)refaz();else if(p.disconnected)try{p.reconnect();}catch(e){refaz();}if(NET.p2?.disconnected&&!NET.p2.destroyed)try{NET.p2.reconnect();}catch(e){}});
 
 // ===== batalha do grupo e ginásio do dia =====
 // O link vem do script do WhatsApp e já traz os Pokémon de cada um. #b=CODIGO.dados (desafio) ou #g=CODIGO.dados (ginásio).
@@ -698,6 +714,7 @@ window.claude?.hot?.snapshot?.(()=>JSON.parse(JSON.stringify(S)));
 const inicio=d=>{if(d&&d.v===3&&d.tela){S=d;ficha(0);S.gin=S.gin??Math.min(INS,8);S.it=ITEM[S.it]?S.it:'fruta';if(d.e&&!d.L)return time();if(!['time','ini'].includes(d.tela))lados();if(d.cena)cenario(d.cena,lider()?.t);mostraClima();if(d.e&&['menu','troca','luta'].includes(d.tela)){for(const [k,t,i] of [['e',S.e,S.ie],['o',S.o,S.io]]){if(t[i].hp<=0){if(k==='o')S.io=i=t.findIndex(m=>m.hp>0);}if(i>=0&&t[i].hp>0){A[k].m=t[i];vida(k);}}
    if(!S.o.some(m=>m.hp>0))return fim(true);if(!S.e.some(m=>m.hp>0))return fim(false);mus=1;if(pvp())return rodada();return A.e.m?menu():troca(true);}if(d.tela==='fim'&&d.o)return pvp()?fimPvp():telaFim();}S.J=null;const g=leLink();if(g)return g.t==='g'?abreGin(g):abreGrp(g);const h=temNet&&salaDoLink();h?entrar(h):casa();};
 addEventListener('hashchange',()=>{if(/^#([bg]|livre)=/.test(location.hash))location.reload();});
+setTimeout(novaVersao);
 window.claude?.hot?.ready?window.claude.hot.ready(inicio):inicio(window.claude?.hot?.data??{});
 }
 </script>
