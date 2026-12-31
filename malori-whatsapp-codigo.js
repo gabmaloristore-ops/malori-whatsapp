@@ -25,7 +25,7 @@
 // v2.76 (09/12/2026): abrir conversa — se a busca pelo nome inteiro não acha (emoji, "/" no nome, ex.: "🌊 Mar de Cartas/Grifo Geek", "VIT STORE TCG 💎🔥"), busca pelo pedaço de texto do nome e confere pelo título.
 // v2.75 (09/12/2026): atualização sem o Tampermonkey checar — o script instalado vira um carregador (v3.0) que puxa este arquivo (malori-whatsapp-codigo.js) por @require; com "Recursos externos → Intervalo de atualizações: Sempre" no Tampermonkey, a versão nova entra na próxima recarga.
 // v2.74 (09/12/2026): divulgação — no dia da live, a live passa na frente do leilão; VIT, PJ (2 posts/dia) e Biludo (até 5) recebem live E o outro tema no mesmo dia.
-// v4.04 (31/12/2026): /cmd aceita um assunto: /cmd nome, /cmd troca, /cmd leilao mostra só os comandos que têm a ver (primeiro os que têm a palavra no próprio comando). /cmd sozinho continua mostrando tudo.
+// v4.04 (31/12/2026): /cmd aceita um assunto: /cmd nome, /cmd troca, /cmd leilao mostra só os comandos que têm a ver (primeiro os que têm a palavra no próprio comando). /cmd sozinho continua mostrando tudo. No MALORI TCG qualquer um pode mandar /cmd (ou /cmd troca) e vê só os comandos que todo mundo pode usar; os seus e os de adm não aparecem lá.
 // v4.03 (31/12/2026): Batalha: /cancelar desiste do desafio aberto (quem desafiou ou foi desafiado, até os dois pegarem a entrada; o dono cancela qualquer um, a qualquer hora, também com o código).
 // v4.02 (31/12/2026): /dardoce 5 pra fulano (só o dono, no seu chat ou no grupo respondendo a pessoa; número negativo tira; "calado" não avisa o grupo). Batalha: quem tem um shiny da espécie leva a cor shiny no link.
 // v4.01 (31/12/2026): Batalha: só joga quem foi desafiado. O link do grupo serve pra assistir; quem vai batalhar toca em "Vou batalhar", manda /entrar CODIGO no privado da loja e recebe a entrada dele, depois de o script conferir o contato. O resultado só vale se os dois pegaram a entrada.
@@ -698,6 +698,7 @@ N.textoCmds=()=>['🤖 *Comandos dos scripts*','',
  '• /pix site · manda os dois','',
  '👥 *No grupo* (Trubby x Malori e MALORI TCG)',
  ...(KD_LIGADO?['• /kdpkm · Quem é esse Pokémon (só no Trubby x Malori)','• /resetpkm · zera o ranking dele (só vale se for você)']:[]),
+ '• /cmd · no MALORI TCG, qualquer um manda e vê só os comandos que todo mundo pode usar (/cmd troca filtra)',
  '• /rankpkm · ranking da caça da semana'+(KD_LIGADO?' e do Quem é esse Pokémon':' (/topcaca faz o mesmo)'),
  '• /dex · Pokédex de quem mandou: tudo que já teve (/dex completo = lista todos)',
  '• /meuspkm · os Pokémon que a pessoa tem agora',
@@ -713,15 +714,16 @@ N.textoCmds=()=>['🤖 *Comandos dos scripts*','',
 // v4.04: /cmd assunto. Filtra a própria lista de cima, então comando novo lá já entra na busca
 N.CMD_SIN={pkm:['pokemon','pkm','dex','caca','evoluir','batalha','trocar','doce'],apelido:['nome','apelido'],moderacao:['rocket','jenny','adm','ban','banido','lacrado'],banir:['ban','rocket'],remover:['remove','rocket'],etiqueta:['etiqueta','frete'],frete:['frete','etiqueta'],mudar:['muda'],envio:['frete','etiqueta','envia']};
 N.CMD_SIN.pokemon=N.CMD_SIN.poke=N.CMD_SIN.pkm;
-N.textoCmdsDe=busca=>{
+// grupo=true: lista do MALORI TCG (só o que qualquer um usa)
+N.textoCmdsDe=(busca,lista,grupo)=>{lista=lista||N.textoCmds();
  const pal=t=>nrm(t).split(/[^a-z0-9]+/).filter(Boolean),fora=/^(o|a|os|as|um|uma|de|do|da|dos|das|pra|para|por|no|na|em|e|cmd|comando|comandos)$/;
  const termos=pal(busca).filter(t=>!fora.test(t)).map(t=>t.length>3?t.replace(/s$/,''):t);
- if(!termos.length)return N.textoCmds();
+ if(!termos.length)return lista;
  const itens=[];let sec=[];
- for(const l of N.textoCmds().split('\n').slice(1)){
+ for(const l of lista.split('\n').slice(1)){
   if(!l.trim()){sec=[];continue;}
   const h=l.match(/^(?:[^\s*_]+ )?[*_]([^*_]+)[*_]/);
-  if(l.startsWith('• /cmd'))continue;
+  if(/^(• \/cmd|Pra achar)/.test(l))continue;
   if(h){sec=pal(h[1]).filter(w=>!/^(seu|chat|voce|grupo|qualquer|conversa|geral|dia)$/.test(w));continue;}
   if(/^\s/.test(l)&&itens.length)itens[itens.length-1].t+='\n'+l;else itens.push({t:l,sec});}
  // 2 = está no nome do comando · 1 = está na explicação ou no título da parte · 0 = nada a ver
@@ -730,7 +732,7 @@ N.textoCmdsDe=busca=>{
   return cs.some(c=>x.length>2?c.includes(x):c.startsWith(x)||c.endsWith(x))?2:pal(i.t).concat(i.sec).some(w=>w.startsWith(x))?1:0;}));
  const a=[],b=[];for(const i of itens){const n=termos.map(t=>nota(i,t));if(n.every(Boolean))(n.includes(2)?a:b).push(i.t);}
  const q=String(busca).replace(/[*_\n]/g,' ').trim();
- if(!a.length&&!b.length)return `🤖 Não achei comando sobre "${q}". Tenta uma palavra só (ex.: /cmd nome, /cmd troca, /cmd leilao) ou /cmd pra ver tudo.`;
+ if(!a.length&&!b.length)return grupo?'🤖 Não achei comando sobre isso. Manda /cmd pra ver todos.':`🤖 Não achei comando sobre "${q}". Tenta uma palavra só (ex.: /cmd nome, /cmd troca, /cmd leilao) ou /cmd pra ver tudo.`;
  return [`🤖 *Comandos sobre "${q}"*`,...(a.length?['',...a]:[]),...(b.length?['',...(a.length?['_Também falam disso_']:[]),...b]:[]),'','Lista completa: manda /cmd'].join('\n');};
 const RE_CMD=/^\/(pausa|volta|status|cmd|comandos|rankpkm|topcaca|dex|meuspkm)\b/i;N.falhas={};
 N.cmdTick=async()=>{if(N.cmdRodando)return;
@@ -6985,7 +6987,7 @@ const responderTroca=(eu,sim,arg,g)=>{const vale=trocas().filter(o=>o.g===g),meu
 const FREIO=C.freio={N:5,MIN:10},usos={};
 const freio=async(m,ch,g,t)=>{if(m.id.fromMe)return false;const eu=quemMandou(m),c=soCmd(t),A=Date.now();
  if(/^\/(aceit|recus)/.test(c)&&trocas().some(o=>o.g===g&&(mesmaPessoa(o.de,eu)?c.startsWith('/recus'):o.pra?mesmaPessoa(o.pra,eu):c.startsWith('/aceit')&&!!exemplar(eu.nome,o.quer).x)))return false;
- const k=g+'|'+String((m.author&&m.author.user)||eu.nome),u=(usos[k]||[]).filter(x=>A-x.ts<FREIO.MIN*60000);usos[k]=u;
+ const k=g+'|'+(RM.test(t)?'cmd|':'')+String((m.author&&m.author.user)||eu.nome),u=(usos[k]||[]).filter(x=>A-x.ts<FREIO.MIN*60000);usos[k]=u;
  if(u.length<FREIO.N){u.push({ts:A});return false;}
  if(!u.some(x=>x.aviso)){u[u.length-1].aviso=true;await W.__hidetag.responder(ch.id._serialized,x=>String(x.id.id)===String(m.id.id),CAB+`⏳ *${nomeVer(eu.nome)}*, vai com calma 😅 Espera uns minutinhos e manda de novo.`);}
  ev(g+': '+c+' ignorado, muitos comandos seguidos de '+eu.nome);return true;};
@@ -7326,6 +7328,23 @@ const tick=async()=>{
 // foi mandado durante uma caçada é respondido quando ela acaba. Respeita a pausa e a chave da Caça; no MALORI TCG não responde com leilão rodando;
 // o mesmo pedido repetido em menos de 1 min é ignorado.
 const KC='malori_caca_cmd_loja',RC=/^\/(rankpkm|topcaca|meuspkm|dex(\s+(completo|completa|tudo|todos))?)$/,RD=/^\/(dex|meuspkm)\s+\S/;let respondendo=false;const ultCmd={};
+// v4.04: /cmd no MALORI TCG, pra qualquer um. Aqui só entra comando que todo mundo pode usar; os do dono e de adm ficam só na lista do seu chat (N.textoCmds)
+const RM=/^\/(cmd|comandos)(\s|$)/;
+const cmdsGrupo=()=>['🤖 *Comandos que você pode usar aqui*','','🌿 *Pokémon*',
+ '• /dex · sua Pokédex, com tudo que você já teve (/dex completo mostra a lista inteira)',
+ '• /meuspkm · os Pokémon que você tem agora',
+ `• ${CFG.CMD_TOP2} · ranking da caça da semana`,
+ '• /trocar caterpie por pikachu · respondendo a mensagem da pessoa (sem responder ninguém, a troca fica aberta pra quem quiser)',
+ '• /aceito · /recuso · responde uma troca',
+ '• /evoluir caterpie · evolui gastando doces',
+ `• /nomear charizard Foguinho · dá ou muda o nome (apelido) de um Pokémon raro ou lendário na última forma, ${NOMEAR} doces`,
+ ...(loja().batalha?['','⚔️ *Batalha*',
+ '• /batalhar · respondendo a mensagem da pessoa, desafia ela',
+ '• /cancelar · cancela o seu desafio aberto',
+ '• /ginasio · link do ginásio do dia',
+ '• /topbatalha · ranking de batalha da semana']:[]),
+ ...(NU().parado('liga')?[]:['','🃏 *Cartas*','• /liga Charizard ex 125/197 pt · menor preço da carta na Liga Pokémon']),
+ '','Pra achar um: /cmd e o assunto (ex.: /cmd troca)'].join('\n');
 const soCmd=t=>t.split(/\s/)[0];
 const lerCmds=async()=>{const n=NU();if(respondendo||(C.on&&!C.esperando)||!dados()||n.pausado()||n.parado('caca'))return;
  const vistos=jget(KC)||[],de=Math.max(boot-180000,Date.now()-600000);
@@ -7333,9 +7352,11 @@ const lerCmds=async()=>{const n=NU();if(respondendo||(C.on&&!C.esperando)||!dado
   const m=ch.msgs.getModelsArray().find(m=>{if(!m.id||m.type!=='chat')return false;const id=String(m.id.id),t=norm(m.body).trim();
    // v3.98: o /resultado do seu chat vale até 3 h depois, mesmo se o script recarregou no meio (cada batalha só conta uma vez)
    if(m.t*1000<(!g&&m.id.fromMe&&/^\/resultado\s/.test(t)?Date.now()-180*60000:de))return false;if(!g&&m.id.fromMe&&RB.test(t))return !vistos.includes(id);
-   if(!(g&&(RC.test(t)||RG.test(t)||batPode(m,t)||(m.id.fromMe&&RD.test(t))))&&!(m.id.fromMe&&(g?[CFG.CMD_FORCAR,CFG.CMD_DAR,CFG.CMD_DOCE,CFG.CMD_DOCE+'s']:CMDS_DONO).includes(soCmd(t))))return false;if(C.on&&soCmd(t)==='/evoluir')return false;return !vistos.includes(id)&&!done.has(id)&&![...done].some(d=>d.includes(id));});
+   if(!(g&&(RC.test(t)||RG.test(t)||(g===LOJA&&RM.test(t))||batPode(m,t)||(m.id.fromMe&&RD.test(t))))&&!(m.id.fromMe&&(g?[CFG.CMD_FORCAR,CFG.CMD_DAR,CFG.CMD_DOCE,CFG.CMD_DOCE+'s']:CMDS_DONO).includes(soCmd(t))))return false;if(C.on&&soCmd(t)==='/evoluir')return false;return !vistos.includes(id)&&!done.has(id)&&![...done].some(d=>d.includes(id));});
   if(!m)continue;respondendo=true;try{vistos.push(String(m.id.id));jset(KC,vistos.slice(-200)); // marca antes: se falhar, não repete
-   const t=norm(m.body).trim();if(g&&(RG.test(t)||RB.test(t)||RC.test(t))&&await freio(m,ch,g,t))return;
+   const t=norm(m.body).trim();if(g&&(RG.test(t)||RB.test(t)||RC.test(t)||RM.test(t))&&await freio(m,ch,g,t))return;
+   if(g===LOJA&&RM.test(t)){const k=g+'|'+t;if(Date.now()-(ultCmd[k]||0)<60000)return;ultCmd[k]=Date.now();
+    await W.__hidetag.responder(ch.id._serialized,x=>String(x.id.id)===String(m.id.id),CAB+n.textoCmdsDe(m.body.trim().replace(/^\S+\s*/,''),cmdsGrupo(),true).replace(/^🤖 /,''));ev(g+': /cmd respondido');return;}
    if(g&&(RG.test(t)||RB.test(t))){await jogoCmd(m,ch,g,t);ev(g+': '+soCmd(t)+' respondido');return;}
    if(g&&!RC.test(t)&&RD.test(t)){const w=(m.mentionedJidList||[]).filter(Boolean)[0],c=w&&(W.require('WAWebCollections').Contact.get(w)||{}),x=dexDe(t.replace(/^\S+\s+/,'').replace(/@\S+/g,' '),w?jogador(nomeContato(c,w),c,w):null,soCmd(t)==='/meuspkm').replace(/\n\nManda [^\n]*📋$/,''); // v3.83: no grupo sai sem o convite pro completo, que só o dono pode pedir
     if(/^(Achei|Não achei|De quem|Faltou)/.test(x))await sendSelf('🤖 /dex: '+x);else await W.__hidetag.responder(ch.id._serialized,y=>String(y.id.id)===String(m.id.id),x.startsWith(CAB)?x:CAB+x);ev(g+': dex de outra pessoa respondida');return;}
