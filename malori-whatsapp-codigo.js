@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         malori TCG · WhatsApp (tudo num script só)
 // @namespace    malori-tcg
-// @version      4.12
+// @version      4.13
 // @description  Todos os scripts do WhatsApp da malori TCG num arquivo só: Núcleo (um por vez, /pausa, /status, /cmd), spoiler + Pix/envio + dados de envio, ajuste Pix/frete, lista de clientes, status na planilha, leilão automático, oferta do dia no grupo (19h), Caça Pokémon.
 // @match        https://web.whatsapp.com/*
 // @grant        GM_xmlhttpRequest
@@ -25,6 +25,7 @@
 // v2.76 (09/12/2026): abrir conversa — se a busca pelo nome inteiro não acha (emoji, "/" no nome, ex.: "🌊 Mar de Cartas/Grifo Geek", "VIT STORE TCG 💎🔥"), busca pelo pedaço de texto do nome e confere pelo título.
 // v2.75 (09/12/2026): atualização sem o Tampermonkey checar — o script instalado vira um carregador (v3.0) que puxa este arquivo (malori-whatsapp-codigo.js) por @require; com "Recursos externos → Intervalo de atualizações: Sempre" no Tampermonkey, a versão nova entra na próxima recarga.
 // v2.74 (09/12/2026): divulgação — no dia da live, a live passa na frente do leilão; VIT, PJ (2 posts/dia) e Biludo (até 5) recebem live E o outro tema no mesmo dia.
+// v4.13 (31/12/2026): /explica: explicação curta de cada assunto do jogo (/explica dex, /explica batalha...). Qualquer um usa, no grupo ou no privado da loja; no seu chat a resposta vem só pra você. /explica sozinho mostra os assuntos.
 // v4.12 (31/12/2026): CORREÇÃO: salvar o contato no WhatsApp usava o número digitado (com o 9 a mais) e não dizia qual era a conversa; em conta antiga, sem o 9, ou com o código novo do WhatsApp, o nome não aparecia. Agora usa o número e o código da própria conversa. Batalha: cada pessoa começa até 3 desafios por dia (de 1 a 10, no menu; você fica fora do limite). Pokédex online: o script publica no Firebase a Pokédex de cada um (nome que já sai no grupo, Pokémon, doces e ranking; sem telefone e sem IV) a cada mudança, e o /dex passa a mandar o link da pessoa. Só liga depois que as regras novas forem coladas no Firebase (menu > Pokémon no grupo > Pokédex online).
 // v4.11 (31/12/2026): resultado automático da batalha: o menu aberto não segura mais a leitura, e se o Tampermonkey não deixar o script ler (falta a permissão do firebaseio.com) você recebe um aviso no seu chat.
 // v4.10 (31/12/2026): CORREÇÃO: o cadastro (e ficha, venda, Pix) não reconhecia a conversa aberta de número não salvo ou sem foto (a inicial que aparece no lugar da foto entrava como nome). Agora compara também pelo telefone; se ainda assim não reconhecer, o menu diz o que viu no topo.
@@ -239,7 +240,7 @@ const __corpo=function(){
 
 const U=typeof unsafeWindow!=='undefined'?unsafeWindow:window;
 if(U.__maloriTudo)return;
-const TUDO=U.__maloriTudo={versao:((U.__maloriCarregador||{}).codigo)||'4.12',partes:{}};
+const TUDO=U.__maloriTudo={versao:((U.__maloriCarregador||{}).codigo)||'4.13',partes:{}};
 const KD_LIGADO=false; // v3.65: jogo /kdpkm desligado a pedido do Gabriel; true traz tudo de volta (jogo, menu, comandos e textos)
 const parte=(nome,fn)=>{try{fn();TUDO.partes[nome]='ok';}catch(e){TUDO.partes[nome]='ERRO: '+e;try{console.error('[malori] parte '+nome+' falhou',e);}catch(x){}}};
 // v2.13: nome que aparece no GRUPO = só o primeiro nome ("Bruna trubby 0770 Ramos" → "Bruna"; "~ João" → "João"; só número → reserva)
@@ -719,6 +720,7 @@ N.textoCmds=()=>['🤖 *Comandos dos scripts*','',
  '👥 *No grupo* (Trubby x Malori e MALORI TCG)',
  ...(KD_LIGADO?['• /kdpkm · Quem é esse Pokémon (só no Trubby x Malori)','• /resetpkm · zera o ranking dele (só vale se for você)']:[]),
  '• /cmd · no MALORI TCG, qualquer um manda e vê só os comandos que todo mundo pode usar (/cmd troca filtra)',
+ '• /explica dex · explica cada parte do jogo: captura, dex, doces, evoluir, troca, batalha... (/explica mostra os assuntos; qualquer um usa)',
  '• /rankpkm · ranking da caça da semana'+(KD_LIGADO?' e do Quem é esse Pokémon':' (/topcaca faz o mesmo)'),
  '• /dex · Pokédex de quem mandou: tudo que já teve (/dex completo = lista todos)',
  '• /meuspkm · os Pokémon que a pessoa tem agora',
@@ -6418,7 +6420,7 @@ quandoPronto(()=>parte('Atualização',()=>{
 const W=U,RAW='https://raw.githubusercontent.com/gabmaloristore-ops/malori-whatsapp/main/malori-whatsapp-codigo.js',K='malori_atualiza';
 // v2.90: a versão "rodando" vem do próprio cabeçalho (@version) que o carregador 4.0 leu; o número fixo abaixo é só reserva.
 // (10/12: a v2.89 subiu o @version mas esqueceu este número → achava que estava velha e recarregava sem parar.)
-let AQUI='4.12';{const cc=(U.__maloriCarregador||{}).codigo;if(cc&&cc!=='?')AQUI=cc;}
+let AQUI='4.13';{const cc=(U.__maloriCarregador||{}).codigo;if(cc&&cc!=='?')AQUI=cc;}
 const sleep=x=>new Promise(r=>setTimeout(r,x));
 const jg=()=>{try{return JSON.parse(localStorage[K]||'{}')}catch(e){return {}}},js=o=>{try{localStorage[K]=JSON.stringify(o)}catch(e){}};
 const num=v=>String(v||'0').split('.').map(x=>parseInt(x)||0),maior=(a,b)=>{const x=num(a),y=num(b);for(let i=0;i<Math.max(x.length,y.length);i++){if((x[i]||0)!==(y[i]||0))return (x[i]||0)>(y[i]||0);}return false;};
@@ -7117,9 +7119,9 @@ const batPode=(m,t)=>RB.test(t)&&(loja().batalha||m.id.fromMe||(/^\/resultado/.t
 // privado da loja: /resultado e /ginasio de quem mandou nos últimos 10 min
 const lerPV=async(vistos,de)=>{const C_=W.require('WAWebCollections'),self=NU().selfChat();
  for(const ch of C_.Chat.getModelsArray()){if(!ch||!ch.id||!ch.msgs||ch===self||!/^(c\.us|lid)$/.test(ch.id.server||'')||(ch.t&&ch.t*1000<de))continue;
-  const m=ch.msgs.getModelsArray().slice(-8).find(m=>m&&m.id&&!m.id.fromMe&&m.type==='chat'&&m.t*1000>=de&&!vistos.includes(String(m.id.id))&&/^\/(resultado|ginasio|topbatalha|entrar|cancelar)(\s|$)/.test(norm(m.body).trim())&&batPode(m,norm(m.body).trim()));if(!m)continue;
+  const m=ch.msgs.getModelsArray().slice(-8).find(m=>m&&m.id&&!m.id.fromMe&&m.type==='chat'&&m.t*1000>=de&&!vistos.includes(String(m.id.id))&&(RX.test(norm(m.body).trim())||/^\/(resultado|ginasio|topbatalha|entrar|cancelar)(\s|$)/.test(norm(m.body).trim())&&batPode(m,norm(m.body).trim())));if(!m)continue;
   vistos.push(String(m.id.id));jset(KC,vistos.slice(-200));const t=norm(m.body).trim(),k=C_.Contact.get(ch.id)||m.senderObj||{},eu=jogador(nomeContato(k,ch.id),k,ch.id),u=usos['pv|'+eu.nome]=(usos['pv|'+eu.nome]||[]).filter(x=>Date.now()-x<FREIO.MIN*60000);if(u.length>=FREIO.N*2){ev('privado: '+soCmd(t)+' ignorado, muitos seguidos de '+eu.nome);return true;}u.push(Date.now());
-  const r=eu.nome==='Alguém'?'Não consegui ver quem você é. Manda no grupo, por favor.':await batalhaCmd(m,ch,'',t,eu);if(r){const x=await W.__hidetag.mandar(ch,W.__hidetag.fim(CAB+r),{quotedMsg:m});if(!x||x.messageSendResult!=='OK')throw 'resposta no privado não confirmada';}ev('privado: '+soCmd(t)+' respondido pra '+eu.nome);return true;}
+  const r=eu.nome==='Alguém'?'Não consegui ver quem você é. Manda no grupo, por favor.':RX.test(t)?textoExplica(t.replace(/^\S+\s*/,'')):await batalhaCmd(m,ch,'',t,eu);if(r){const x=await W.__hidetag.mandar(ch,W.__hidetag.fim(CAB+r),{quotedMsg:m});if(!x||x.messageSendResult!=='OK')throw 'resposta no privado não confirmada';}ev('privado: '+soCmd(t)+' respondido pra '+eu.nome);return true;}
  return false;};
 // v4.08: resultado que a página deixou no Firebase. Vem com a chave da entrada (k), que só os dois jogadores têm. Aqui: {r:código,k:chave}
 const RES='https://malori-batalha-default-rtdb.firebaseio.com/b/malori-resultado.json',KR='malori_caca_res_vistos';
@@ -7408,6 +7410,26 @@ const tick=async()=>{
 const KC='malori_caca_cmd_loja',RC=/^\/(rankpkm|topcaca|meuspkm|dex(\s+(completo|completa|tudo|todos))?)$/,RD=/^\/(dex|meuspkm)\s+\S/;let respondendo=false;const ultCmd={};
 // v4.04: /cmd no MALORI TCG, pra qualquer um. Aqui só entra comando que todo mundo pode usar; os do dono e de adm ficam só na lista do seu chat (N.textoCmds)
 const RM=/^\/(cmd|comandos)(\s|$)/;
+// v4.13: /explica assunto. Os números saem da configuração, pra explicação não ficar velha. Aqui não se fala de IV (decisão do dono)
+const RX=/^\/(explica|explicar|explicacao)(\s|$)/;
+const EXPLICA=()=>{const o=loja(),P=CFG.PTS,G=GANHA,on=dexStatus().ok,T=CFG.CMD_TOP2,L=[];const add=(k,ic,tit,pal,txt)=>L.push({k,ic,tit,pal:[k,...pal],txt:txt.filter(x=>x!=null).join('\n')});
+ add('captura','🌿','COMO CAPTURAR',['capturar','caca','cacar','caçada','spawn','pegar','pokemon','pkm','aparecer','jogo','jogar'],['Quando aparecer um Pokémon selvagem no grupo, manda o *nome dele* antes que ele fuja.',o.auto?`Eles aparecem todo dia, das ${LJ.DE}h às ${LJ.ATE}h.`:null,o.sorteio?`🎲 Nos primeiros ${CFG.SORTEIO_SEG} segundos, quem acertar até ${CFG.SORTEIO_JUNTO}s depois do primeiro entra num sorteio com ele. O primeiro tem mais chance.`:'O primeiro que acertar leva.',o.dica?'💡 Se alguém tentou e ninguém acertou, sai uma dica no meio do tempo.':null,'Capturou? Ele vai pra sua Pokédex e você ganha pontos e doces.']);
+ add('dex','📘','POKÉDEX',['pokedex','meuspkm','colecao','lista','site','pagina','link'],['A Pokédex guarda *tudo que você já teve*, mesmo o que evoluiu ou foi trocado.','','• */dex* mostra o resumo da sua','• */dex completo* mostra a lista inteira','• */meuspkm* mostra só os que estão com você agora',on?`\n📱 Na página dá pra ver os desenhos, o que falta, quem tem cada Pokémon e a Pokédex de todo mundo. O seu link vem no */dex*, ou abre e escolhe o seu nome:\n${DEXO.URL}`:null]);
+ add('doces','🍬','DOCES',['doce','bala','ganhar'],['*Como ganhar*',`• Capturando: ${G.comum} (comum), ${G.incomum} (incomum), ${G.raro} (raro) ou ${G.lendario} (lendário)`,o.batalha?`• Batalhando: ${BAT.GANHA} pra quem vence e ${BAT.PERDE} pra quem perde, nas ${BAT.DIA} primeiras do dia e uma vez por dia contra a mesma pessoa`:null,o.batalha?`• Vencendo o ginásio do dia: ${BAT.GIN}`:null,'','*Pra que serve*',`• */evoluir*: ${CUSTO.comum} a ${CUSTO.lendario} doces`,`• */nomear*: ${NOMEAR} doces`,'','O seu total aparece no */dex*.']);
+ add('evoluir','♻️','EVOLUIR',['evolucao','evolui','evolucoes'],['Manda */evoluir caterpie*. Gasta doces, e o Pokémon vira a próxima forma.','',`Custa ${CUSTO.comum} doces se ele é comum, ${CUSTO.incomum} se é incomum e ${CUSTO.lendario} se é lendário.`,'Se ele tem mais de uma evolução, escolhe assim: */evoluir eevee vaporeon*. Sem escolher, é sorteado.','O shiny continua shiny. O antigo fica registrado na Pokédex.','','Manda só */evoluir* pra ver quais já dá.']);
+ add('troca','🔁','TROCAS',['trocar','trocas','aceito','recuso'],['Responde uma mensagem da pessoa com */trocar caterpie por pikachu*: primeiro o que você *dá*, depois o que você *quer*.','','A pessoa responde */aceito* ou */recuso*. Sem responder ninguém, a troca fica aberta pra quem tiver.','O Pokémon trocado continua registrado na sua Pokédex.',on?'Pra saber quem tem o que falta, abre a página do */dex* e toca no Pokémon.':null]);
+ add('nomear','🏷️','DAR NOME',['nome','apelido','nomes'],[`Manda */nomear charizard Foguinho*. Custa ${NOMEAR} doces.`,'Vale pra raro ou lendário que já está na última forma. Dá pra mudar depois, pagando de novo.']);
+ add('raridade','💎','RARIDADES E PONTOS',['raro','comum','incomum','lendario','pontos','ponto','raridades'],[`⚪ *Comum*: primeira forma de quem evolui · ${P.comum} pt`,`🟢 *Incomum*: forma do meio, bebê ou quem não evolui · ${P.incomum} pts`,`🔵 *Raro*: última forma · ${P.raro} pts`,`🟣 *Lendário*: lendários e míticos · ${P.lendario} pts`,'','✨ Shiny vale o triplo dos pontos.']);
+ add('shiny','✨','SHINY',['brilhante','cor'],['É um Pokémon com a cor diferente, bem mais difícil de aparecer. Pode sair em qualquer captura.','Vale o triplo dos pontos e continua shiny quando evolui.']);
+ add('ranking','🏆','RANKING',['rank','rankpkm','topcaca','campeao','semana','podio','premio'],[`Manda *${T}* pra ver quem fez mais pontos na semana. Conta a captura; troca e evolução não dão ponto.`,'Zera toda segunda, à meia-noite.',o.campeao?'👑 Na segunda sai o pódio, e o campeão da semana ganha um Pokémon raro.':null]);
+ if(o.gens.length<9)add('geracoes','🗺️','GERAÇÕES',['geracao','gen','gens','kanto','regiao'],[`Agora estão liberadas: *${o.gens.map(g=>GENS[g-1][0]).join(', ')}* (${liberados().length} Pokémon).`,'As outras vão abrindo com o tempo. Quem já tem um Pokémon de outra geração continua com ele.']);
+ if(o.batalha){add('batalha','⚔️','BATALHA',['batalhar','batalhas','lutar','luta','desafio','desafiar','pvp','entrar','cancelar','resultado','plateia','assistir'],['1. Responde a mensagem de alguém com */batalhar*. Os dois precisam ter pelo menos 3 Pokémon diferentes.','2. Os dois abrem o link, tocam em *Vou batalhar* e enviam a mensagem pronta pra loja.','3. Cada um abre a entrada que recebe no privado e escolhe 3 Pokémon.','4. Vence quem derrubar os 3 do outro. O resultado sai sozinho no grupo.','','👀 Quem não está lutando abre o mesmo link pra assistir.',`⏳ ${o.simul===1?'É uma batalha':'São até '+o.simul+' batalhas'} por vez, e cada pessoa começa até ${o.bdia} por dia. */cancelar* desiste do seu desafio.`,'🥇 */topbatalha* mostra o ranking da semana.']);
+  add('ginasio','🏟️','GINÁSIO',['ginasios','lider','gym'],['Todo dia tem um líder diferente, e você enfrenta ele com os seus Pokémon.','Manda */ginasio* no privado da loja que chega o seu link. Precisa ter pelo menos 3 Pokémon diferentes.',`Vencendo, você ganha ${BAT.GIN} doce por dia.`,'Dá pra tentar de novo quantas vezes quiser no dia.']);}
+ return L;};
+const textoExplica=q=>{const L=EXPLICA(),p=norm(q).split(/[^a-z0-9]+/).filter(x=>x&&!/^(o|a|os|as|um|uma|de|do|da|dos|das|pra|para|por|no|na|em|e|que|qual|como|funciona|funcionam|faz|fazer|sobre|eh|cmd|comando|dar|ver)$/.test(x)),lis=()=>L.map(x=>`${x.ic} /explica ${x.k}`).join('\n');
+ if(!p.length)return `📚 *O QUE VOCÊ QUER SABER?*\n\n${lis()}`;
+ const n=x=>Math.max(...p.map(w=>x.pal.some(y=>norm(y)===w)?3:w.length>3&&x.pal.some(y=>norm(y).startsWith(w)||w.startsWith(norm(y))&&y.length>3)?2:0)),m=L.map(x=>[n(x),x]).sort((a,b)=>b[0]-a[0])[0];
+ return m[0]?`${m[1].ic} *${m[1].tit}*\n\n${m[1].txt}`:`Não achei esse assunto. Tenta um destes:\n\n${lis()}`;};
 const cmdsGrupo=()=>['🤖 *Comandos que você pode usar aqui*','','🌿 *Pokémon*',
  '• /dex · sua Pokédex, com tudo que você já teve (/dex completo mostra a lista inteira)',
  '• /meuspkm · os Pokémon que você tem agora',
@@ -7422,17 +7444,18 @@ const cmdsGrupo=()=>['🤖 *Comandos que você pode usar aqui*','','🌿 *Pokém
  '• /ginasio · link do ginásio do dia (no privado da loja)',
  '• /topbatalha · ranking de batalha da semana']:[]),
  ...(NU().parado('liga')?[]:['','🃏 *Cartas*','• /liga Charizard ex 125/197 pt · menor preço da carta na Liga Pokémon']),
- '','Pra achar um: /cmd e o assunto (ex.: /cmd troca)'].join('\n');
+ '','📚 *Ajuda*','• /explica dex · explica como funciona cada coisa (/explica mostra os assuntos)','','Pra achar um: /cmd e o assunto (ex.: /cmd troca)'].join('\n');
 const soCmd=t=>t.split(/\s/)[0];
 const lerCmds=async()=>{const n=NU();if(respondendo||(C.on&&!C.esperando)||!dados()||n.pausado()||n.parado('caca'))return;
  const vistos=jget(KC)||[],de=Math.max(boot-180000,Date.now()-600000);
  for(const g of [null,LOJA,TRUBBY]){if(g===LOJA&&n.leilaoRodando())continue;const ch=g?n.chatPor(g):n.selfChat();if(!ch||!ch.msgs)continue;
   const m=ch.msgs.getModelsArray().find(m=>{if(!m.id||m.type!=='chat')return false;const id=String(m.id.id),t=norm(m.body).trim();
    // v3.98: o /resultado do seu chat vale até 3 h depois, mesmo se o script recarregou no meio (cada batalha só conta uma vez)
-   if(m.t*1000<(!g&&m.id.fromMe&&/^\/resultado\s/.test(t)?Date.now()-180*60000:de))return false;if(!g&&m.id.fromMe&&RB.test(t))return !vistos.includes(id);
-   if(!(g&&(RC.test(t)||RG.test(t)||(g===LOJA&&RM.test(t))||batPode(m,t)||(m.id.fromMe&&RD.test(t))))&&!(m.id.fromMe&&(g?[CFG.CMD_FORCAR,CFG.CMD_DAR,CFG.CMD_DOCE,CFG.CMD_DOCE+'s']:CMDS_DONO).includes(soCmd(t))))return false;if(C.on&&soCmd(t)==='/evoluir')return false;return !vistos.includes(id)&&!done.has(id)&&![...done].some(d=>d.includes(id));});
+   if(m.t*1000<(!g&&m.id.fromMe&&/^\/resultado\s/.test(t)?Date.now()-180*60000:de))return false;if(!g&&m.id.fromMe&&(RB.test(t)||RX.test(t)))return !vistos.includes(id);
+   if(!(g&&(RC.test(t)||RG.test(t)||(g===LOJA&&RM.test(t))||RX.test(t)||batPode(m,t)||(m.id.fromMe&&RD.test(t))))&&!(m.id.fromMe&&(g?[CFG.CMD_FORCAR,CFG.CMD_DAR,CFG.CMD_DOCE,CFG.CMD_DOCE+'s']:CMDS_DONO).includes(soCmd(t))))return false;if(C.on&&soCmd(t)==='/evoluir')return false;return !vistos.includes(id)&&!done.has(id)&&![...done].some(d=>d.includes(id));});
   if(!m)continue;respondendo=true;try{vistos.push(String(m.id.id));jset(KC,vistos.slice(-200)); // marca antes: se falhar, não repete
-   const t=norm(m.body).trim();if(g&&(RG.test(t)||RB.test(t)||RC.test(t)||RM.test(t))&&await freio(m,ch,g,t))return;
+   const t=norm(m.body).trim();if(g&&(RG.test(t)||RB.test(t)||RC.test(t)||RM.test(t)||RX.test(t))&&await freio(m,ch,g,t))return;
+   if(RX.test(t)){const r=textoExplica(t.replace(/^\S+\s*/,''));if(!g){await sendSelf('🤖 '+r);return;}const k=g+'|'+t;if(Date.now()-(ultCmd[k]||0)<60000)return;ultCmd[k]=Date.now();await W.__hidetag.responder(ch.id._serialized,x=>String(x.id.id)===String(m.id.id),CAB+r);ev(g+': /explica respondido');return;}
    if(g===LOJA&&RM.test(t)){const k=g+'|'+t;if(Date.now()-(ultCmd[k]||0)<60000)return;ultCmd[k]=Date.now();
     await W.__hidetag.responder(ch.id._serialized,x=>String(x.id.id)===String(m.id.id),CAB+n.textoCmdsDe(m.body.trim().replace(/^\S+\s*/,''),cmdsGrupo(),true).replace(/^🤖 /,''));ev(g+': /cmd respondido');return;}
    if(g&&(RG.test(t)||RB.test(t))){await jogoCmd(m,ch,g,t);ev(g+': '+soCmd(t)+' respondido');return;}
