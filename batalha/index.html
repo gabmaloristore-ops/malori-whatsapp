@@ -20,6 +20,8 @@ button:focus-visible{outline:3px solid #ffcf3f;outline-offset:2px}
 .tela{position:relative;overflow:hidden;background:#0c1522;border:5px solid #1a2334;border-radius:8px}
 #cima{flex:none;width:100%;aspect-ratio:4/3;max-height:52%;container-type:size}
 #baixo{flex:1;min-height:0}
+#ot{flex:none;height:28px;margin:-1px 0 5px;padding:0 10px;display:flex;align-items:center;gap:8px;border-radius:8px;background:#1a2334;color:#fff;font-size:18px;line-height:1}#ot[hidden]{display:none}#ot::before{content:'';flex:none;width:11px;height:11px;border-radius:50%;background:var(--c);border:2px solid #fff}#ot span{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}#ot.ja{background:#ffe36b;color:#1d2636}#otp{display:block;margin-top:6px;font-size:18px;opacity:.9}
+.b.cha{background:#ffd95c;color:#1d2636;animation:cha 1s ease-in-out infinite alternate}@keyframes cha{to{background:#fff}}@media(prefers-reduced-motion:reduce){.b.cha{animation:none}}
 canvas{display:block;width:100%;height:100%;image-rendering:pixelated;object-fit:fill}
 /* caixas de vida */
 .vida{position:absolute;width:47%;padding:4px 8px 6px;background:#f7f3df;border:2px solid #39465c;box-shadow:0 3px 0 #0004;opacity:0;transition:opacity .25s}
@@ -93,7 +95,7 @@ canvas{display:block;width:100%;height:100%;image-rendering:pixelated;object-fit
 .tr>span{flex:1}.tr:disabled{opacity:.5;cursor:default}
 pre{margin:0;padding:10px;background:#e4f7d8;color:#1d2636;border-radius:4px 12px 12px 12px;font:inherit;font-size:19px;white-space:pre-wrap;user-select:text}
 #esp{position:relative;margin:auto!important;text-align:center;font-size:20px;padding:4px 12px;border-radius:6px;background:#1c3557}
-@media(min-aspect-ratio:1/1){#ds{max-width:none;display:grid;grid-template:'d d' 26px 'c b' minmax(0,1fr)/minmax(0,1.15fr) minmax(0,1fr);gap:0 10px}#dobra{grid-area:d}#cima{grid-area:c;max-height:100%;align-self:center}#baixo{grid-area:b}}
+@media(min-aspect-ratio:1/1){#ds{max-width:none;display:grid;grid-template:'d d' 26px 'o o' auto 'c b' minmax(0,1fr)/minmax(0,1.15fr) minmax(0,1fr);gap:0 10px}#dobra{grid-area:d}#ot{grid-area:o}#cima{grid-area:c;max-height:100%;align-self:center}#baixo{grid-area:b}}
 </style>
 </head>
 <body>
@@ -105,6 +107,7 @@ pre{margin:0;padding:10px;background:#e4f7d8;color:#1d2636;border-radius:4px 12p
   <div id="fala" role="status">Escolha 3 Pokémon pra batalhar.</div>
  </div>
  <div id="dobra"><button id="vz">Rápido: não</button><span id="cl"></span><button id="som">Som: ligado</button></div>
+ <div id="ot" role="status" hidden><span></span></div>
  <div class="tela" id="baixo"><div id="pn"></div></div>
 </div>
 <script src="peerjs.min.js"></script>
@@ -208,12 +211,14 @@ const tipos=t=>`<span class="tp">${t.map(x=>`<em style="${cor(x)}">${NT[x]}</em>
 
 // ===== som (Web Audio, tudo original) =====
 let mudo=guarda('bt_mudo')==='1',ac=null,vm=null,mus=0;
-const liga=()=>{if(!ac)try{ac=new(window.AudioContext||window.webkitAudioContext)();vm=ac.createGain();vm.gain.value=mudo?0:1;vm.connect(ac.destination);}catch(e){return;}
+const liga=ev=>{if(!ac)try{ac=new(window.AudioContext||window.webkitAudioContext)();vm=ac.createGain();vm.gain.value=mudo?0:1;vm.connect(ac.destination);}catch(e){return;}
  // iPhone: a chave de silencioso cala o som de páginas, a não ser que a página avise que é mídia
  try{if(navigator.audioSession)navigator.audioSession.type=mudo?'auto':'playback';else if(!mudo&&navigator.maxTouchPoints>1&&/iPhone|iPad|Macintosh/.test(navigator.userAgent)){if(!liga.a){const n=800,b=new Uint8Array(44+n).fill(128),d=new DataView(b.buffer),w=(o,t)=>[...t].forEach((c,i)=>{b[o+i]=c.charCodeAt(0);});w(0,'RIFF');d.setUint32(4,36+n,true);w(8,'WAVEfmt ');d.setUint32(16,16,true);d.setUint16(20,1,true);d.setUint16(22,1,true);d.setUint32(24,8000,true);d.setUint32(28,8000,true);d.setUint16(32,1,true);d.setUint16(34,8,true);w(36,'data');d.setUint32(40,n,true);liga.a=new Audio(URL.createObjectURL(new Blob([b],{type:'audio/wav'})));liga.a.loop=true;}if(liga.a.paused)liga.a.play().catch(()=>{});}else if(mudo)liga.a?.pause();}catch(e){}
+ // depois de sair e voltar, o iPhone às vezes diz que toca mas está mudo: no primeiro toque começa um som novo
+ if(liga.v&&ev&&ev.type!=='pointerdown'){liga.v=0;liga.t=0;try{ac.close();}catch(e){}ac=null;return liga(ev);}
  if(ac.state==='running'){liga.t=0;return;}
  // voltou do WhatsApp ou de uma ligação e o som não acordou mesmo tocando na tela: começa outro
- if(liga.t&&Date.now()-liga.t>1500){liga.t=0;try{ac.close();}catch(e){}ac=null;return liga();}
+ if(liga.t&&Date.now()-liga.t>1500){liga.t=0;try{ac.close();}catch(e){}ac=null;return liga(ev);}
  liga.t=liga.t||Date.now();ac.resume().catch(()=>{});};
 const nota_=(f,t,d,tipo='square',v=.05,f2)=>{if(!ac)return;const o=ac.createOscillator(),g=ac.createGain();o.type=tipo;o.frequency.setValueAtTime(f,t);if(f2)o.frequency.exponentialRampToValueAtTime(f2,t+d);g.gain.setValueAtTime(v,t);g.gain.exponentialRampToValueAtTime(.0008,t+d);o.connect(g).connect(vm);o.start(t);o.stop(t+d);};
 const chiado=(d,v=.12,fq=1200)=>{if(!ac)return;const b=ac.createBuffer(1,ac.sampleRate*d,ac.sampleRate),x=b.getChannelData(0);for(let i=0;i<x.length;i++)x[i]=(Math.random()*2-1)*(1-i/x.length);const s=ac.createBufferSource(),f=ac.createBiquadFilter(),g=ac.createGain();f.type='lowpass';f.frequency.value=fq;g.gain.value=v;s.buffer=b;s.connect(f).connect(g).connect(vm);s.start();};
@@ -244,7 +249,7 @@ const ARP=['','0121012301210123','0.1.2.3.2.1.2.1.','0...1...2...1...'];
 // cada faixa vira uma lista de compassos prontos: o que toca em cada um dos 16 passos
 const pronta=f=>f.k||(f.k=f.o.map(i=>{const p=f.p[i],cs=p.c.split(' '),ms=p.m.split('|'),ds=p.d.split('|');return cs.map((c,j)=>{const a=ACO(c),mel=Array(16).fill(0);let s=0;for(const n of ms[j].split(' ')){const [t,d]=n.split('.');mel[s]=t==='-'?0:[midi(t),+d];s+=+d;}return {p,a,mel,d:j===cs.length-1&&p.f?p.f:ds[j%ds.length],um:j===0};});}));
 const OND={};let bus=null,eco=null,trem=null,rui=null;
-const montaSom=()=>{if(bus&&bus.context===ac)return;bus=ac.createGain();bus.gain.value=.55;const c=ac.createDynamicsCompressor();c.threshold.value=-16;c.ratio.value=4;bus.connect(c).connect(vm);
+const montaSom=()=>{if(bus&&bus.context===ac)return;prox=0;/* som novo, relógio novo: sem isto a música só voltava depois do tempo já tocado */bus=ac.createGain();bus.gain.value=.55;const c=ac.createDynamicsCompressor();c.threshold.value=-16;c.ratio.value=4;bus.connect(c).connect(vm);
  eco=ac.createDelay(1);eco.delayTime.value=.26;const r=ac.createGain(),w=ac.createGain();r.gain.value=.3;w.gain.value=.28;eco.connect(r).connect(eco);eco.connect(w).connect(bus);
  const l=ac.createOscillator();l.frequency.value=5.6;trem=ac.createGain();trem.gain.value=14;l.connect(trem);l.start();
  for(const [n,d] of [['p4',.25],['p8',.125]]){const N=24,re=new Float32Array(N),im=new Float32Array(N);for(let i=1;i<N;i++)im[i]=2/(i*Math.PI)*Math.sin(Math.PI*i*d);OND[n]=ac.createPeriodicWave(re,im);}
@@ -269,11 +274,12 @@ setInterval(()=>{if(!ac||mudo||document.hidden||ac.state!=='running')return;mont
  if(q!==tk||passo<0){const era=tk;tk=q;comp=passo=0;tenso=0;prox=T()+(S.tela==='fim'?1.9:era?.25:.1);}
  const f=MUS[tk],ks=pronta(f);if(prox<T())prox=T()+.05;
  while(prox<T()+.35){if(!passo)tenso=f.ab&&ultimo()?1:0;const l=ks.flat(),k=l[comp]||l[0],st=15/f.v/(tenso?1.07:1);eco.delayTime.value=Math.min(.9,st*3);tocaPasso(k,passo,prox,st,tenso?2:0,1);prox+=st;if(++passo>15){passo=0;if(++comp>=l.length)comp=ks.slice(0,f.l).flat().length;}}},100);
-const rotSom=()=>{$('som').textContent=mudo?'Som: desligado':'Som: ligado';};rotSom();
-$('som').onclick=()=>{mudo=!mudo;guarda('bt_mudo',mudo?'1':'0');liga();if(vm)vm.gain.value=mudo?0:1;rotSom();};
+const rotSom=()=>{const t=mudo?'Som: desligado':ac&&ac.state!=='running'?'Toque pra ouvir':'Som: ligado',e=$('som');if(e.textContent!==t)e.textContent=t;};rotSom();setInterval(rotSom,700);
+$('som').onclick=()=>{if(!mudo&&ac&&ac.state!=='running'){liga();return;}mudo=!mudo;guarda('bt_mudo',mudo?'1':'0');liga();if(vm)vm.gain.value=mudo?0:1;rotSom();};
 // no celular o navegador só libera o som quando o dedo solta
 for(const e of ['pointerup','touchend','click','keydown'])addEventListener(e,liga,{passive:true,capture:true});
-addEventListener('visibilitychange',()=>{if(document.hidden)liga.a?.pause();});
+addEventListener('visibilitychange',()=>{if(document.hidden){liga.a?.pause();return;}if(ac){liga.v=1;liga.t=0;liga();}});
+addEventListener('pageshow',e=>{if(e.persisted&&ac)liga.v=1;});
 addEventListener('pointerdown',()=>{liga();ritmo=.4;},{passive:true});addEventListener('pointerup',()=>{ritmo=base;},{passive:true});addEventListener('pointercancel',()=>{ritmo=base;},{passive:true});
 let base=guarda('bt_rapido')==='1'?.5:1,ritmo=base; // segurar o dedo na tela acelera o texto; o botão deixa sempre rápido
 const rotVz=()=>{$('vz').textContent=base<1?'Rápido: sim':'Rápido: não';};rotVz();
@@ -468,7 +474,7 @@ const botCopia='<button class="b cop" id="cop">Copiar resultado</button><pre hid
 const confete=()=>{if(CALMO)return;const c=['#ffe36b','#ff6b5e','#6cc0ff','#8df0a0','#ff9ad0','#fff'],t0=performance.now();for(let i=0;i<90;i++){const X=rnd(256),d=rnd(40)-20,w=2+rnd(3),v=rnd(1300);part.push({t0:t0+v,ms:1900,f:q=>{x.fillStyle=c[i%6];x.fillRect(X+d*q+Math.sin(q*9+i)*5|0,q*205-8|0,w,Math.abs(Math.sin(q*14+i))*4+1|0);}});}};
 const fimPvp=()=>{if(GRP)return fimGrp();const g=S.ganhou?'e':'o',p=g==='e'?'o':'e',v=S[g],b=v.slice().sort((a,b)=>(S.ko[g][b.id]||0)-(S.ko[g][a.id]||0)||(S.dn[g][b.id]||0)-(S.dn[g][a.id]||0))[0],kn=S.ko[g][b.id]||0,W=S.W||[0,0];
  const txt=S.des?`⚔️ Batalha encerrada!\n🏆 ${de(g)} venceu, ${de(p)} desistiu no turno ${S.n+1}.`:`⚔️ Batalha encerrada!\n🏆 ${de(g)} venceu ${de(p)} com ${v.filter(m=>m.hp>0).length} de pé, em ${S.n} turnos.\n⭐ Destaque: ${b.n}${kn?` (${kn} ${kn===1?'nocaute':'nocautes'})`:''}`;
- pn.style.setProperty('--lado',S.L[g].c);pn.innerHTML=`<h1>${seguro(de(g))} venceu!</h1><p class="plc"><b style="background:${LADO[0][0]}">${seguro(NOME[0])} ${W[0]}</b><b style="background:${LADO[1][0]}">${W[1]} ${seguro(NOME[1])}</b></p><div class="lin"><button class="b v" id="rv">${S.rapida?'Sortear de novo':'Revanche'}</button><button class="b" id="tm">Trocar times</button><button class="b" id="ini">Início</button></div>${placar()}${botCopia}`;ligaCopia(txt);if(NET){lig('#rv',()=>pronto());lig('#tm',()=>time());lig('#ini',sai);return;}lig('#rv',()=>{if(S.rapida)sorteiaDois();comecaPvp();});lig('#tm',()=>{S.J=null;time();});lig('#ini',casa);};
+ pn.style.setProperty('--lado',S.L[g].c);pn.innerHTML=`<h1>${seguro(de(g))} venceu!</h1><p class="plc"><b style="background:${LADO[0][0]}">${seguro(NOME[0])} ${W[0]}</b><b style="background:${LADO[1][0]}">${W[1]} ${seguro(NOME[1])}</b></p><div class="lin"><button class="b v" id="rv">${S.rapida?'Sortear de novo':'Revanche'}</button><button class="b" id="tm">Trocar times</button><button class="b" id="ini">Início</button></div>${placar()}${botCopia}`;ligaCopia(txt);if(NET){lig('#rv',()=>{NET.rv=1;pronto();});lig('#tm',()=>time());lig('#ini',sai);return;}lig('#rv',()=>{if(S.rapida)sorteiaDois();comecaPvp();});lig('#tm',()=>{S.J=null;time();});lig('#ini',casa);};
 
 // ===== online: cada um no seu celular =====
 // Os dois celulares falam direto um com o outro (PeerJS). Só as escolhas viajam; cada um roda a mesma luta com a mesma semente.
@@ -480,18 +486,18 @@ const envia=(o)=>{const m={...o,q:++NET.env};NET.log.push(m);if(NET.log.length>4
 const manda1=m=>{try{if(NET.c?.open)NET.c.send(m);}catch(e){}};
 const recebe=t=>new Promise(ok=>{const i=NET.fila.findIndex(m=>m.t===t||m.t==='des');if(i>=0)return ok(NET.fila.splice(i,1)[0]);NET.esp={t,ok};});
 const chegou=m=>{if(!NET||!m||typeof m!=='object')return;NET.vivo=Date.now();aviso('');
- if(m.t==='pi')return;
+ if(m.t==='pi'){NET.ost=m.st;return ot();}
  if(m.t==='em')return torce(m.e,m.i);if(m.t==='np')return publico(m.n);if(m.t==='tc')return torcida(m.v);
  if(m.t==='oi'){if(m.sid){if(NET.osid&&NET.osid!==m.sid)recomeca();NET.osid=m.sid;}for(const x of NET.log)if(x.q>m.v)manda1(x);return;}
  if(!(m.q>NET.rec))return;NET.rec=m.q;
  if(m.t==='des'&&m.s){NET.saiu=true;if(['fim','time'].includes(S.tela)||!S.L)return foi();}
  if(m.t==='nome'){if(!GRP)NOME[1-NET.i]=limpo(m.n,LADO[1-NET.i][1]);if(!NET.juntos){NET.juntos=true;sitPl();FX.cura();time();$('fala').textContent=`${NOME[1-NET.i]} chegou! Monte seu time.`;}return;}
- if(m.t==='time'){const sel=(Array.isArray(m.sel)?m.sel:[]).filter((x,i,l)=>(GRP?GRP.j[1-NET.i].p.has(x):POR(x))&&l.indexOf(x)===i).slice(0,3);if(sel.length<3)return;if(!GRP)NOME[1-NET.i]=limpo(m.n,LADO[1-NET.i][1]);NET.J[1-NET.i]={sel,it:ITEM[m.it]?m.it:'fruta'};sitPl();return vamos();}
+ if(m.t==='time'){const sel=(Array.isArray(m.sel)?m.sel:[]).filter((x,i,l)=>(GRP?GRP.j[1-NET.i].p.has(x):POR(x))&&l.indexOf(x)===i).slice(0,3);if(sel.length<3)return;if(!GRP)NOME[1-NET.i]=limpo(m.n,LADO[1-NET.i][1]);NET.J[1-NET.i]={sel,it:ITEM[m.it]?m.it:'fruta'};NET.orv=!!m.rv;if(!NET.J[NET.i])FX.cura();sitPl();ot();return vamos();}
  if(m.t==='ini')return larga(m);
  if(NET.esp&&(m.t===NET.esp.t||m.t==='des')){const e=NET.esp;NET.esp=null;return e.ok(m);}NET.fila.push(m);};
 const aviso=(t,sair)=>{const e=$('net');if(e.dataset.t===t)return;e.dataset.t=t;e.hidden=!t;e.innerHTML=t?`<span>${seguro(t)}</span>${sair?'<button class="b">Sair</button>':''}`:'';const b=e.querySelector('button');if(b)b.onclick=sai;};
 const foi=()=>aviso(`${NOME[1-NET.i]} saiu da sala.`,true);
-const liga1=c=>{if(NET.c&&NET.c!==c)try{NET.c.close();}catch(e){}NET.c=c;const abre=()=>{NET.vivo=Date.now();c.send({t:'oi',v:NET.rec,sid:NET.sid});if(NET.pub.length)c.send({t:'np',n:NET.pub.length});aviso('');if(!NET.juntos&&!NET.disse){NET.disse=true;envia({t:'nome',n:NOME[NET.i]});}};c.on('data',chegou);c.on('open',abre);if(c.open)abre();};
+const liga1=c=>{if(NET.c&&NET.c!==c)try{NET.c.close();}catch(e){}NET.c=c;const abre=()=>{NET.vivo=Date.now();NET.mst='';c.send({t:'oi',v:NET.rec,sid:NET.sid});if(NET.pub.length)c.send({t:'np',n:NET.pub.length});aviso('');if(!NET.juntos&&!NET.disse){NET.disse=true;envia({t:'nome',n:NOME[NET.i]});}};c.on('data',chegou);c.on('open',abre);if(c.open)abre();};
 const novoPeer=(id,pronta)=>{const p=id?new Peer(id,window.__peer||{}):new Peer(window.__peer||{});p.on('open',pronta);p.on('disconnected',()=>{setTimeout(()=>{if(NET?.p===p&&!p.destroyed)try{p.reconnect();}catch(e){}},1500);});p.on('error',e=>{if(NET?.p!==p)return;
   if(e.type==='unavailable-id'&&GRP&&!NET.pl){if(!NET.juntos)aviso(`Se ${NOME[NET.i]} já está com a batalha aberta em outro lugar, feche lá.`,true);return setTimeout(refaz,4000);}
   if(e.type==='unavailable-id'&&NET.liv&&!NET.juntos)return abreLivre(1,NET.cod);
@@ -521,10 +527,22 @@ const salaDoLink=()=>(location.hash.match(/^#(?:sala|livre)=([A-Z0-9]{4,8})$/i)|
 const livreLk=()=>/^#livre=/i.test(location.hash);
 const abreLivre=(i,cod)=>{const o=NET;nova(i,cod);NET.liv=1;if(o)try{o.p?.destroy();}catch(e){}if(i){const N=NET;setTimeout(()=>{if(NET===N&&!N.c?.open&&!N.juntos)abreLivre(0,cod);},9000);}};
 const sai=()=>{const n=NET,g=GRP;if(!n)return casa();if(n.juntos&&n.c?.open)envia({t:'des',s:1});NET=null;pega=null;semente=0;clearTimeout(relogio);aviso('');setTimeout(()=>{try{n.p?.destroy();n.p2?.destroy();}catch(e){}},400);publico(0);torcida();if(g){S.J=null;return abreGrp(g);}history.replaceState(null,'',location.pathname);S.J=null;casa();};
-const pronto=()=>{if(NET.saiu)return foi();NET.J[NET.i]={sel:(NET.sel||S.J[NET.i].sel).slice(),it:NET.it||'fruta'};envia({t:'time',...NET.J[NET.i],n:NOME[NET.i]});sitPl();ficha(0);A.e.m=null;espN('monta o time');vamos();};
+const pronto=()=>{if(NET.saiu)return foi();NET.J[NET.i]={sel:(NET.sel||S.J[NET.i].sel).slice(),it:NET.it||'fruta'};envia({t:'time',...NET.J[NET.i],n:NOME[NET.i],rv:NET.rv?1:0});sitPl();ficha(0);A.e.m=null;espN('');pn.innerHTML=`<p id="esp">${NET.rv?'Você pediu revanche!':'Seu time está pronto!'}<span id="otp"></span></p>`;ot();vamos();};
+// o que o outro está fazendo agora. Cada um conta o seu estado junto com o sinal de vida
+const meuSt=()=>document.hidden?'fora':S.tela==='time'||S.tela==='fim'?NET.J[NET.i]?'ok':S.tela==='fim'?'fim':'t'+Math.min(3,S.sel?.length||0):'lu';
+const otTx=()=>{const n=NOME[1-NET.i],st=NET.ost||'',eu_=NET.J[NET.i],el=NET.J[1-NET.i];
+ if(el&&!eu_)return [NET.orv?`${n} pediu revanche!`:`${n} já montou o time. Falta você!`,1];
+ if(st==='fora')return [`${n} saiu da tela. Já já volta...`];
+ if(['time','fim'].includes(S.tela)){if(st==='fim')return [`${n} está vendo o resultado`];return [st[0]==='t'?`${n} está montando o time (${st[1]} de 3)`:st==='lu'?`${n} está vendo o fim da luta`:`${n} está montando o time`];}
+ if(NET.fila.some(m=>m.t==='ac'||m.t==='entra'))return pega?[`${n} já escolheu. Falta você!`,1]:[`${n} já escolheu`];
+ return pega||NET.esp?[`${n} está escolhendo...`]:[`Você contra ${n}`];};
+const ot=()=>{const e=$('ot');if(!NET||NET.pl||!NET.juntos||NET.saiu){e.hidden=true;return;}const s=meuSt();if(s!==NET.mst){NET.mst=s;manda1({t:'pi',st:s});}
+ const [t,ja]=otTx(),sp=e.firstChild;e.hidden=false;e.style.setProperty('--c',LADO[1-NET.i][0]);if(sp.textContent!==t)sp.textContent=t;e.className=ja?'ja':'';const p=$('otp');if(p&&p.textContent!==t)p.textContent=t;
+ const r=S.tela==='fim'&&NET.J[1-NET.i]&&!NET.J[NET.i]&&pn.querySelector('#rv');if(r&&!r.classList.contains('cha')){r.classList.add('cha');r.textContent=NET.orv?'Aceitar revanche':'Jogar de novo';$('fala').textContent=NET.orv?`${NOME[1-NET.i]} pediu revanche!`:`${NOME[1-NET.i]} trocou o time e quer jogar de novo!`;}};
+setInterval(ot,400);addEventListener('visibilitychange',ot);
 const espN=q=>{fz++;$('fala').textContent=`Esperando ${NOME[1-NET.i]}...`;pn.innerHTML=`<p id="esp">${seguro(NOME[1-NET.i])} ${q}</p>`;};
 const vamos=()=>{if(NET.i!==0||!NET.J[0]||!NET.J[1])return;const cena=['campo','praia','caverna'][rnd(3)],m={t:'ini',s:1+rnd(2e9),cena,clima:cena==='caverna'||Math.random()<.5?'':['calor','chuva','areia'][rnd(3)]};envia(m);larga(m);};
-const larga=m=>{S.J=NET.J.slice();diario({...m,t:'ini',J:S.J},true);NET.J=[];NET.fila=[];NET.esp=null;S.rapida=false;comecaPvp({s:(m.s|0)||1,cena:['campo','praia','caverna'].includes(m.cena)?m.cena:'campo',clima:CLIMA[m.clima]?m.clima:''});};
+const larga=m=>{S.J=NET.J.slice();diario({...m,t:'ini',J:S.J},true);NET.J=[];NET.rv=NET.orv=0;NET.fila=[];NET.esp=null;S.rapida=false;comecaPvp({s:(m.s|0)||1,cena:['campo','praia','caverna'].includes(m.cena)?m.cena:'campo',clima:CLIMA[m.clima]?m.clima:''});};
 // a minha escolha tem tempo: acabou, vai uma qualquer
 let relogio=0;const comTempo=(pr,plano)=>{pn.classList.add('tmp');pn.style.setProperty('--seg',SEG+'s');return new Promise(ok=>{const f=v=>{clearTimeout(relogio);pn.classList.remove('tmp');ok(v);};relogio=setTimeout(()=>{if(!pega)return;pega=null;painelEspera();f(plano());},SEG*1000);pr.then(f);});};
 const soma=()=>[S.L.e.i?S.o:S.e,S.L.e.i?S.e:S.o].map(t=>t.map(m=>m.hp).join('.')).join('/');
@@ -542,7 +560,7 @@ const rodadaNet=async()=>{const N0=NET;S.tela='luta';
  const eu1=ac.g?{g:eu().g.indexOf(ac.g)}:ac;diario({t:'ac',a:NET.i?[b,eu1]:[eu1,b]});
  S.tela='luta';turno(ac,le('o',b));};
 // sinal de vida: percebe quem caiu e tenta religar
-setInterval(()=>{if(!NET)return;if(NET.pl)return vivoPl();manda1({t:'pi'});for(const c of NET.pub)try{c.send({t:'pi'});}catch(e){}if(NET.saiu)return;
+setInterval(()=>{if(!NET)return;if(NET.pl)return vivoPl();manda1({t:'pi',st:meuSt()});for(const c of NET.pub)try{c.send({t:'pi'});}catch(e){}if(NET.saiu)return;
  // ainda não se acharam: ninguém fica preso esperando, tenta de novo sozinho
  if(!NET.juntos){const t=Date.now();if(NET.c?.open||!NET.tent)NET.tent=t;else if(t-NET.tent>9000){NET.tent=t;if(!NET.p?.open)refaz();else if(NET.i===1&&!NET.liv)chama();}return;}const s=Date.now()-NET.vivo;if(s>12000){aviso(`${NOME[1-NET.i]} caiu. Esperando voltar...`,s>40000);if(NET.i===1&&s-(NET.ult||0)>0&&Date.now()-(NET.tent||0)>6000){NET.tent=Date.now();if(NET.p?.disconnected)try{NET.p.reconnect();}catch(e){}else chama();}}},3000);
 // página velha guardada no aparelho: confere com a do servidor e troca sozinha, só na tela inicial
@@ -685,7 +703,7 @@ const escolheItem=des=>{$('fala').textContent='Qual item o time leva? Só um por
 const time=()=>{S.tela='time';if(GRP){const l=meus().map(m=>m.id);S.sel=S.sel.filter(i=>l.includes(i));if(!S.sel.length&&l.length===3)S.sel=l;}S.rapida=false;$('logo').hidden=true;if(pvp()&&!S.J){S.J=[];S.vz=0;}if(NET)S.vz=NET.i;palco();mostra();
  const des=()=>{const top=pn.scrollTop;$('fala').textContent=S.sel.length<3?`${pvp()?NOME[S.vz]+', e':'E'}scolha 3 Pokémon (${S.sel.length} de 3).`:pvp()?`${NOME[S.vz]}, seu time tá pronto!`:noGin()?infoGin():'Time pronto! Toque em Batalhar.';
   pn.innerHTML=`<div class="lin top"><button class="b vt" id="ini" aria-label="Voltar">‹</button><button class="b v" id="go" ${S.sel.length===3?'':'disabled'}>${noGin()?'Desafiar '+lider().l:torre()?'Subir a Torre':pvp()&&(!S.vz||NET)?'Pronto':'Batalhar'}</button><button class="b" id="sorte" style="flex:.62">Sortear</button><button class="b it" id="it" style="flex:.62"><small>Item</small>${ITEM[S.it].n}</button></div><div class="vag">${[0,1,2].map(i=>{const m=S.sel[i]&&MEU(S.sel[i]);return m?`<button data-m="${m.id}" aria-label="Tirar ${m.n}"><i style="${pos(m)}"></i><span>${i?i+1+'º':'1º'}</span></button>`:`<div><span>${i?i+1+'º':'1º'}</span></div>`;}).join('')}</div>${pvp()&&!GRP?`<label class="nom" style="--c:${LADO[S.vz][0]}">${NET?'Seu nome':`Jogador ${S.vz+1}`}<input id="nom" maxlength="12" autocomplete="off"></label>`:''}${livre()&&!GRP?`<div class="lin nivel">${Object.entries(NIVEL).map(([k,n])=>`<button class="b" data-n="${k}" aria-pressed="${S.nv===k}">${n.n}</button>`).join('')}</div>`:''}${torre()?`<p class="gd">Vença andar por andar com o mesmo time. Entre as lutas ele recupera só parte da vida.${REC?` Seu recorde: ${REC} ${REC===1?'andar':'andares'}.`:''}</p>`:''}${noGin()&&!GRP?ginasios():''}<div class="ls">${meus().map(m=>{const k=S.sel.indexOf(m.id);return `<button class="mon" data-m="${m.id}" aria-pressed="${k>=0}"><i style="${pos(m)}"></i>${k>=0?k+1+'. ':''}${m.n}${m.sh?' ✨':''}${tipos(m.t)}</button>`;}).join('')}</div><p style="font-size:17px;opacity:.9">Todos no nível 50${GRP?'.':pvp()?' e com os mesmos IVs.':', com IVs de exemplo.'}${!GRP&&PVE&&INS<9?' Vença os líderes dos ginásios pra liberar o Pokémon mais forte de cada um.':''}${!GRP&&!pvp()&&HIST.v+HIST.d?` Você: ${HIST.v} ${HIST.v===1?'vitória':'vitórias'} e ${HIST.d} ${HIST.d===1?'derrota':'derrotas'}.`:''}</p>`;pn.scrollTop=top;const nom=$('nom');if(nom){nom.value=NOME[S.vz];nom.oninput=()=>{NOME[S.vz]=nom.value.trim()||LADO[S.vz][1];guarda('bt_nome'+(NET?0:S.vz),NOME[S.vz]);};}
-  lig('[data-m]',b=>{const id=+b.dataset.m,k=S.sel.indexOf(id);if(k>=0)S.sel.splice(k,1);else if(S.sel.length>2){mostra(id);$('fala').textContent=`Time cheio. Toque em um dos 3 de cima pra tirar.`;return;}else S.sel.push(id);mostra(id);des();});lig('#sorte',()=>{S.sel=meus().map(m=>m.id).sort(()=>Math.random()-.5).slice(0,3);mostra(S.sel[0]);des();});lig('#go',async()=>{if(!pvp())return comeca();if(NET){NET.sel=S.sel.slice();NET.it=S.it;return pronto();}S.J[S.vz]={sel:S.sel.slice(),it:S.it};if(S.vz)return comecaPvp();
+  lig('[data-m]',b=>{const id=+b.dataset.m,k=S.sel.indexOf(id);if(k>=0)S.sel.splice(k,1);else if(S.sel.length>2){mostra(id);$('fala').textContent=`Time cheio. Toque em um dos 3 de cima pra tirar.`;return;}else S.sel.push(id);mostra(id);des();});lig('#sorte',()=>{S.sel=meus().map(m=>m.id).sort(()=>Math.random()-.5).slice(0,3);mostra(S.sel[0]);des();});lig('#go',async()=>{if(!pvp())return comeca();if(NET){NET.sel=S.sel.slice();NET.it=S.it;NET.rv=0;return pronto();}S.J[S.vz]={sel:S.sel.slice(),it:S.it};if(S.vz)return comecaPvp();
    ficha(0);A.e.m=null;pn.style.setProperty('--lado',LADO[1][0]);$('fala').textContent=`${NOME[0]} já montou o time.`;pn.innerHTML=`<div class="pas"><p>Passe o celular</p><h1>Vez de ${seguro(NOME[1])}</h1><button class="b" id="ok">Montar meu time</button></div>`;lig('#ok',()=>{S.vz=1;S.sel=meus().map(m=>m.id).sort(()=>Math.random()-.5).slice(0,3);S.it=Object.keys(ITEM)[rnd(4)];pn.style.setProperty('--lado','#294a73');mostra();des();});});lig('[data-n]',b=>{S.nv=LV=b.dataset.n;guarda('bt_nivel',S.nv);des();});lig('#it',()=>escolheItem(des));lig('#ini',()=>GRP&&!NET?abreGin():casa());lig('[data-gi]',b=>{S.gin=+b.dataset.gi;des();});};des();};
 const insig=(i,ok)=>`<i class="ins${ok?'':' no'}" style="${cor(GIN[i].t)}"></i>`;
 const infoGin=()=>`${fin()?'Campeão '+lider().l:'Líder '+lider().l}: ${lider().m.map(i=>POR(i).n).join(', ')}. ${GRP?'':S.gin<INS?'Já vencido.':'Prêmio: '+POR(lider().m[2]).n+' pro seu time.'}`;
