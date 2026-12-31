@@ -1,0 +1,30 @@
+{
+ "name": "Pokédex malori TCG",
+ "short_name": "Pokédex",
+ "description": "A sua Pokédex do grupo malori TCG",
+ "lang": "pt-BR",
+ "id": "./",
+ "start_url": "./",
+ "scope": "./",
+ "display": "standalone",
+ "background_color": "#1c3557",
+ "theme_color": "#1c3557",
+ "icons": [
+  {
+   "src": "app/icone-192.png",
+   "sizes": "192x192",
+   "type": "image/png"
+  },
+  {
+   "src": "app/icone-512.png",
+   "sizes": "512x512",
+   "type": "image/png"
+  },
+  {
+   "src": "app/icone-cheio-512.png",
+   "sizes": "512x512",
+   "type": "image/png",
+   "purpose": "maskable"
+  }
+ ]
+}
