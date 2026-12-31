@@ -20,7 +20,7 @@ button:focus-visible{outline:3px solid #ffcf3f;outline-offset:2px}
 .tela{position:relative;overflow:hidden;background:#0c1522;border:5px solid #1a2334;border-radius:8px}
 #cima{flex:none;width:100%;aspect-ratio:4/3;max-height:52%;container-type:size}
 #baixo{flex:1;min-height:0}
-#ot{flex:none;height:28px;margin:-1px 0 5px;padding:0 10px;display:flex;align-items:center;gap:8px;border-radius:8px;background:#1a2334;color:#fff;font-size:18px;line-height:1}#ot[hidden]{display:none}#ot::before{content:'';flex:none;width:11px;height:11px;border-radius:50%;background:var(--c);border:2px solid #fff}#ot span{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}#ot.ja{background:#ffe36b;color:#1d2636}#otp{display:block;margin-top:6px;font-size:18px;opacity:.9}
+#ot{flex:none;height:28px;margin:-1px 0 5px;padding:0 10px;display:flex;align-items:center;gap:8px;border-radius:8px;background:#1a2334;color:#fff;font-size:18px;line-height:1}#ot[hidden]{display:none}#ot::before{content:'';flex:none;width:11px;height:11px;border-radius:50%;background:var(--c);border:2px solid #fff}#ot::after{content:attr(data-s);margin-left:auto;flex:none;color:#ffe36b}#ot.ja::after{color:#1d2636}#ot span{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}#ot.ja{background:#ffe36b;color:#1d2636}#otp{display:block;margin-top:6px;font-size:18px;opacity:.9}
 .b.cha{background:#ffd95c;color:#1d2636;animation:cha 1s ease-in-out infinite alternate}@keyframes cha{to{background:#fff}}@media(prefers-reduced-motion:reduce){.b.cha{animation:none}}
 canvas{display:block;width:100%;height:100%;image-rendering:pixelated;object-fit:fill}
 /* caixas de vida */
@@ -552,7 +552,9 @@ const otTx=()=>{const n=NOME[1-NET.i],st=NET.ost||'',eu_=NET.J[NET.i],el=NET.J[1
  if(['time','fim'].includes(S.tela)){if(st==='fim')return [`${n} está vendo o resultado`];return [st[0]==='t'?`${n} está montando o time (${st[1]} de 3)`:st==='lu'?`${n} está vendo o fim da luta`:`${n} está montando o time`];}
  if(NET.fila.some(m=>m.t==='ac'||m.t==='entra'))return pega?[`${n} já escolheu. Falta você!`,1]:[`${n} já escolheu`];
  return pega||NET.esp?[`${n} está escolhendo...`]:[`Você contra ${n}`];};
-const ot=()=>{const e=$('ot');if(!NET||NET.pl||!NET.juntos||NET.saiu){e.hidden=true;return;}const s=meuSt();if(s!==NET.mst){NET.mst=s;manda1({t:'pi',st:s});}
+const ot=()=>{const e=$('ot');const sala=GRP?.t==='b'?GRP.id:NET?NET.cod:'';e.dataset.s=sala?'Sala '+sala:'';
+ // sem luta em andamento (ou assistindo) a faixa mostra quem joga e a sala
+ if(!NET||NET.pl||!NET.juntos||NET.saiu){e.hidden=!sala;if(sala){const t=GRP?`${NOME[0]} x ${NOME[1]}`:NET.saiu?`${NOME[1-NET.i]} saiu`:'Esperando o outro jogador';if(e.firstChild.textContent!==t)e.firstChild.textContent=t;e.className='';e.style.setProperty('--c','#8df0a0');}return;}const s=meuSt();if(s!==NET.mst){NET.mst=s;manda1({t:'pi',st:s});}
  const [t,ja]=otTx(),sp=e.firstChild;e.hidden=false;e.style.setProperty('--c',LADO[1-NET.i][0]);if(sp.textContent!==t)sp.textContent=t;e.className=ja?'ja':'';const p=$('otp');if(p&&p.textContent!==t)p.textContent=t;
  const r=S.tela==='fim'&&NET.J[1-NET.i]&&!NET.J[NET.i]&&pn.querySelector('#rv');if(r&&!r.classList.contains('cha')){r.classList.add('cha');r.textContent=NET.orv?'Aceitar revanche':'Jogar de novo';$('fala').textContent=NET.orv?`${NOME[1-NET.i]} pediu revanche!`:`${NOME[1-NET.i]} trocou o time e quer jogar de novo!`;}};
 setInterval(ot,400);addEventListener('visibilitychange',ot);
@@ -639,17 +641,20 @@ const entraPl=c=>{c.on('open',()=>{if(!NET||NET.pub.length>=MAXPL){c.send({t:'lo
    if(m.t==='em'&&EMO[m.e]&&Date.now()-ult>700){ult=Date.now();const i=m.i===0||m.i===1?m.i:-1;torce(m.e,i);manda1({t:'em',e:m.e,i});for(const o of NET.pub)if(o!==c)try{o.send({t:'em',e:m.e,i});}catch(e){}
     if(i>=0){NET.tc=NET.tc||[0,0];NET.tc[i]++;const z={t:'tc',v:NET.tc};torcida(NET.tc);manda1(z);paraPl(z);}}
    if(m.t==='pt'&&m.p>=0&&m.p<999){const P=NET.pts=NET.pts||new Map(),k=String(m.k||'').slice(0,12)||'c'+NET.pub.indexOf(c);if(!P.has(k)&&P.size>=60)return;c.pk=k;const v=P.get(k)||{q:P.size+1};v.p=Math.max(v.p||0,m.p|0);v.n=limpo(m.n,'Plateia '+v.q);P.set(k,v);const l=[...P.values()].sort((a,b)=>b.p-a.p||a.q-b.q);
-    NET.tb=l.slice(0,5).map(x=>[x.n,x.p]);const z={t:'pla',l:NET.tb};paraPl(z);manda1(z);pla();for(const o of NET.pub)if(P.has(o.pk))try{const a=P.get(o.pk);o.send({t:'rk',r:1+l.filter(x=>x.p>a.p).length,n:l.length});}catch(e){}}});});
+    NET.tb=l.slice(0,5).map(x=>[x.n,x.p,x.q]);const z={t:'pla',l:NET.tb};paraPl(z);manda1(z);pla();for(const o of NET.pub)if(P.has(o.pk))try{const a=P.get(o.pk);o.send({t:'rk',r:1+l.filter(x=>x.p>a.p).length,n:l.length,q:a.q,p:a.p});}catch(e){}}});});
  const some=()=>{if(!NET)return;const i=NET.pub.indexOf(c);if(i>=0){NET.pub.splice(i,1);quantos();contaV();}};c.on('close',some);c.on('error',some);};
 // placar da plateia: acertos do quiz e dos palpites, com nome, pra todo mundo ver (quem assiste e os dois jogadores)
 const meusPt=()=>(NET?.pz||0)+(NET?.qp||0);
 const mandaPt=()=>{if(!NET?.pl)return;let k=guarda('bt_pk');if(!k){k=codigo()+codigo();guarda('bt_pk',k);}manda1({t:'pt',p:meusPt(),n:guarda('bt_nome0')||'',k});};
-const pla=()=>{const l=NET?.tb||[],h=l.length?'<b>Placar da plateia</b>'+l.map(([n,p],i)=>`<span>${['🥇','🥈','🥉'][p?i:9]||''} ${seguro(n)} <em>${p}</em></span>`).join(''):'';document.querySelectorAll('.pla').forEach(e=>{if(e.dataset.h!==h){e.dataset.h=h;e.innerHTML=h;}});};
+const pla=()=>{let l=NET?.tb||[];
+ // os meus pontos aparecem na hora, mesmo se o celular que soma (o de quem desafiou) estiver parado
+ if(NET?.pl&&meusPt()){const n=guarda('bt_nome0')||'Você',q=NET.rk?.q,i=l.findIndex(x=>q?x[2]===q:x[0]===n),eu_=[n,meusPt(),q||0];l=l.slice();if(i<0)l.push(eu_);else if(l[i][1]<eu_[1])l[i]=[l[i][0],eu_[1],l[i][2]];l.sort((a,b)=>b[1]-a[1]);if(l.length>5&&i>=0)l=l.slice(0,5);}
+ const h=l.length?'<b>Placar da plateia</b>'+l.map(([n,p],i)=>`<span>${['🥇','🥈','🥉'][p?i:9]||''} ${seguro(n)} <em>${p}</em></span>`).join(''):'';document.querySelectorAll('.pla').forEach(e=>{if(e.dataset.h!==h){e.dataset.h=h;e.innerHTML=h;}});};
 setInterval(pla,500);
 const assiste=()=>{nova(0,'G'+GRP.id,true);GRP.j.forEach((x,k)=>{NOME[k]=x.n;});telaPl();};
 // antes da luta, quem assiste vê quem já entrou e quem falta
 const sitPl=c=>{if(!NET||NET.i!==0||NET.pl||S.L&&!NET.J.some(Boolean)&&NET.jr.length)return;const m={t:'sit',j:!!NET.juntos,p:[!!NET.J[0],!!NET.J[1]]};if(c)try{c.send(m);}catch(e){}else paraPl(m);};
-const sitTx=()=>{const s=NET.sit,[a,b]=NOME;return !s?NET.c2?.open?`${b} já está aqui. Falta ${a} entrar`:'Ninguém entrou ainda. Já já começa!':!s.j?`${a} já está aqui. Falta ${b} entrar`:s.p[0]===s.p[1]?'Os dois entraram e estão escolhendo os times':`${s.p[0]?a:b} já escolheu o time. Falta ${s.p[0]?b:a}`;};
+const sitTx=()=>{const s=NET.sit,[a,b]=NOME;return s&&Date.now()-NET.vivo>8000?`${a} saiu da tela um instante. Já já volta...`:!s?NET.c2?.open?`${b} já está aqui. Falta ${a} entrar`:'Ninguém entrou ainda. Já já começa!':!s.j?`${a} já está aqui. Falta ${b} entrar`:s.p[0]===s.p[1]?'Os dois entraram e estão escolhendo os times':`${s.p[0]?a:b} já escolheu o time. Falta ${s.p[0]?b:a}`;};
 // o segundo jogador também avisa que chegou, mesmo sem o primeiro
 const olhaB=()=>{const N=NET;if(!N?.pl||S.L||N.sit||N.c2?.open||!N.p||N.p.destroyed||N.p.disconnected)return;try{N.c2?.close();}catch(e){}const c=N.c2=N.p.connect(PRE+N.cod+'-b',{metadata:{v:1}});c.on('open',()=>sitUp());c.on('close',()=>{if(NET===N)sitUp();});};
 const sitUp=()=>{const n=NET,q=pn.querySelector('.sit');if(!n?.pl||!q)return;const s=n.sit,b=s?s.j:!!n.c2?.open,t=(on,p)=>!on?'Ainda não entrou':p?'Time pronto!':s?.j?'Escolhendo o time':'Já entrou, esperando';
@@ -686,7 +691,7 @@ const rodadaPl=async()=>{const N0=NET;S.tela='luta';julga();if(!pulo()){fz++;$('
  if(m.t==='en'){for(const k of lads()){const i=m.i[S.L[k].i];if(A[k].m||!(S[k][i]?.hp>0))continue;if(k==='e')S.ie=i;else S.io=i;await fala(`${de(k)} mandou ${S[k][i].n}!`,100);await entra(k,S[k][i]);}return rodadaPl();}
  if(m.t==='des')return fim(m.g===0,true);
  if(m.t==='ac'&&A.e.m&&A.o.m){if(NET.q)NET.q.ab=false;turno(le('e',m.a[0]),le('o',m.a[1]));painelPl();}};
-const vivoPl=()=>{olhaB();manda1({t:'pi'});const s=Date.now()-NET.vivo;if(s>13000&&Date.now()-(NET.tent||0)>6000){NET.tent=Date.now();if(NET.rec&&!NET.acabou)aviso('A transmissão caiu. Tentando voltar...',true);if(NET.p?.disconnected)try{NET.p.reconnect();}catch(e){}else chama();}};
+const vivoPl=()=>{olhaB();if(meusPt()&&NET.rk?.p!==meusPt())mandaPt();if(!S.L&&NET.sit)sitUp();manda1({t:'pi'});const s=Date.now()-NET.vivo;if(s>13000&&Date.now()-(NET.tent||0)>6000){NET.tent=Date.now();if(NET.rec&&!NET.acabou)aviso('A transmissão caiu. Tentando voltar...',true);if(NET.p?.disconnected)try{NET.p.reconnect();}catch(e){}else chama();}};
 
 // --- ginásio do dia ---
 // o dia vira às 0h de São Paulo; a força de cada líder é mais parelha que na liga, porque o rodízio cai pra todo mundo
