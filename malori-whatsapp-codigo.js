@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         malori TCG · WhatsApp (tudo num script só)
 // @namespace    malori-tcg
-// @version      4.13
+// @version      4.14
 // @description  Todos os scripts do WhatsApp da malori TCG num arquivo só: Núcleo (um por vez, /pausa, /status, /cmd), spoiler + Pix/envio + dados de envio, ajuste Pix/frete, lista de clientes, status na planilha, leilão automático, oferta do dia no grupo (19h), Caça Pokémon.
 // @match        https://web.whatsapp.com/*
 // @grant        GM_xmlhttpRequest
@@ -25,6 +25,7 @@
 // v2.76 (09/12/2026): abrir conversa — se a busca pelo nome inteiro não acha (emoji, "/" no nome, ex.: "🌊 Mar de Cartas/Grifo Geek", "VIT STORE TCG 💎🔥"), busca pelo pedaço de texto do nome e confere pelo título.
 // v2.75 (09/12/2026): atualização sem o Tampermonkey checar — o script instalado vira um carregador (v3.0) que puxa este arquivo (malori-whatsapp-codigo.js) por @require; com "Recursos externos → Intervalo de atualizações: Sempre" no Tampermonkey, a versão nova entra na próxima recarga.
 // v2.74 (09/12/2026): divulgação — no dia da live, a live passa na frente do leilão; VIT, PJ (2 posts/dia) e Biludo (até 5) recebem live E o outro tema no mesmo dia.
+// v4.14 (31/12/2026): Pokédex online: dá pra evoluir e dar nome pela página. Na primeira vez a pessoa manda /entrar dex no privado da loja e recebe um link só dela, com uma chave. A página manda o pedido assinado com essa chave pelo Firebase e o script confere, faz e publica a resposta. Não sai nada no grupo.
 // v4.13 (31/12/2026): /explica: explicação curta de cada assunto do jogo (/explica dex, /explica batalha...). Qualquer um usa, no grupo ou no privado da loja; no seu chat a resposta vem só pra você. /explica sozinho mostra os assuntos.
 // v4.12 (31/12/2026): CORREÇÃO: salvar o contato no WhatsApp usava o número digitado (com o 9 a mais) e não dizia qual era a conversa; em conta antiga, sem o 9, ou com o código novo do WhatsApp, o nome não aparecia. Agora usa o número e o código da própria conversa. Batalha: cada pessoa começa até 3 desafios por dia (de 1 a 10, no menu; você fica fora do limite). Pokédex online: o script publica no Firebase a Pokédex de cada um (nome que já sai no grupo, Pokémon, doces e ranking; sem telefone e sem IV) a cada mudança, e o /dex passa a mandar o link da pessoa. Só liga depois que as regras novas forem coladas no Firebase (menu > Pokémon no grupo > Pokédex online).
 // v4.11 (31/12/2026): resultado automático da batalha: o menu aberto não segura mais a leitura, e se o Tampermonkey não deixar o script ler (falta a permissão do firebaseio.com) você recebe um aviso no seu chat.
@@ -240,7 +241,7 @@ const __corpo=function(){
 
 const U=typeof unsafeWindow!=='undefined'?unsafeWindow:window;
 if(U.__maloriTudo)return;
-const TUDO=U.__maloriTudo={versao:((U.__maloriCarregador||{}).codigo)||'4.13',partes:{}};
+const TUDO=U.__maloriTudo={versao:((U.__maloriCarregador||{}).codigo)||'4.14',partes:{}};
 const KD_LIGADO=false; // v3.65: jogo /kdpkm desligado a pedido do Gabriel; true traz tudo de volta (jogo, menu, comandos e textos)
 const parte=(nome,fn)=>{try{fn();TUDO.partes[nome]='ok';}catch(e){TUDO.partes[nome]='ERRO: '+e;try{console.error('[malori] parte '+nome+' falhou',e);}catch(x){}}};
 // v2.13: nome que aparece no GRUPO = só o primeiro nome ("Bruna trubby 0770 Ramos" → "Bruna"; "~ João" → "João"; só número → reserva)
@@ -6420,7 +6421,7 @@ quandoPronto(()=>parte('Atualização',()=>{
 const W=U,RAW='https://raw.githubusercontent.com/gabmaloristore-ops/malori-whatsapp/main/malori-whatsapp-codigo.js',K='malori_atualiza';
 // v2.90: a versão "rodando" vem do próprio cabeçalho (@version) que o carregador 4.0 leu; o número fixo abaixo é só reserva.
 // (10/12: a v2.89 subiu o @version mas esqueceu este número → achava que estava velha e recarregava sem parar.)
-let AQUI='4.13';{const cc=(U.__maloriCarregador||{}).codigo;if(cc&&cc!=='?')AQUI=cc;}
+let AQUI='4.14';{const cc=(U.__maloriCarregador||{}).codigo;if(cc&&cc!=='?')AQUI=cc;}
 const sleep=x=>new Promise(r=>setTimeout(r,x));
 const jg=()=>{try{return JSON.parse(localStorage[K]||'{}')}catch(e){return {}}},js=o=>{try{localStorage[K]=JSON.stringify(o)}catch(e){}};
 const num=v=>String(v||'0').split('.').map(x=>parseInt(x)||0),maior=(a,b)=>{const x=num(a),y=num(b);for(let i=0;i<Math.max(x.length,y.length);i++){if((x[i]||0)!==(y[i]||0))return (x[i]||0)>(y[i]||0);}return false;};
@@ -6803,7 +6804,7 @@ const registrar=({grupo,como,sp,pegou,quantos,seg})=>{const f=jget(FILA)||[];f.p
 const tentaram=(ini,antes,naTela)=>{let l=null;try{l=depoisDados(ini,antes);}catch(e){}return l?new Set(l.filter(m=>tentou(String(m.body||''))).map(m=>m.id.fromMe?'eu':String((m.author&&m.author.user)||m.id.id))).size:naTela.size;};
 
 // ---------- a aparição ----------
-const C=W.__caca={on:false,v:'1.1',CFG,sortear,montar,rar,est,textoDex,textoDexCompleto,textoMeus,dexDe:(q,j,m)=>dexDe(q,j,m),textoTop,acertou,loja,dexo:{manda:()=>dexManda(true),regras:()=>dexRegras(),status:()=>dexStatus(),url:'https://gabmaloristore-ops.github.io/malori-whatsapp/dex/'},prepararPresente:x=>prepararPresente(x),lojaMuda,GENS,liberados,LOJA:LJ,FAIXAS,FICA,sorteio:{quemLeva,sortearAcerto},textoProximo,lojaFecha,nomeFeio:n=>nomeFeio(n),
+const C=W.__caca={on:false,v:'1.1',CFG,sortear,montar,rar,est,textoDex,textoDexCompleto,textoMeus,dexDe:(q,j,m)=>dexDe(q,j,m),textoTop,acertou,loja,dexo:{ler:()=>lerDex(),assina:(k,t)=>assina(k,t),manda:()=>dexManda(true),regras:()=>dexRegras(),status:()=>dexStatus(),url:'https://gabmaloristore-ops.github.io/malori-whatsapp/dex/'},prepararPresente:x=>prepararPresente(x),lojaMuda,GENS,liberados,LOJA:LJ,FAIXAS,FICA,sorteio:{quemLeva,sortearAcerto},textoProximo,lojaFecha,nomeFeio:n=>nomeFeio(n),
  // botão do menu: o mesmo que /spawnpkm malori. Devolve o motivo se não der
  lojaSolta:()=>{if(!loja().meu)return 'O seu spawn está desligado.';if(C.on||W.__kdpkm?.on)return 'Já tem um jogo rodando no grupo. Tenta daqui a pouco.';if(NU()&&NU().parado('caca'))return 'A Caça Pokémon está desligada no menu.';if(NU()&&NU().pausa())return 'Está tudo pausado.';ev('dono pediu spawn pelo menu');cacar('dono',{teste:LOJA});return '';}};
 const ocupado=()=>C.on||W.__kdpkm?.on||!livre();
@@ -6959,14 +6960,14 @@ const podeEvoluir=a=>{const d=doces(a),q=new Set(doJogador(a).map(x=>x.n));retur
 const pkExato=k=>{k=norm(k).replace(/[^a-z0-9]/g,'');return k?lista().find(p=>(p.aceita||[]).includes(k)):null;};
 const nDoces=n=>n+(n===1?' doce':' doces');
 let evoluiu=null; // última evolução feita, pra foto
-const evoluir=(eu,arg)=>{evoluiu=null;const querS=/(^|\s)(shiny|brilhante)(?=\s|$)/.test(arg),tk=arg.split(/\s+/).filter(x=>x&&!/^(shiny|brilhante)$/.test(x)),d=doces(eu.nome);
+const evoluir=(eu,arg,dir)=>{evoluiu=null;const querS=/(^|\s)(shiny|brilhante)(?=\s|$)/.test(arg),tk=arg.split(/\s+/).filter(x=>x&&!/^(shiny|brilhante)$/.test(x)),d=doces(eu.nome);
  if(!tk.length){const l=podeEvoluir(eu.nome);return `🍬 *${nomeVer(eu.nome)}*, você tem *${nDoces(d)}*. `+(l.length?`Dá pra evoluir: ${l.slice(0,10).map(p=>p.nome).join(', ')}.\nManda */evoluir ${l[0].nome.toLowerCase()}*.`:`${DOCE_TXT}\nEvoluir custa 3 (comum), 5 (incomum) ou 10 (lendário).`);}
- let pk=null,resto='';for(let k=tk.length;k>=1&&!pk;k--){pk=pkExato(tk.slice(0,k).join(''));if(pk)resto=tk.slice(k).join('');}
+ let pk=dir?dir.pk:null,resto='';for(let k=tk.length;k>=1&&!pk;k--){pk=pkExato(tk.slice(0,k).join(''));if(pk)resto=tk.slice(k).join('');}
  if(!pk)pk=achaPk(tk.join(''));if(!pk)return `Não achei o Pokémon "${arg}". Confere o nome?`;
  const ev_=evolucoes(pk);if(!ev_.length){const x=evolucoes(pk,true)[0];return x?`*${pk.nome}* evolui pra uma geração que ainda não foi liberada (${gen(x.n)}ª, ${GENS[gen(x.n)-1][0]}).`:`*${pk.nome}* não tem evolução.`;}
  const tem=doJogador(eu.nome).filter(x=>x.n===pk.n&&(!querS||x.s)),custo=custoEv(pk);if(!tem.length)return `*${nomeVer(eu.nome)}*, você não tem ${pk.nome}${querS?' ✨shiny':''}.`;
  if(d<custo)return `🍬 *${nomeVer(eu.nome)}*, evoluir ${pk.nome} custa ${nDoces(custo)} e você tem ${d}.\n${DOCE_TXT}`;
- let novo=rnd(ev_);if(resto){novo=ev_.find(p=>(p.aceita||[]).some(a=>a.startsWith(resto)));if(!novo)return `*${pk.nome}* evolui pra ${ev_.map(p=>p.nome).join(', ')}. Escolhe um desses, ou manda só */evoluir ${pk.nome.toLowerCase()}* que eu sorteio.`;}
+ let novo=dir&&dir.novo?ev_.find(p=>p.n===dir.novo):rnd(ev_);if(!novo)return 'Essa evolução não está liberada.';if(resto){novo=ev_.find(p=>(p.aceita||[]).some(a=>a.startsWith(resto)));if(!novo)return `*${pk.nome}* evolui pra ${ev_.map(p=>p.nome).join(', ')}. Escolhe um desses, ou manda só */evoluir ${pk.nome.toLowerCase()}* que eu sorteio.`;}
  // vai o que não é shiny (a não ser que escreva "shiny" ou só tenha ele), com o melhor IV. A evolução herda o shiny e o IV, com +3 em cada atributo (v3.74)
  const u=tem.sort((a,b)=>(a.s?1:0)-(b.s?1:0)||ivPct(b.iv)-ivPct(a.iv))[0],l=capturas(),x=l.find(y=>y.ts===u.ts&&y.n===u.n&&y.a===u.a&&!!y.s===!!u.s&&!y.fora);if(!x)return 'Não consegui agora. Tenta de novo.';x.fora=true;jset(CAP,l);
  const shiny=!!u.s,r=rar(novo),inedito=!especies(eu.nome).has(novo.n);guardar(eu,novo,r,shiny,0,false,{ev:true,iv:u.iv.map(v=>Math.min(31,v+3)),dc:custo});anotar('evolução',eu.nome,pk.nome,novo.nome+(shiny?' shiny':''),custo+' doces');ev('EVOLUÇÃO · '+eu.nome+' · '+pk.nome+' > '+novo.nome+' · '+custo+' doces');evoluiu={pk:novo,r,shiny};
@@ -7109,13 +7110,13 @@ const resGin=(eu,c,G,p)=>{if(!mesmaPessoa(jog(p),eu))return {aqui:'Esse código 
  return {aqui:`🏅 *${nomeVer(eu.nome)}* venceu o ginásio de *${GINS[d%8]}*!\n🍬 +${BAT.GIN}, agora com ${nDoces(doces(eu.nome))} · Insígnias: ${p.i.length} de 8${p.i.length===8?' 👑':''}`};};
 const naoGrupo=async(g,t)=>{const x=await W.__hidetag.mandar(NU().chatPor(g),W.__hidetag.fim(CAB+t));if(!x||x.messageSendResult!=='OK')throw 'resultado não confirmado no grupo';};
 // g = grupo onde escreveram, ou '' no privado. Devolve a resposta ('' = nada a dizer)
-const batalhaCmd=async(m,ch,g,t,eu)=>{const c=soCmd(t);
+const batalhaCmd=async(m,ch,g,t,eu)=>{const c=soCmd(t);if(RED.test(t))return dexEntrar(eu,g);
  if(c==='/resultado'){const r=resultado(eu,m.body);if(r.grupo){if(r.g===g)return r.grupo;await naoGrupo(r.g,r.grupo);return r.aqui;}return g&&r.ja?'':r.aqui;}
  if(c==='/cancelar'){const r=cancelar(eu,m,ch,g);if(!r.grupo||r.g===g)return r.grupo||r.aqui;await naoGrupo(r.g,r.grupo);return r.aqui;}
  if(c==='/entrar')return entrada(eu,m.body,g);if(c==='/topbatalha')return textoRankBat();if(c==='/ginasio'){if(!g)return linkGin(eu);if(ehDono(eu.nome)){await sendSelf('🤖 '+linkGin(eu));return '';}return '🏟️ O ginásio agora é no privado, pra não encher o grupo. Toca aqui e envia a mensagem que já vem pronta:\nhttps://wa.me/5511952977978?text=%2Fginasio';}if(!g)return 'O desafio é no grupo: '+USO_BAT.replace('⚔️ Pra','pra');
  const {alvo,erro}=quemMarcou(m,ch,USO_BAT);return erro||desafiar(eu,alvo,g);};
 // desligada no menu: só você começa (pra testar). Resultado de batalha que já saiu vale sempre
-const batPode=(m,t)=>RB.test(t)&&(loja().batalha||m.id.fromMe||(/^\/resultado/.test(t)&&!!lerCod(m.body)&&batalhas().some(b=>b.id===lerCod(m.body).id))||(/^\/entrar\s/.test(t)&&batalhas().some(b=>b.id===t.slice(7).trim().slice(0,5).toUpperCase()))||(/^\/cancelar(\s|$)/.test(t)&&batalhas().some(b=>!b.fim&&!b.c&&b.ate>Date.now())));
+const batPode=(m,t)=>RB.test(t)&&(loja().batalha||RED.test(t)||m.id.fromMe||(/^\/resultado/.test(t)&&!!lerCod(m.body)&&batalhas().some(b=>b.id===lerCod(m.body).id))||(/^\/entrar\s/.test(t)&&batalhas().some(b=>b.id===t.slice(7).trim().slice(0,5).toUpperCase()))||(/^\/cancelar(\s|$)/.test(t)&&batalhas().some(b=>!b.fim&&!b.c&&b.ate>Date.now())));
 // privado da loja: /resultado e /ginasio de quem mandou nos últimos 10 min
 const lerPV=async(vistos,de)=>{const C_=W.require('WAWebCollections'),self=NU().selfChat();
  for(const ch of C_.Chat.getModelsArray()){if(!ch||!ch.id||!ch.msgs||ch===self||!/^(c\.us|lid)$/.test(ch.id.server||'')||(ch.t&&ch.t*1000<de))continue;
@@ -7139,18 +7140,18 @@ let lendoRes=0;const lerRes=async()=>{const n=NU();if(lendoRes||respondendo||(C.
  }catch(e){ev('ERRO resultado automático: '+e);}finally{respondendo=false;}};
 // ---------- v4.12: Pokédex online ----------
 // Escreve em /dex com PATCH {pub:{t,d},k:chave.hora}. As regras do Firebase só aceitam se k começa com a chave deste navegador e é diferente da última; k não pode ser lida por ninguém.
-const DEXO={URL:'https://gabmaloristore-ops.github.io/malori-whatsapp/dex/',FB:'https://malori-batalha-default-rtdb.firebaseio.com/dex.json',KC:'malori_dex_chave',KI:'malori_dex_ids',KS:'malori_dex_status'};
+const DEXO={URL:'https://gabmaloristore-ops.github.io/malori-whatsapp/dex/',FB:'https://malori-batalha-default-rtdb.firebaseio.com/dex.json',KC:'malori_dex_chave',KI:'malori_dex_ids',KS:'malori_dex_status',KO:'malori_dex_respostas',KV:'malori_dex_vistos',ACAO:'https://malori-batalha-default-rtdb.firebaseio.com/b/malori-dex.json'};
 const sorteiaTxt=n=>{const L='ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnpqrstuvwxyz23456789',v=crypto.getRandomValues(new Uint8Array(n));return [...v].map(x=>L[x%L.length]).join('');};
 const dexChave=()=>{let k=jget(DEXO.KC);if(!k){k=sorteiaTxt(28);jset(DEXO.KC,k);}return k;};
 const dexRegras=()=>JSON.stringify({rules:{b:{$s:{'.read':'$s.length > 4 && $s.length < 60','.write':'$s.length > 4 && $s.length < 60','.validate':'newData.hasChildren()',$m:{'.validate':'newData.isString() && newData.val().length < 20000'}}},
  dex:{'.write':`newData.child('k').isString() && newData.child('k').val().beginsWith('${dexChave()}.') && newData.child('k').val() !== data.child('k').val()`,pub:{'.read':true,d:{'.validate':'newData.isString() && newData.val().length < 2000000'}}}}},null,2);
 // código de cada pessoa no link: sorteado, porque um feito do telefone daria pra descobrir o número
-const dexIds=l=>{const I=jget(DEXO.KI)||{},m=new Map();let mud=false;for(const {a,u} of l){let id=Object.keys(I).find(k=>I[k].u.some(x=>u.includes(x)))||Object.keys(I).find(k=>I[k].a===a&&(!I[k].u.length||!u.length));if(!id){id=sorteiaTxt(7);I[id]={a,u:[]};mud=true;}const uu=[...new Set([...I[id].u,...u])];if(I[id].a!==a||uu.length!==I[id].u.length){I[id]={a,u:uu};mud=true;}m.set(a,id);}if(mud)jset(DEXO.KI,I);return m;};
+const dexIds=l=>{const I=jget(DEXO.KI)||{},m=new Map();let mud=false;for(const {a,u} of l){let id=Object.keys(I).find(k=>I[k].u.some(x=>u.includes(x)))||Object.keys(I).find(k=>I[k].a===a&&(!I[k].u.length||!u.length));if(!id){id=sorteiaTxt(7);I[id]={a,u:[]};mud=true;}const uu=[...new Set([...I[id].u,...u])];if(I[id].a!==a||uu.length!==I[id].u.length){I[id]={...I[id],a,u:uu};mud=true;}m.set(a,id);}if(mud)jset(DEXO.KI,I);return m;};
 const dexNome=a=>{const n=nomeVer(a,'Treinador');return /^Final \d/.test(n)?'Treinador':String(n).slice(0,24);};
 const dexDados=()=>{const G=new Map(),de=a=>{if(!G.has(a))G.set(a,{a,u:[],m:[],v:new Set(),q:0,h:0});return G.get(a);};
  for(const c of capturas()){const x=de(c.a);if(c.u&&!x.u.length)x.u=c.u;if(c.fora)x.v.add(c.n);else x.m.push([c.n,c.s?1:0,...(c.nk?[c.nk]:[])]);for(const z of jaTeve(c))if(z.a!==c.a){const y=de(z.a);y.v.add(c.n);if(z.u&&!y.u.length)y.u=z.u;}const o=de(dono0(c));o.q+=c.p;if(!c.g&&!c.ev)o.h++;}
  G.delete('Alguém');const ids=dexIds([...G.values()]),p={};for(const x of G.values()){const t=new Set(x.m.map(y=>y[0]));p[ids.get(x.a)]={n:dexNome(x.a),m:x.m,v:[...x.v].filter(n=>!t.has(n)),c:doces(x.a),q:x.q,h:x.h};}
- return {txt:JSON.stringify({g:loja().gens,p,r:rankSemana().filter(([a])=>ids.has(a)).slice(0,30).map(([a,x])=>[ids.get(a),x.pts,x.cap])}),ids};};
+ return {txt:JSON.stringify({g:loja().gens,p,o:Object.fromEntries((jget(DEXO.KO)||[]).filter(x=>Date.now()-x[3]<15*60000).map(x=>[x[0],[x[1],x[2]]])),r:rankSemana().filter(([a])=>ids.has(a)).slice(0,30).map(([a,x])=>[ids.get(a),x.pts,x.cap])}),ids};};
 const dexStatus=()=>jget(DEXO.KS)||{};
 let dexIndo=false,dexUlt='',dexVez=0;
 const dexManda=async(ja)=>{const n=NU();if(dexIndo||(!ja&&(!jget(DEXO.KC)||n.pausa()||n.parado('caca')||Date.now()<dexVez)))return dexStatus();const d=dexDados(),st=dexStatus();
@@ -7160,6 +7161,24 @@ const dexManda=async(ja)=>{const n=NU();if(dexIndo||(!ja&&(!jget(DEXO.KC)||n.pau
  }catch(e){dexVez=t+(e==='regras'?10:3)*60000;jset(DEXO.KS,{ok:e==='regras'?0:st.ok||0,erro:String(e),ts:t});ev('Pokédex online: '+e);}finally{dexIndo=false;}return dexStatus();};
 // link da pessoa, só quando a página está no ar
 const dexLink=a=>{try{if(!dexStatus().ok)return '';const x=capturas().find(c=>c.a===a);if(!x)return '';const id=dexIds([{a,u:x.u||[]}]).get(a);return `\n\n📱 Com os desenhos: ${DEXO.URL}#p=${id}`;}catch(e){return '';}};
+// v4.14: link particular, que deixa a pessoa evoluir e dar nome pela página
+const RED=/^\/entrar\s+(a\s+|na\s+)?(pokedex|dex)\s*$/;
+const dexEntrar=(eu,g)=>{if(!dexStatus().ok)return 'A Pokédex online ainda não está ligada.';if(g)return '📱 Pra usar a página, me chama no privado:\nhttps://wa.me/5511952977978?text=%2Fentrar%20dex';const x=capturas().find(c=>c.a===eu.nome);if(!x)return 'Você ainda não tem nenhum Pokémon. Captura um no grupo e me manda de novo 😉';
+ const id=dexIds([{a:eu.nome,u:x.u||eu.ids||[]}]).get(eu.nome),I=jget(DEXO.KI)||{};if(!I[id].k){I[id].k=sorteiaTxt(20);jset(DEXO.KI,I);}
+ return `📱 *${nomeVer(eu.nome,'Treinador')}*, abre este link uma vez e a página já sabe que é você. Aí dá pra evoluir e dar nome por lá:\n${DEXO.URL}#p=${id}&k=${I[id].k}\n\n🔒 É só seu: quem tiver ele mexe nos seus Pokémon.`;};
+const assina=async(k,t)=>{const e=new TextEncoder(),c=await crypto.subtle.importKey('raw',e.encode(k),{name:'HMAC',hash:'SHA-256'},false,['sign']),b=new Uint8Array(await crypto.subtle.sign('HMAC',c,e.encode(t)));return [...b].map(x=>x.toString(16).padStart(2,'0')).join('');};
+const reqDex=(method,data)=>new Promise((ok,rej)=>GM_xmlhttpRequest({method,url:DEXO.ACAO,data:data?JSON.stringify(data):undefined,timeout:15000,onload:r=>{if(r.status!==200)return rej('http '+r.status);try{ok(JSON.parse(r.responseText));}catch(e){rej(e);}},onerror:()=>rej('rede'),ontimeout:()=>rej('demorou')}));
+// pedido: {i:pessoa,a:'evo'|'nome',n:nº,v:nº da evolução,x:apelido,t:hora,r:número único,h:assinatura de i|a|n|v|x|t|r}. Vale por 12 h e uma vez só
+let lendoDex=false,dexErroEm=0;const lerDex=async()=>{const n=NU();if(lendoDex||respondendo||C.on||!dexStatus().ok||!dados()||n.pausa()||n.parado('caca')||Date.now()<dexErroEm)return;lendoDex=true;
+ try{let o;try{o=await reqDex('GET');}catch(e){dexErroEm=Date.now()+60000;return;}const ks=Object.keys(o||{}).sort().slice(0,30);if(!ks.length||respondendo||C.on)return;
+  respondendo=true;try{const V=jget(DEXO.KV)||[],R=(jget(DEXO.KO)||[]).filter(x=>Date.now()-x[3]<15*60000),I=jget(DEXO.KI)||{};let fez=false;
+   for(const q of ks){let x;try{x=JSON.parse(o[q]);}catch(e){continue;}if(!x||typeof x!=='object')continue;const p=I[String(x.i)],id=String(x.r||'');if(!p||!p.k||!/^\w{8,24}$/.test(id)||V.includes(id)||!(Math.abs(Date.now()-x.t)<12*36e5))continue;
+    if(await assina(p.k,[x.i,x.a,x.n,x.v||'',x.x||'',x.t,x.r].join('|'))!==x.h)continue;V.push(id);jset(DEXO.KV,V.slice(-300));fez=true;
+    const eu={nome:p.a,ids:p.u||[],ap:''},pk=lista().find(y=>y.n===+x.n);let ok=0,t='Não achei esse Pokémon.';if(pk)try{if(x.a==='evo'){evoluiu=null;t=evoluir(eu,pk.nome,{pk,novo:+x.v||0});ok=evoluiu?evoluiu.pk.n:0;evoluiu=null;}else if(x.a==='nome'){const nm=String(x.x||'').slice(0,30);t=nomear(eu,'/nomear '+pk.nome+' '+nm);ok=/deu um nome/.test(t)?pk.n:0;}else t='Não conheço esse pedido.';}catch(e){t='Não consegui agora. Tenta de novo.';ev('ERRO dex '+x.a+': '+e);}
+    R.push([id,ok,String(t).replace(/[*_]/g,'').slice(0,240),Date.now()]);jset(DEXO.KO,R.slice(-40));ev('PÁGINA · '+p.a+' · '+x.a+' '+(pk?pk.nome:x.n)+(ok?'':' · recusado'));}
+   await reqDex('PATCH',Object.fromEntries(ks.map(k=>[k,null]))).catch(()=>{});if(fez)await dexManda(true);
+  }finally{respondendo=false;}
+ }finally{lendoDex=false;}};
 const jogoCmd=async(m,ch,g,t)=>{const eu=quemMandou(m),c=soCmd(t),arg=t.replace(/^\S+\s*/,'').replace(/@\S+/g,' ').replace(/\s+/g,' ').trim();let r;
  if(eu.nome==='Alguém')r='Não consegui ver quem você é. Tenta de novo daqui a pouco.';
  else if(c==='/evoluir'){r=evoluir(eu,arg);if(evoluiu&&await fotoEvolucao(evoluiu,CAB+r,g))return;}
@@ -7414,7 +7433,7 @@ const RM=/^\/(cmd|comandos)(\s|$)/;
 const RX=/^\/(explica|explicar|explicacao)(\s|$)/;
 const EXPLICA=()=>{const o=loja(),P=CFG.PTS,G=GANHA,on=dexStatus().ok,T=CFG.CMD_TOP2,L=[];const add=(k,ic,tit,pal,txt)=>L.push({k,ic,tit,pal:[k,...pal],txt:txt.filter(x=>x!=null).join('\n')});
  add('captura','🌿','COMO CAPTURAR',['capturar','caca','cacar','caçada','spawn','pegar','pokemon','pkm','aparecer','jogo','jogar'],['Quando aparecer um Pokémon selvagem no grupo, manda o *nome dele* antes que ele fuja.',o.auto?`Eles aparecem todo dia, das ${LJ.DE}h às ${LJ.ATE}h.`:null,o.sorteio?`🎲 Nos primeiros ${CFG.SORTEIO_SEG} segundos, quem acertar até ${CFG.SORTEIO_JUNTO}s depois do primeiro entra num sorteio com ele. O primeiro tem mais chance.`:'O primeiro que acertar leva.',o.dica?'💡 Se alguém tentou e ninguém acertou, sai uma dica no meio do tempo.':null,'Capturou? Ele vai pra sua Pokédex e você ganha pontos e doces.']);
- add('dex','📘','POKÉDEX',['pokedex','meuspkm','colecao','lista','site','pagina','link'],['A Pokédex guarda *tudo que você já teve*, mesmo o que evoluiu ou foi trocado.','','• */dex* mostra o resumo da sua','• */dex completo* mostra a lista inteira','• */meuspkm* mostra só os que estão com você agora',on?`\n📱 Na página dá pra ver os desenhos, o que falta, quem tem cada Pokémon e a Pokédex de todo mundo. O seu link vem no */dex*, ou abre e escolhe o seu nome:\n${DEXO.URL}`:null]);
+ add('dex','📘','POKÉDEX',['pokedex','meuspkm','colecao','lista','site','pagina','link'],['A Pokédex guarda *tudo que você já teve*, mesmo o que evoluiu ou foi trocado.','','• */dex* mostra o resumo da sua','• */dex completo* mostra a lista inteira','• */meuspkm* mostra só os que estão com você agora',on?`\n📱 Na página dá pra ver os desenhos, o que falta, quem tem cada Pokémon e a Pokédex de todo mundo. O seu link vem no */dex*, ou abre e escolhe o seu nome:\n${DEXO.URL}\n\nPra evoluir por lá, manda */entrar dex* no privado da loja.`:null]);
  add('doces','🍬','DOCES',['doce','bala','ganhar'],['*Como ganhar*',`• Capturando: ${G.comum} (comum), ${G.incomum} (incomum), ${G.raro} (raro) ou ${G.lendario} (lendário)`,o.batalha?`• Batalhando: ${BAT.GANHA} pra quem vence e ${BAT.PERDE} pra quem perde, nas ${BAT.DIA} primeiras do dia e uma vez por dia contra a mesma pessoa`:null,o.batalha?`• Vencendo o ginásio do dia: ${BAT.GIN}`:null,'','*Pra que serve*',`• */evoluir*: ${CUSTO.comum} a ${CUSTO.lendario} doces`,`• */nomear*: ${NOMEAR} doces`,'','O seu total aparece no */dex*.']);
  add('evoluir','♻️','EVOLUIR',['evolucao','evolui','evolucoes'],['Manda */evoluir caterpie*. Gasta doces, e o Pokémon vira a próxima forma.','',`Custa ${CUSTO.comum} doces se ele é comum, ${CUSTO.incomum} se é incomum e ${CUSTO.lendario} se é lendário.`,'Se ele tem mais de uma evolução, escolhe assim: */evoluir eevee vaporeon*. Sem escolher, é sorteado.','O shiny continua shiny. O antigo fica registrado na Pokédex.','','Manda só */evoluir* pra ver quais já dá.']);
  add('troca','🔁','TROCAS',['trocar','trocas','aceito','recuso'],['Responde uma mensagem da pessoa com */trocar caterpie por pikachu*: primeiro o que você *dá*, depois o que você *quer*.','','A pessoa responde */aceito* ou */recuso*. Sem responder ninguém, a troca fica aberta pra quem tiver.','O Pokémon trocado continua registrado na sua Pokédex.',on?'Pra saber quem tem o que falta, abre a página do */dex* e toca no Pokémon.':null]);
@@ -7433,6 +7452,7 @@ const textoExplica=q=>{const L=EXPLICA(),p=norm(q).split(/[^a-z0-9]+/).filter(x=
 const cmdsGrupo=()=>['🤖 *Comandos que você pode usar aqui*','','🌿 *Pokémon*',
  '• /dex · sua Pokédex, com tudo que você já teve (/dex completo mostra a lista inteira)',
  '• /meuspkm · os Pokémon que você tem agora',
+ ...(dexStatus().ok?['• /entrar dex · no privado da loja: o seu link pra evoluir e dar nome pela página']:[]),
  `• ${CFG.CMD_TOP2} · ranking da caça da semana`,
  '• /trocar caterpie por pikachu · respondendo a mensagem da pessoa (sem responder ninguém, a troca fica aberta pra quem quiser)',
  '• /aceito · /recuso · responde uma troca',
@@ -7491,7 +7511,7 @@ const darNoGrupo=async(m,ch,g,t)=>{let r;try{const C_=W.require('WAWebCollection
   else if(!p||!p[2])throw 'Pra quem? Responde a mensagem da pessoa com /darpkm pikachu, marca ela, ou escreve /darpkm pikachu pra fulano.';
   r=await prepararPresente({pk,j,quem:p&&p[2],grupo:g,conta:val}).vai();}catch(e){r='⚠️ '+String(e);}
  await sendSelf('🤖 '+r);};
-setInterval(()=>lerCmds().catch(e=>ev('lerCmds '+e)),4000);setInterval(()=>dexManda().catch(e=>ev('dexManda '+e)),20000);setInterval(()=>lerRes().catch(e=>ev('lerRes '+e)),15000);
+setInterval(()=>lerCmds().catch(e=>ev('lerCmds '+e)),4000);setInterval(()=>dexManda().catch(e=>ev('dexManda '+e)),20000);setInterval(()=>lerDex().catch(e=>ev('lerDex '+e)),6000);setInterval(()=>lerRes().catch(e=>ev('lerRes '+e)),15000);
 C.timer=setInterval(()=>tick().catch(x=>ev('tick erro '+x)),4000);
 ev('script carregado (v0.7 · lista com '+lista().length+' Pokémon'+(CFG.AUTO_TRUBBY?' · próxima por horário: '+new Date(est().proximo).toLocaleString('pt-BR'):'')+(W.__nucleo?' · com Núcleo':' · SEM Núcleo')+')');
 })();
