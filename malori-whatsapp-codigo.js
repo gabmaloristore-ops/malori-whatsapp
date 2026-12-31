@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         malori TCG · WhatsApp (tudo num script só)
 // @namespace    malori-tcg
-// @version      4.29
+// @version      4.30
 // @description  Todos os scripts do WhatsApp da malori TCG num arquivo só: Núcleo (um por vez, /pausa, /status, /cmd), spoiler + Pix/envio + dados de envio, ajuste Pix/frete, lista de clientes, status na planilha, leilão automático, oferta do dia no grupo (19h), Caça Pokémon.
 // @match        https://web.whatsapp.com/*
 // @grant        GM_xmlhttpRequest
@@ -25,6 +25,7 @@
 // v2.76 (09/12/2026): abrir conversa — se a busca pelo nome inteiro não acha (emoji, "/" no nome, ex.: "🌊 Mar de Cartas/Grifo Geek", "VIT STORE TCG 💎🔥"), busca pelo pedaço de texto do nome e confere pelo título.
 // v2.75 (09/12/2026): atualização sem o Tampermonkey checar — o script instalado vira um carregador (v3.0) que puxa este arquivo (malori-whatsapp-codigo.js) por @require; com "Recursos externos → Intervalo de atualizações: Sempre" no Tampermonkey, a versão nova entra na próxima recarga.
 // v2.74 (09/12/2026): divulgação — no dia da live, a live passa na frente do leilão; VIT, PJ (2 posts/dia) e Biludo (até 5) recebem live E o outro tema no mesmo dia.
+// v4.30 (31/12/2026): Pokémon por compra com valores novos: incomum a partir de R$ 100, raro R$ 300, lendário R$ 1.000.
 // v4.29 (31/12/2026): revisão da Caça antes de valer: explicações mais curtas, respostas no privado sem fila travada, trocas e pedidos repetidos, nível do ginásio no máximo 1 por dia. Pokémon de começo direto no grupo (/pidgey, /caterpie, /weedle, /mankey), todos os dias de check-in guardados, aparições automáticas das 8h às 23h, chaves dos ovos e da vitrine no menu (desligam ao começar do zero) e ginásio direto pela Pokédex.
 // v4.28 (31/12/2026): /comecar (1 Pokémon de começo pra cada pessoa, no privado ou pela página; liga sozinho ao começar do zero), inicial de Kanto pra quem põe a Pokédex na tela do celular, ginásio com nível por pessoa (sobe a cada vitória), /checkin (só você: quem pegou o doce do dia), 2 doces a mais na 1ª captura do dia e lendário da caça de 3% pra 2%. /treino: contra o computador, com os próprios Pokémon ou sorteados e nível à escolha.
 // v4.27 (31/12/2026): mais jeitos de ganhar doce: 1 por dia ao abrir a Pokédex e tocar em pegar (mais 3 a cada 7 dias seguidos), e 1 pra quem fica em 1º no placar da plateia de uma batalha do grupo (um por dia, no mínimo 3 pontos). Nada disso sai no grupo.
@@ -256,7 +257,7 @@ const __corpo=function(){
 
 const U=typeof unsafeWindow!=='undefined'?unsafeWindow:window;
 if(U.__maloriTudo)return;
-const TUDO=U.__maloriTudo={versao:((U.__maloriCarregador||{}).codigo)||'4.29',partes:{}};
+const TUDO=U.__maloriTudo={versao:((U.__maloriCarregador||{}).codigo)||'4.30',partes:{}};
 const KD_LIGADO=false; // v3.65: jogo /kdpkm desligado a pedido do Gabriel; true traz tudo de volta (jogo, menu, comandos e textos)
 const parte=(nome,fn)=>{try{fn();TUDO.partes[nome]='ok';}catch(e){TUDO.partes[nome]='ERRO: '+e;try{console.error('[malori] parte '+nome+' falhou',e);}catch(x){}}};
 // v2.13: nome que aparece no GRUPO = só o primeiro nome ("Bruna trubby 0770 Ramos" → "Bruna"; "~ João" → "João"; só número → reserva)
@@ -6283,7 +6284,7 @@ TELAS.pokemon=['Pokémon no MALORI TCG',()=>{const k=W.__caca;if(!k||!k.loja){co
  c.append(el('div','font-size:14px;margin-top:8px','Tempo até fugir'),el('div',FRACO,o.fmin===o.fmax?`Sempre ${o.fmin} min, nos dois grupos.`:`Sorteado entre ${o.fmin} e ${o.fmax} min, nos dois grupos. Vale pro próximo.`),tp('Mínimo','fmin'),tp('Máximo','fmax'));
  c.append(chave('Sorteio entre quem acerta junto','Se o primeiro acerta nos 30 segundos iniciais, quem acertar até 5 segundos depois concorre com ele. Desligado, leva o primeiro. Você só leva se ninguém acertar até 5 segundos depois.',o.sorteio,()=>muda({sorteio:!o.sorteio}),'sorteio'));
  c.append(chave('Dica no meio do tempo','Só sai se alguém tentou e errou. Vale nos dois grupos.',o.dica,()=>muda({dica:!o.dica}),'dica'));
- c.append(chave('Pokémon por compra','No MALORI TCG: quem compra e paga ganha um. O grupo só vê quem ganhou e qual. Comum; a partir de R$ 50 incomum, R$ 150 raro, R$ 500 lendário.',o.compra,()=>muda({compra:!o.compra}),'compra'),chave('Campeão da semana','Pódio no MALORI TCG na segunda e um raro pro 1º. Soma os dois grupos. Você não entra.',o.campeao,()=>muda({campeao:!o.campeao}),'campeao'));
+ c.append(chave('Pokémon por compra','No MALORI TCG: quem compra e paga ganha um. O grupo só vê quem ganhou e qual. Comum; a partir de R$ 100 incomum, R$ 300 raro, R$ 1.000 lendário.',o.compra,()=>muda({compra:!o.compra}),'compra'),chave('Campeão da semana','Pódio no MALORI TCG na segunda e um raro pro 1º. Soma os dois grupos. Você não entra.',o.campeao,()=>muda({campeao:!o.campeao}),'campeao'));
  c.append(chave('Batalha e ginásio',o.batalha?'Ligado pra todo mundo: /batalhar respondendo alguém, /ginasio e /topbatalha. O resultado vale no grupo ou no privado da loja.':'Desligado pra todo mundo. Só você consegue mandar /batalhar, pra testar com alguém.',o.batalha,()=>muda({batalha:!o.batalha}),'batalha'));
  if(o.batalha){const l=el('div','display:flex;align-items:center;gap:8px;margin:6px 0'),l2=el('div','display:flex;align-items:center;gap:8px;margin:6px 0'),n2=el('strong','min-width:26px;text-align:center;font-size:16px',String(o.bdia)),bs=(t,x,r,c='simul',mx=5)=>{const e=botao(t,()=>muda({[c]:o[c]+x}),{css:'flex:none;width:40px;font-size:16px'});e.setAttribute('aria-label',r);e.disabled=o[c]+x<1||o[c]+x>mx;if(e.disabled)e.style.opacity='.4';return e;},n=el('strong','min-width:26px;text-align:center;font-size:16px',String(o.simul));n.dataset.simul='1';
   l.append(el('span','flex:1;font-size:14px','Batalhas ao mesmo tempo no grupo'),bs('−',-1,'Menos uma batalha por vez'),n,bs('+',1,'Mais uma batalha por vez'));n2.dataset.bdia='1';l2.append(el('span','flex:1;font-size:14px','Desafios por pessoa por dia'),bs('−',-1,'Menos um desafio por dia','bdia',10),n2,bs('+',1,'Mais um desafio por dia','bdia',10));c.append(l,l2,el('div',FRACO,'Conta quem chamou, não quem foi chamado. Cada pessoa fica em um desafio por vez. Você não tem limite.'));}
@@ -6474,7 +6475,7 @@ quandoPronto(()=>parte('Atualização',()=>{
 const W=U,RAW='https://raw.githubusercontent.com/gabmaloristore-ops/malori-whatsapp/main/malori-whatsapp-codigo.js',K='malori_atualiza';
 // v2.90: a versão "rodando" vem do próprio cabeçalho (@version) que o carregador 4.0 leu; o número fixo abaixo é só reserva.
 // (10/12: a v2.89 subiu o @version mas esqueceu este número → achava que estava velha e recarregava sem parar.)
-let AQUI='4.29';{const cc=(U.__maloriCarregador||{}).codigo;if(cc&&cc!=='?')AQUI=cc;}
+let AQUI='4.30';{const cc=(U.__maloriCarregador||{}).codigo;if(cc&&cc!=='?')AQUI=cc;}
 const sleep=x=>new Promise(r=>setTimeout(r,x));
 const jg=()=>{try{return JSON.parse(localStorage[K]||'{}')}catch(e){return {}}},js=o=>{try{localStorage[K]=JSON.stringify(o)}catch(e){}};
 const num=v=>String(v||'0').split('.').map(x=>parseInt(x)||0),maior=(a,b)=>{const x=num(a),y=num(b);for(let i=0;i<Math.max(x.length,y.length);i++){if((x[i]||0)!==(y[i]||0))return (x[i]||0)>(y[i]||0);}return false;};
@@ -7530,7 +7531,7 @@ const jogoCmd=async(m,ch,g,t)=>{const eu=quemMandou(m),c=soCmd(t),arg=t.replace(
  if(r)await W.__hidetag.responder(ch.id._serialized,x=>String(x.id.id)===String(m.id.id),CAB+r);};
 
 // ---------- v3.68: Pokémon por compra (v3.92: no MALORI TCG) e campeão da semana (v3.71: no MALORI TCG), das 9h às 21h ----------
-const PREMIO={GRUPO:LOJA,CAMPEAO:LOJA,DE:9,ATE:21,FAIXAS:[[500,'lendario'],[150,'raro'],[50,'incomum'],[0,'comum']],MAX:4},KP='malori_caca_compras',KW='malori_caca_campeao';
+const PREMIO={GRUPO:LOJA,CAMPEAO:LOJA,DE:9,ATE:21,FAIXAS:[[1000,'lendario'],[300,'raro'],[100,'incomum'],[0,'comum']],MAX:4},KP='malori_caca_compras',KW='malori_caca_campeao';
 const avisaDono=t=>NU().pvMod('🤖 '+t).catch(()=>{});
 // participante do grupo com esse número (compara DDD + 8 últimos, por causa do 9 na frente)
 const noGrupoPor=(zap,g)=>{const k=x=>{const d=soNum(x).replace(/^55(?=\d{10,11}$)/,'');return d.length>=10?d.slice(0,2)+d.slice(-8):'';},z=k(zap),ch=NU().chatPor(g),P=ch&&ch.groupMetadata&&ch.groupMetadata.participants,C_=W.require('WAWebCollections');if(!z)return null;
