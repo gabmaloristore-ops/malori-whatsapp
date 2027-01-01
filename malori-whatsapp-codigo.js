@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         malori TCG · WhatsApp (tudo num script só)
 // @namespace    malori-tcg
-// @version      4.46
+// @version      4.47
 // @description  Todos os scripts do WhatsApp da malori TCG num arquivo só: Núcleo (um por vez, /pausa, /status, /cmd), spoiler + Pix/envio + dados de envio, ajuste Pix/frete, lista de clientes, status na planilha, leilão automático, oferta do dia no grupo (19h), Caça Pokémon.
 // @match        https://web.whatsapp.com/*
 // @grant        GM_xmlhttpRequest
@@ -25,6 +25,7 @@
 // v2.76 (09/12/2026): abrir conversa — se a busca pelo nome inteiro não acha (emoji, "/" no nome, ex.: "🌊 Mar de Cartas/Grifo Geek", "VIT STORE TCG 💎🔥"), busca pelo pedaço de texto do nome e confere pelo título.
 // v2.75 (09/12/2026): atualização sem o Tampermonkey checar — o script instalado vira um carregador (v3.0) que puxa este arquivo (malori-whatsapp-codigo.js) por @require; com "Recursos externos → Intervalo de atualizações: Sempre" no Tampermonkey, a versão nova entra na próxima recarga.
 // v2.74 (09/12/2026): divulgação — no dia da live, a live passa na frente do leilão; VIT, PJ (2 posts/dia) e Biludo (até 5) recebem live E o outro tema no mesmo dia.
+// v4.47 (01/01/2027): placar de vitórias entre os dois na tela de espera da batalha (pedido do dono). Conta desde que zerou, com revanche e torneio; luta de chefão conta à parte.
 // v4.46 (01/01/2027): página da batalha: o placar do Quem é esse Pokémon aparece também pra quem está esperando, com os dois jogadores (pedido do dono). O doce da plateia segue só pra quem assiste.
 // v4.45 (01/01/2027): o lendário do evento também pode ser arriscado na Pokédex, como o do torneio (pedido do dono).
 // v4.44 (01/01/2027): /evento teste sorte: um lendário de torneio de mentira aparece só na Pokédex do dono, no aparelho liberado, pra ele testar o Arriscar outro. Não mexe nos Pokémon dele. Chefão: o primeiro dele é sempre forte contra o primeiro da pessoa.
@@ -274,7 +275,7 @@ const __corpo=function(){
 
 const U=typeof unsafeWindow!=='undefined'?unsafeWindow:window;
 if(U.__maloriTudo)return;
-const TUDO=U.__maloriTudo={versao:((U.__maloriCarregador||{}).codigo)||'4.46',partes:{}};
+const TUDO=U.__maloriTudo={versao:((U.__maloriCarregador||{}).codigo)||'4.47',partes:{}};
 const KD_LIGADO=false; // v3.65: jogo /kdpkm desligado a pedido do Gabriel; true traz tudo de volta (jogo, menu, comandos e textos)
 const parte=(nome,fn)=>{try{fn();TUDO.partes[nome]='ok';}catch(e){TUDO.partes[nome]='ERRO: '+e;try{console.error('[malori] parte '+nome+' falhou',e);}catch(x){}}};
 // v2.13: nome que aparece no GRUPO = só o primeiro nome ("Bruna trubby 0770 Ramos" → "Bruna"; "~ João" → "João"; só número → reserva)
@@ -6499,7 +6500,7 @@ quandoPronto(()=>parte('Atualização',()=>{
 const W=U,RAW='https://raw.githubusercontent.com/gabmaloristore-ops/malori-whatsapp/main/malori-whatsapp-codigo.js',K='malori_atualiza';
 // v2.90: a versão "rodando" vem do próprio cabeçalho (@version) que o carregador 4.0 leu; o número fixo abaixo é só reserva.
 // (10/12: a v2.89 subiu o @version mas esqueceu este número → achava que estava velha e recarregava sem parar.)
-let AQUI='4.46';{const cc=(U.__maloriCarregador||{}).codigo;if(cc&&cc!=='?')AQUI=cc;}
+let AQUI='4.47';{const cc=(U.__maloriCarregador||{}).codigo;if(cc&&cc!=='?')AQUI=cc;}
 const sleep=x=>new Promise(r=>setTimeout(r,x));
 const jg=()=>{try{return JSON.parse(localStorage[K]||'{}')}catch(e){return {}}},js=o=>{try{localStorage[K]=JSON.stringify(o)}catch(e){}};
 const num=v=>String(v||'0').split('.').map(x=>parseInt(x)||0),maior=(a,b)=>{const x=num(a),y=num(b);for(let i=0;i<Math.max(x.length,y.length);i++){if((x[i]||0)!==(y[i]||0))return (x[i]||0)>(y[i]||0);}return false;};
@@ -7359,7 +7360,10 @@ const RB=/^\/(lendario|ovo|medalhas?|batalhar|batalha|bora|torneio|resultado|gin
 const B64_='ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_',B32_='ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
 const GINS=['Pedra','Inseto','Água','Elétrico','Veneno','Lutador','Fogo','Dragão']; // mesma ordem da página
 const batalhas=()=>jget(KB)||[],jog=x=>({nome:x.a,ids:x.u||[]}),diaSP=(t=Date.now())=>Math.floor((t-3*3600000)/86400000);
-const salvaBat=l=>jset(KB,l.filter(b=>b.ts>Date.now()-60*86400000&&(b.fim||b.ate>Date.now()-864e5)));
+// batalha terminada fica guardada por mais de um ano, pro placar entre os dois; depois de 60 dias perde o link e a chave
+const salvaBat=l=>jset(KB,l.filter(b=>b.fim?b.ts>Date.now()-400*864e5:b.ate>Date.now()-864e5).map(b=>{if(b.ts>Date.now()-60*864e5)return b;const {l:_l,k:_k,...z}=b;return z;}));
+// vitórias de cada um entre os dois, [minhas, dele], contando revanche. ch = só lutas de chefão, ou só as outras
+const duelo=(eu,alvo,ch)=>{const r=[0,0];for(const b of batalhas()){if(!b.fim||b.c)continue;const a=mesmaPessoa(jog(b.x),eu)&&mesmaPessoa(jog(b.y),alvo)?0:mesmaPessoa(jog(b.y),eu)&&mesmaPessoa(jog(b.x),alvo)?1:-1;if(a<0)continue;const so=(g,c)=>{if((g===0||g===1)&&!!c===!!ch)r[g^a]++;};so(b.g_,b.ch);for(const x of b.rv||[])so(x[0],b.es?(lerCod(x[2])||{}).ch:b.ch);}return r;};
 const codNovo=ja=>{let c;do c=Array.from({length:5},()=>B32_[Math.floor(Math.random()*32)]).join('');while(ja(c));return c;};
 const conta_=t=>{let h=0x811c9dc5;for(const c of 'malori'+t){h^=c.charCodeAt(0);h=Math.imul(h,0x01000193)>>>0;}h^=h>>>15;h=Math.imul(h,0x2c1b3c6d)>>>0;h^=h>>>12;return h>>>0;};
 const b32_=(n,q)=>{let r='';for(let i=0;i<q;i++){r=B32_[n%32]+r;n=Math.floor(n/32);}return r;};
@@ -7389,7 +7393,7 @@ const desafiar=(eu,alvo,g,ch)=>{if(!alvo)return USO_BAT;if(mesmaPessoa(alvo,eu))
  if(l.some(b=>!b.fim&&b.ate>A&&b.g===g&&par(b)&&(A-b.ts<5*60000||b.x.e&&b.y.e&&A-b.ts<BAT.LUTA*60000)))return `Vocês dois já têm um desafio aberto. É só abrir o link que mandei agora há pouco 👆`;
  {const t=trava(eu,alvo,g);if(t)return t;}
  let n1=nomeLink(nomeVer(eu.nome)),n2=nomeLink(nomeVer(alvo.nome));if(n1===n2)n2=n2.slice(0,10)+' 2';
- const id=codNovo(c=>l.some(b=>b.id===c)||!!(jget(KG)||{p:{}}).p[c]),link=linkBat('b',id,[[n1,te,itLink(eu)+(ch?'C':es?'E':'')],[n2,ta,itLink(alvo)]],'1');salvaBat([...l.filter(b=>b.fim||!par(b)),{id,ts:A,ate:A+BAT.MIN*60000,g,k:chaveBat(),l:link,x:{a:eu.nome,u:eu.ids||[]},y:{a:alvo.nome,u:alvo.ids||[]},...(ch?{ch:1}:es?{es:1}:{})}]);ev('BATALHA · '+eu.nome+' x '+alvo.nome+' · '+id+(ch?' · chefão':''));
+ const id=codNovo(c=>l.some(b=>b.id===c)||!!(jget(KG)||{p:{}}).p[c]),link=linkBat('b',id,[[n1,te,itLink(eu)+(ch?'C':es?'E':'')],[n2,ta,itLink(alvo)+'P'+duelo(eu,alvo,ch).map(v=>B64_[Math.min(63,v)]).join('')]],'1');salvaBat([...l.filter(b=>b.fim||!par(b)),{id,ts:A,ate:A+BAT.MIN*60000,g,k:chaveBat(),l:link,x:{a:eu.nome,u:eu.ids||[]},y:{a:alvo.nome,u:alvo.ids||[]},...(ch?{ch:1}:es?{es:1}:{})}]);ev('BATALHA · '+eu.nome+' x '+alvo.nome+' · '+id+(ch?' · chefão':''));
  return (ch?`👑 *O CHEFÃO DESAFIOU ${nomeVer(alvo.nome).toUpperCase()}!*\n*${nomeVer(eu.nome)}* vem com um time montado contra o seu, um pouco mais forte. Se você vencer, leva *${nDoces(BAT.CHEFE)}*!\n\n`:`⚔️ *${nomeVer(eu.nome).toUpperCase()} DESAFIOU ${nomeVer(alvo.nome).toUpperCase()}!*\n`+(es?`👑 ${nomeVer(eu.nome)} escolhe na hora: o time normal ou o de *chefão*, um pouco mais forte. Vencer o chefão vale *${nDoces(BAT.CHEFE)}*.\n\n`:''))+`1. Os dois abrem o link e tocam em *Vou batalhar*.\n2. Na primeira vez, envia a mensagem pronta e abre o link que chega no privado.\nO resultado sai aqui sozinho ✅ Pra assistir, usa o mesmo link 👀\n\n${link}\n\n🔑 Sala *${id}* · _vale por 1 hora_`;};
 // v4.16: desafio aberto pro grupo todo: /batalhar sem responder ninguém; o primeiro /bora (ou outro /batalhar sozinho) entra
 const KAB='malori_caca_aberta',ABRE=15,abertas=()=>(jget(KAB)||[]).filter(x=>x.ts>Date.now()-ABRE*60000);
