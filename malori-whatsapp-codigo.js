@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         malori TCG · WhatsApp (tudo num script só)
 // @namespace    malori-tcg
-// @version      4.41
+// @version      4.42
 // @description  Todos os scripts do WhatsApp da malori TCG num arquivo só: Núcleo (um por vez, /pausa, /status, /cmd), spoiler + Pix/envio + dados de envio, ajuste Pix/frete, lista de clientes, status na planilha, leilão automático, oferta do dia no grupo (19h), Caça Pokémon.
 // @match        https://web.whatsapp.com/*
 // @grant        GM_xmlhttpRequest
@@ -25,6 +25,7 @@
 // v2.76 (09/12/2026): abrir conversa — se a busca pelo nome inteiro não acha (emoji, "/" no nome, ex.: "🌊 Mar de Cartas/Grifo Geek", "VIT STORE TCG 💎🔥"), busca pelo pedaço de texto do nome e confere pelo título.
 // v2.75 (09/12/2026): atualização sem o Tampermonkey checar — o script instalado vira um carregador (v3.0) que puxa este arquivo (malori-whatsapp-codigo.js) por @require; com "Recursos externos → Intervalo de atualizações: Sempre" no Tampermonkey, a versão nova entra na próxima recarga.
 // v2.74 (09/12/2026): divulgação — no dia da live, a live passa na frente do leilão; VIT, PJ (2 posts/dia) e Biludo (até 5) recebem live E o outro tema no mesmo dia.
+// v4.42 (01/01/2027): modo chefão (pedido do dono): respondendo a pessoa com /chefao, só ele, o time dele é montado na hora contra os 3 que ela escolher: 2 com vantagem de tipo e o outro parelho. Na simulação ela vence umas 3 em cada 10. Quem vence o chefão ganha 4 doces. Não conta no ranking.
 // v4.41 (01/01/2027): evoluções como nos jogos originais (pedido do dono). Kadabra, Machoke, Graveler e Haunter evoluem quando são trocados e ficam com quem recebe, sem gastar doce pra evoluir. Quem evolui com pedra usa a pedra no lugar dos doces: /pedra no grupo ou a aba Loja da Pokédex, 10 doces cada. Quem já evoluiu fica como está.
 // v4.40 (01/01/2027): trava nas trocas (pedido do dono, pra ninguém fechar a Pokédex só rodando Pokémon): quem chegou em troca fica 7 dias sem poder ser trocado de novo, cada pessoa fecha até 2 trocas por dia e cada um paga 1 doce quando a troca fecha. Os três números mudam no menu. O /evoluir sozinho avisa que também dá pra evoluir pela Pokédex.
 //   Evento de lançamento ligado, com o aviso que o dono aprovou. A divulgação que chama pro grupo agora fala do jogo (texto aprovado por ele). O /cacainfo mostra o movimento do grupo.
@@ -269,7 +270,7 @@ const __corpo=function(){
 
 const U=typeof unsafeWindow!=='undefined'?unsafeWindow:window;
 if(U.__maloriTudo)return;
-const TUDO=U.__maloriTudo={versao:((U.__maloriCarregador||{}).codigo)||'4.41',partes:{}};
+const TUDO=U.__maloriTudo={versao:((U.__maloriCarregador||{}).codigo)||'4.42',partes:{}};
 const KD_LIGADO=false; // v3.65: jogo /kdpkm desligado a pedido do Gabriel; true traz tudo de volta (jogo, menu, comandos e textos)
 const parte=(nome,fn)=>{try{fn();TUDO.partes[nome]='ok';}catch(e){TUDO.partes[nome]='ERRO: '+e;try{console.error('[malori] parte '+nome+' falhou',e);}catch(x){}}};
 // v2.13: nome que aparece no GRUPO = só o primeiro nome ("Bruna trubby 0770 Ramos" → "Bruna"; "~ João" → "João"; só número → reserva)
@@ -774,6 +775,7 @@ N.textoCmds=()=>['🤖 *Comandos dos scripts*','',
  '• /linkbatalha · em qualquer conversa: manda um link de batalha aberto, pra jogar com quem não é do grupo (sem confirmar quem é; não vale doce nem ranking)',
  '• /cancelar · cancela o desafio de batalha aberto (você cancela qualquer um: respondendo a pessoa, ou /cancelar CODIGO)',
  '• /batalhar · respondendo a mensagem da pessoa: solta o link da batalha; sozinho, chama o grupo, e o 1º /bora entra · /ginasio · link do ginásio do dia · /topbatalha · ranking da semana (liga no menu 🎴 > Pokémon no grupo)',
+ '• /chefao · respondendo a mensagem da pessoa: você desafia como chefão, com um time montado contra o dela (ela vence umas 3 em cada 10 e leva 4 doces)',
  '• /lendario · como está o lendário da semana (liga e solta no menu 🎴 > Pokémon no grupo)',
  '• /evoluir caterpie · gasta doces: 6 comum, 15 incomum, 25 lendário',
  '• /pedra fogo · compra uma pedra de evolução por 10 doces (só /pedra mostra todas)',
@@ -6493,7 +6495,7 @@ quandoPronto(()=>parte('Atualização',()=>{
 const W=U,RAW='https://raw.githubusercontent.com/gabmaloristore-ops/malori-whatsapp/main/malori-whatsapp-codigo.js',K='malori_atualiza';
 // v2.90: a versão "rodando" vem do próprio cabeçalho (@version) que o carregador 4.0 leu; o número fixo abaixo é só reserva.
 // (10/12: a v2.89 subiu o @version mas esqueceu este número → achava que estava velha e recarregava sem parar.)
-let AQUI='4.41';{const cc=(U.__maloriCarregador||{}).codigo;if(cc&&cc!=='?')AQUI=cc;}
+let AQUI='4.42';{const cc=(U.__maloriCarregador||{}).codigo;if(cc&&cc!=='?')AQUI=cc;}
 const sleep=x=>new Promise(r=>setTimeout(r,x));
 const jg=()=>{try{return JSON.parse(localStorage[K]||'{}')}catch(e){return {}}},js=o=>{try{localStorage[K]=JSON.stringify(o)}catch(e){}};
 const num=v=>String(v||'0').split('.').map(x=>parseInt(x)||0),maior=(a,b)=>{const x=num(a),y=num(b);for(let i=0;i<Math.max(x.length,y.length);i++){if((x[i]||0)!==(y[i]||0))return (x[i]||0)>(y[i]||0);}return false;};
@@ -7344,8 +7346,8 @@ const quemMarcou=(m,ch,uso)=>{const C_=W.require('WAWebCollections'),marc=(m.men
 // ---------- v3.97: batalha pelo grupo ----------
 // O link leva os Pokémon que cada um tem agora (até 18, um de cada espécie, os mais raros primeiro) e a força de cada um. A luta roda na página, entre os dois celulares.
 // No fim, um dos dois manda /resultado CODIGO. O código tem uma conta no fim, então não dá pra digitar errado, e cada batalha só vale uma vez. A força (IV) nunca é citada em mensagem.
-const BAT={URL:'https://gabmaloristore-ops.github.io/malori-whatsapp/batalha/',MIN:60,MAX:18,ENTRA:10,LUTA:25,GANHA:2,PERDE:1,DIA:2,GIN:1},KB='malori_caca_batalhas',KG='malori_caca_ginasio';
-const RB=/^\/(lendario|ovo|medalhas?|batalhar|batalha|bora|torneio|resultado|ginasio|topbatalha|entrar|cancelar|comecar|treino)(\s|$)/;
+const BAT={URL:'https://gabmaloristore-ops.github.io/malori-whatsapp/batalha/',MIN:60,MAX:18,ENTRA:10,LUTA:25,GANHA:2,PERDE:1,DIA:2,GIN:1,CHEFE:4},KB='malori_caca_batalhas',KG='malori_caca_ginasio';
+const RB=/^\/(lendario|ovo|medalhas?|batalhar|batalha|bora|torneio|resultado|ginasio|topbatalha|entrar|cancelar|comecar|treino|chefao)(\s|$)/;
 const B64_='ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_',B32_='ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
 const GINS=['Pedra','Inseto','Água','Elétrico','Veneno','Lutador','Fogo','Dragão']; // mesma ordem da página
 const batalhas=()=>jget(KB)||[],jog=x=>({nome:x.a,ids:x.u||[]}),diaSP=(t=Date.now())=>Math.floor((t-3*3600000)/86400000);
@@ -7363,7 +7365,7 @@ const USO_BAT='⚔️ Pra desafiar alguém, responde a mensagem da pessoa com */
 const faltaTime=(j,n)=>`*${nomeVer(j.nome)}* precisa de pelo menos 3 Pokémon diferentes pra batalhar e tem ${n}.\n`+(loja().comeco&&!(comecoDe(j)&1)?'🌱 Manda */comecar* no privado da loja e ganha o primeiro.':'🌿 Captura mais no grupo. Enquanto isso, dá pra jogar com sorteados: */treino* no privado da loja.');
 const lerCod=t=>{const c=String(t||'').toUpperCase().replace(/^\s*\/RESULTADO/,'').replace(/[^A-Z0-9]/g,'').slice(0,14);if(c.length!==14||c.slice(10)!==b32_(conta_(c.slice(0,10))%1048576,4))return null;let n=0;for(const x of c.slice(5,10))n=n*32+B32_.indexOf(x);return {id:c.slice(0,5),g:n%2,des:n>>1&1,pe:n>>2&3,n:n>>4&63,dest:n>>10&2047,kos:n>>21&3};};
 const vitorias=n=>n+(n===1?' vitória':' vitórias');
-const rankBat=(ini=inicioSemana())=>{const r={};for(const b of batalhas())if(b.fim&&b.fim>=ini&&b.x.a!==b.y.a)for(const [k,z] of [[0,b.x],[1,b.y]]){if(ehDono(z.a))continue;const e=r[z.a]||(r[z.a]={v:0,d:0,ult:0});if(b.g_===k){e.v++;e.ult=b.fim;}else e.d++;}return Object.entries(r).sort((a,b)=>b[1].v-a[1].v||a[1].d-b[1].d||a[1].ult-b[1].ult);};
+const rankBat=(ini=inicioSemana())=>{const r={};for(const b of batalhas())if(b.fim&&!b.ch&&b.fim>=ini&&b.x.a!==b.y.a)for(const [k,z] of [[0,b.x],[1,b.y]]){if(ehDono(z.a))continue;const e=r[z.a]||(r[z.a]={v:0,d:0,ult:0});if(b.g_===k){e.v++;e.ult=b.fim;}else e.d++;}return Object.entries(r).sort((a,b)=>b[1].v-a[1].v||a[1].d-b[1].d||a[1].ult-b[1].ult);};
 const textoRankBat=()=>{const l=rankBat().filter(x=>x[1].v).slice(0,10);return l.length?'⚔️ *RANKING DE BATALHA · SEMANA*\n_(zera toda segunda às 00h)_\n\n'+l.map(([n,x],i)=>`${['🥇','🥈','🥉'][i]||(i+1)+'.'} ${nomeVer(n)} · *${vitorias(x.v)}* e ${x.d} ${x.d===1?'derrota':'derrotas'}`).join('\n'):'⚔️ Ninguém venceu batalha nesta semana ainda.\n'+USO_BAT;};
 // quem não pode começar agora (já em desafio, limite do dia, vaga ocupada). '' = pode. alvo pode ser null (desafio aberto)
 const trava=(eu,alvo,g)=>{const l=batalhas(),A=Date.now(),par=b=>!!alvo&&!b.c&&[jog(b.x),jog(b.y)].some(j=>mesmaPessoa(j,eu))&&[jog(b.x),jog(b.y)].some(j=>mesmaPessoa(j,alvo));
@@ -7373,14 +7375,14 @@ const trava=(eu,alvo,g)=>{const l=batalhas(),A=Date.now(),par=b=>!!alvo&&!b.c&&[
   const N=loja().bdia,hj=l.filter(b=>!b.c&&diaSP(b.ts)===diaSP()&&mesmaPessoa(jog(b.x),eu)).length;if(hj>=N)return `Você já começou ${N===1?'o seu desafio':`os seus ${N} desafios`} de hoje. Amanhã tem mais! Se alguém te chamar, você ainda pode batalhar 😉`;
   if(rola.length>=loja().simul){const m=Math.min(...rola.map(falta));return `⏳ Já tem batalha rolando: ${rola.map(nb).join(' e ')}. Pra não misturar, é ${loja().simul===1?'uma':loja().simul} por vez.\nDesafia de novo quando sair o resultado, ou em até ${min(m)}. Enquanto isso dá pra assistir pelo link deles 👀`;}}
  return '';};
-const desafiar=(eu,alvo,g)=>{if(!alvo)return USO_BAT;if(mesmaPessoa(alvo,eu))return 'Não dá pra batalhar com você mesmo 😅';const te=timeDe(eu.nome),ta=timeDe(alvo.nome);if(te.length<3)return faltaTime(eu,te.length);if(ta.length<3)return faltaTime(alvo,ta.length);
+const desafiar=(eu,alvo,g,ch)=>{if(!alvo)return USO_BAT;if(mesmaPessoa(alvo,eu))return 'Não dá pra batalhar com você mesmo 😅';const te=ch?[6,9,3].map(n=>({n,iv:[15,15,15,15,15,15]})):timeDe(eu.nome),ta=timeDe(alvo.nome);if(te.length<3)return faltaTime(eu,te.length);if(ta.length<3)return faltaTime(alvo,ta.length);
  const l=batalhas(),A=Date.now(),par=b=>!b.c&&[jog(b.x),jog(b.y)].some(j=>mesmaPessoa(j,eu))&&[jog(b.x),jog(b.y)].some(j=>mesmaPessoa(j,alvo));
  // já tem uma aberta entre os dois: não solta outro link igual (nem no meio da luta deles)
  if(l.some(b=>!b.fim&&b.ate>A&&b.g===g&&par(b)&&(A-b.ts<5*60000||b.x.e&&b.y.e&&A-b.ts<BAT.LUTA*60000)))return `Vocês dois já têm um desafio aberto. É só abrir o link que mandei agora há pouco 👆`;
  {const t=trava(eu,alvo,g);if(t)return t;}
  let n1=nomeLink(nomeVer(eu.nome)),n2=nomeLink(nomeVer(alvo.nome));if(n1===n2)n2=n2.slice(0,10)+' 2';
- const id=codNovo(c=>l.some(b=>b.id===c)||!!(jget(KG)||{p:{}}).p[c]),link=linkBat('b',id,[[n1,te,itLink(eu)],[n2,ta,itLink(alvo)]],'1');salvaBat([...l.filter(b=>b.fim||!par(b)),{id,ts:A,ate:A+BAT.MIN*60000,g,k:chaveBat(),l:link,x:{a:eu.nome,u:eu.ids||[]},y:{a:alvo.nome,u:alvo.ids||[]}}]);ev('BATALHA · '+eu.nome+' x '+alvo.nome+' · '+id);
- return `⚔️ *${nomeVer(eu.nome).toUpperCase()} DESAFIOU ${nomeVer(alvo.nome).toUpperCase()}!*\n1. Os dois abrem o link e tocam em *Vou batalhar*.\n2. Na primeira vez, envia a mensagem pronta e abre o link que chega no privado.\nO resultado sai aqui sozinho ✅ Pra assistir, usa o mesmo link 👀\n\n${link}\n\n🔑 Sala *${id}* · _vale por 1 hora_`;};
+ const id=codNovo(c=>l.some(b=>b.id===c)||!!(jget(KG)||{p:{}}).p[c]),link=linkBat('b',id,[[n1,te,itLink(eu)+(ch?'C':'')],[n2,ta,itLink(alvo)]],'1');salvaBat([...l.filter(b=>b.fim||!par(b)),{id,ts:A,ate:A+BAT.MIN*60000,g,k:chaveBat(),l:link,x:{a:eu.nome,u:eu.ids||[]},y:{a:alvo.nome,u:alvo.ids||[]},...(ch?{ch:1}:{})}]);ev('BATALHA · '+eu.nome+' x '+alvo.nome+' · '+id+(ch?' · chefão':''));
+ return (ch?`👑 *O CHEFÃO DESAFIOU ${nomeVer(alvo.nome).toUpperCase()}!*\n*${nomeVer(eu.nome)}* vem com um time montado contra o seu, um pouco mais forte. Se você vencer, leva *${nDoces(BAT.CHEFE)}*!\n\n`:`⚔️ *${nomeVer(eu.nome).toUpperCase()} DESAFIOU ${nomeVer(alvo.nome).toUpperCase()}!*\n`)+`1. Os dois abrem o link e tocam em *Vou batalhar*.\n2. Na primeira vez, envia a mensagem pronta e abre o link que chega no privado.\nO resultado sai aqui sozinho ✅ Pra assistir, usa o mesmo link 👀\n\n${link}\n\n🔑 Sala *${id}* · _vale por 1 hora_`;};
 // v4.16: desafio aberto pro grupo todo: /batalhar sem responder ninguém; o primeiro /bora (ou outro /batalhar sozinho) entra
 const KAB='malori_caca_aberta',ABRE=15,abertas=()=>(jget(KAB)||[]).filter(x=>x.ts>Date.now()-ABRE*60000);
 const outraAberta=(eu,g)=>abertas().find(x=>x.g===g&&!mesmaPessoa(jog(x),eu));
@@ -7546,11 +7548,11 @@ const resultado=(eu,txt)=>{const c=lerCod(txt);if(!c)return {aqui:'Esse código 
  if(b.c)return {aqui:'Esse desafio foi cancelado, então o resultado não vale.'};
  if(b.k&&!(b.x.e&&b.y.e))return {aqui:`Esse resultado não vale: *${nomeVer((b.x.e?b.y:b.x).a)}* não pegou a entrada da batalha.`};
  if(b.ate<Date.now()-180*60000)return {aqui:'Esse desafio já venceu. Manda */batalhar* de novo pra valer.'};
- const v=c.g?b.y:b.x,p=c.g?b.x:b.y,hoje=diaSP(),dia=l.filter(z=>z.fim&&diaSP(z.fim)===hoje),de=(z,a)=>[z.x,z.y].some(k=>mesmaPessoa(jog(k),jog(a))),par=dia.some(z=>de(z,v)&&de(z,p)),dv=par||dia.filter(z=>de(z,v)).length>=BAT.DIA?0:BAT.GANHA,dp=par||dia.filter(z=>de(z,p)).length>=BAT.DIA?0:BAT.PERDE;
+ const v=c.g?b.y:b.x,p=c.g?b.x:b.y,hoje=diaSP(),dia=l.filter(z=>z.fim&&diaSP(z.fim)===hoje),de=(z,a)=>[z.x,z.y].some(k=>mesmaPessoa(jog(k),jog(a))),par=dia.some(z=>de(z,v)&&de(z,p)),dv=b.ch?(par||!c.g?0:BAT.CHEFE):par||dia.filter(z=>de(z,v)).length>=BAT.DIA?0:BAT.GANHA,dp=b.ch&&c.g?0:par||dia.filter(z=>de(z,p)).length>=BAT.DIA?0:BAT.PERDE;
  b.fim=Date.now();b.g_=c.g;b.dv=dv;b.dp=dp;salvaBat(l);darDoces(jog(v),dv);darDoces(jog(p),dp);aquece(jog(v));anotar('batalha',v.a,'venceu',p.a,'doces '+dv+' e '+dp);ev('BATALHA fim · '+v.a+' venceu '+p.a);
  const rk=rankBat(),pos=rk.findIndex(x=>x[0]===v.a),pk=lista().find(x=>x.n===c.dest),dc=[dv&&`${nomeVer(v.a)} +${dv}`,dp&&`${nomeVer(p.a)} +${dp}`].filter(Boolean);
  const tt=torneio(),tx_=b.tor!=null&&tt&&tt.ts===b.tt?torAvanca(b.tor,torI(tt,jog(v))):'';
- return {g:b.g,aqui:'Resultado anotado! Já saiu no grupo 👍',grupo:`⚔️ *${nomeVer(v.a).toUpperCase()} VENCEU ${nomeVer(p.a).toUpperCase()}!*\n`+(c.des?`${nomeVer(p.a)} desistiu no meio.`:`${pk?`⭐ Destaque: ${pk.nome}${c.kos?` (${c.kos} ${c.kos===1?'nocaute':'nocautes'})`:''}\n`:''}💪 Terminou com ${c.pe}${b.tor!=null&&c.pe===3?' ou mais':''} de pé`)+(dc.length?`\n🍬 ${dc.join(' · ')}`:'')+(pos>=0?`\n🏆 ${pos+1}º na semana, com ${vitorias(rk[pos][1].v)} (*/topbatalha*)`:'')+(tx_?'\n\n'+tx_:'')};};
+ return {g:b.g,aqui:'Resultado anotado! Já saiu no grupo 👍',grupo:`${b.ch?'👑':'⚔️'} *${b.ch&&!c.g?'O CHEFÃO ':''}${nomeVer(v.a).toUpperCase()} VENCEU ${b.ch&&c.g?'O CHEFÃO ':''}${nomeVer(p.a).toUpperCase()}!*\n`+(c.des?`${nomeVer(p.a)} desistiu no meio.`:`${pk?`⭐ Destaque: ${pk.nome}${c.kos?` (${c.kos} ${c.kos===1?'nocaute':'nocautes'})`:''}\n`:''}💪 Terminou com ${c.pe}${b.tor!=null&&c.pe===3?' ou mais':''} de pé`)+(dc.length?`\n🍬 ${dc.join(' · ')}`:'')+(pos>=0&&!b.ch?`\n🏆 ${pos+1}º na semana, com ${vitorias(rk[pos][1].v)} (*/topbatalha*)`:'')+(tx_?'\n\n'+tx_:'')};};
 // v4.24: revanche (amistosa): só avisa no grupo. Os dois celulares mandam o mesmo código, então o segundo é ignorado. rv = [[quem venceu, hora, código]]
 const REV={MAX:10,HORAS:3,JUNTO:45};
 const revanche=(id,cod)=>{const c=lerCod(cod),l=batalhas(),b=c&&c.id===id&&l.find(b=>b.id===id);if(!b||!b.fim||b.c||b.tor!=null||Date.now()-b.fim>REV.HORAS*3600000)return null;const a=b.rv||(b.rv=[]);if(a.length>=REV.MAX||a.some(x=>x[2]===cod)||a.length&&Date.now()-a.at(-1)[1]<REV.JUNTO*1000)return null;
@@ -7607,7 +7609,7 @@ const batalhaCmd=async(m,ch,g,t,eu)=>{const c=soCmd(t);if(RED.test(t))return dex
  if(c==='/resultado'){const r=resultado(eu,m.body);if(r.grupo){if(r.g===g)return r.grupo;await naoGrupo(r.g,r.grupo);return r.aqui;}return g&&r.ja?'':r.aqui;}
  if(c==='/cancelar'){const r=cancelar(eu,m,ch,g);if(!r.grupo||r.g===g)return r.grupo||r.aqui;await naoGrupo(r.g,r.grupo);return r.aqui;}
  if(c==='/torneio'&&!g)return torCmd(eu,'',norm(m.body));if(c==='/entrar')return entrada(eu,m.body,g);if(c==='/topbatalha')return textoRankBat();if(c==='/ginasio'){if(!g)return linkGin(eu);if(ehDono(eu.nome)){await sendSelf('🤖 '+linkGin(eu));return '';}return (dexStatus().ok?'🏟️ O ginásio abre na sua Pokédex ou no privado da loja. No privado, toca aqui':'🏟️ O ginásio é no privado da loja. Toca aqui')+' e envia a mensagem que já vem pronta:\nhttps://wa.me/5511952977978?text=%2Fginasio';}if(!g)return 'O desafio é no grupo: '+USO_BAT.replace('⚔️ Pra','pra');
- if(c==='/torneio'){const t=torneio(),i=t&&t.st==='jogo'?torI(t,eu):-1;if(i>=0&&torBye(t,i)>=0&&ehDono(eu.nome)){await sendSelf('🤖 '+torCmd(eu,'',norm(m.body)));return '';}return torCmd(eu,g,norm(m.body));}if(c==='/bora')return batalhaAberta(eu,g,true);const {alvo,erro}=quemMarcou(m,ch,USO_BAT);return erro||(alvo?desafiar(eu,alvo,g):batalhaAberta(eu,g));};
+ if(c==='/torneio'){const t=torneio(),i=t&&t.st==='jogo'?torI(t,eu):-1;if(i>=0&&torBye(t,i)>=0&&ehDono(eu.nome)){await sendSelf('🤖 '+torCmd(eu,'',norm(m.body)));return '';}return torCmd(eu,g,norm(m.body));}if(c==='/bora')return batalhaAberta(eu,g,true);if(c==='/chefao'&&!m.id.fromMe)return '👑 O chefão é quem escolhe o desafiante. Fica de olho, a sua vez chega 😉';const {alvo,erro}=quemMarcou(m,ch,USO_BAT);if(c==='/chefao')return erro||(alvo?desafiar(eu,alvo,g,true):'👑 Responde a mensagem da pessoa com */chefao*.');return erro||(alvo?desafiar(eu,alvo,g):batalhaAberta(eu,g));};
 // desligada no menu: só você começa (pra testar). Resultado de batalha que já saiu vale sempre
 const batPode=(m,t)=>RB.test(t)&&(loja().batalha||RL.test(t)&&(!!raid()||loja().raid)||RED.test(t)||/^\/(ovo|medalhas?|comecar|treino)(\s|$)/.test(t)||m.id.fromMe||(/^\/resultado/.test(t)&&!!lerCod(m.body)&&batalhas().some(b=>b.id===lerCod(m.body).id))||(/^\/entrar\s/.test(t)&&batalhas().some(b=>b.id===t.slice(7).trim().slice(0,5).toUpperCase()))||(/^\/cancelar(\s|$)/.test(t)&&batalhas().some(b=>!b.fim&&!b.c&&b.ate>Date.now())));
 // privado da loja: /resultado e /ginasio de quem mandou nos últimos 10 min
