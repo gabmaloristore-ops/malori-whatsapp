@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         malori TCG · WhatsApp (tudo num script só)
 // @namespace    malori-tcg
-// @version      4.68
+// @version      4.69
 // @description  Todos os scripts do WhatsApp da malori TCG num arquivo só: Núcleo (um por vez, /pausa, /status, /cmd), spoiler + Pix/envio + dados de envio, ajuste Pix/frete, lista de clientes, status na planilha, leilão automático, oferta do dia no grupo (19h), Caça Pokémon.
 // @match        https://web.whatsapp.com/*
 // @grant        GM_xmlhttpRequest
@@ -25,6 +25,7 @@
 // v2.76 (09/12/2026): abrir conversa — se a busca pelo nome inteiro não acha (emoji, "/" no nome, ex.: "🌊 Mar de Cartas/Grifo Geek", "VIT STORE TCG 💎🔥"), busca pelo pedaço de texto do nome e confere pelo título.
 // v2.75 (09/12/2026): atualização sem o Tampermonkey checar — o script instalado vira um carregador (v3.0) que puxa este arquivo (malori-whatsapp-codigo.js) por @require; com "Recursos externos → Intervalo de atualizações: Sempre" no Tampermonkey, a versão nova entra na próxima recarga.
 // v2.74 (09/12/2026): divulgação — no dia da live, a live passa na frente do leilão; VIT, PJ (2 posts/dia) e Biludo (até 5) recebem live E o outro tema no mesmo dia.
+// v4.69 (01/01/2027): pedido do dono: quem acertar até 8 s depois do primeiro também captura (eram 5).
 // v4.68 (01/01/2027): "up" lembra o último comando mesmo depois de atualizar o script, e o /cacainfo diz a que horas sai o extra quando a meta já bateu e falta só a espera do último Pokémon.
 // v4.67 (01/01/2027): GRAMINHA DO DIA (ideia do dono): quem não capturou nada no grupo no dia, mas pegou o doce do dia e participou de algum jeito, acha um Pokémon comum na Pokédex a partir das 20h. Até 4 por semana. /graminha teste abre um de mentira só pra você. Chave no menu.
 // v4.66 (01/01/2027): o aviso do extra por movimento não espera mais os 25 min depois do último Pokémon (ficava calado mesmo com o grupo animado); só 5 min. O extra continua esperando os 25.
@@ -296,7 +297,7 @@ const __corpo=function(){
 
 const U=typeof unsafeWindow!=='undefined'?unsafeWindow:window;
 if(U.__maloriTudo)return;
-const TUDO=U.__maloriTudo={versao:((U.__maloriCarregador||{}).codigo)||'4.68',partes:{}};
+const TUDO=U.__maloriTudo={versao:((U.__maloriCarregador||{}).codigo)||'4.69',partes:{}};
 const KD_LIGADO=false; // v3.65: jogo /kdpkm desligado a pedido do Gabriel; true traz tudo de volta (jogo, menu, comandos e textos)
 const parte=(nome,fn)=>{try{fn();TUDO.partes[nome]='ok';}catch(e){TUDO.partes[nome]='ERRO: '+e;try{console.error('[malori] parte '+nome+' falhou',e);}catch(x){}}};
 // v2.13: nome que aparece no GRUPO = só o primeiro nome ("Bruna trubby 0770 Ramos" → "Bruna"; "~ João" → "João"; só número → reserva)
@@ -6350,7 +6351,7 @@ TELAS.pokemon=['Pokémon no MALORI TCG',()=>{const k=W.__caca;if(!k||!k.loja){co
  // v3.91: quanto tempo ele fica antes de fugir
  const tp=(rot,campo)=>{const l=el('div','display:flex;align-items:center;gap:8px;margin:6px 0'),v=o[campo],bt=(t,x,r)=>{const e=botao(t,()=>muda({[campo]:v+x}),{css:'flex:none;width:40px;font-size:16px'});e.setAttribute('aria-label',r);e.disabled=v+x<1||v+x>k.FICA;if(e.disabled)e.style.opacity='.4';return e;},n=el('strong','min-width:52px;text-align:center;font-size:16px',v+' min');n.dataset[campo]='1';l.append(el('span','flex:1;font-size:14px',rot),bt('−',-1,rot+': menos'),n,bt('+',1,rot+': mais'));return l;};
  c.append(el('div','font-size:14px;margin-top:8px','Tempo até fugir'),el('div',FRACO,o.fmin===o.fmax?`Sempre ${o.fmin} min, nos dois grupos.`:`Sorteado entre ${o.fmin} e ${o.fmax} min, nos dois grupos. Vale pro próximo.`),tp('Mínimo','fmin'),tp('Máximo','fmax'));
- c.append(chave('Quem acerta junto também captura','Se o primeiro acerta nos 30 segundos iniciais, quem acertar até 5 segundos depois também captura. Desligado, leva só o primeiro. Vale pra você também, menos quando escolhe o Pokémon pelo nome.',o.sorteio,()=>muda({sorteio:!o.sorteio}),'sorteio'));
+ c.append(chave('Quem acerta junto também captura','Se o primeiro acerta nos 30 segundos iniciais, quem acertar até 8 segundos depois também captura. Desligado, leva só o primeiro. Vale pra você também, menos quando escolhe o Pokémon pelo nome.',o.sorteio,()=>muda({sorteio:!o.sorteio}),'sorteio'));
  c.append(chave('Dica no meio do tempo','Só sai se alguém tentou e errou. Vale nos dois grupos.',o.dica,()=>muda({dica:!o.dica}),'dica'));
  c.append(chave('Pokémon por compra','No MALORI TCG: quem compra e paga ganha um. O grupo só vê quem ganhou e qual. Comum e 2 doces; a partir de R$ 100 incomum e 5, R$ 300 raro e 10, R$ 1.000 lendário e 20.',o.compra,()=>muda({compra:!o.compra}),'compra'),chave('Campeão da semana','Pódio no MALORI TCG na segunda e um raro pro 1º. Soma os dois grupos. Você não entra.',o.campeao,()=>muda({campeao:!o.campeao}),'campeao'));
  c.append(chave('Batalha e ginásio',o.batalha?'Ligado pra todo mundo: /batalhar respondendo alguém, /ginasio e /topbatalha. O resultado vale no grupo ou no privado da loja.':'Desligado pra todo mundo. Só você consegue mandar /batalhar, pra testar com alguém.',o.batalha,()=>muda({batalha:!o.batalha}),'batalha'));
@@ -6545,7 +6546,7 @@ quandoPronto(()=>parte('Atualização',()=>{
 const W=U,RAW='https://raw.githubusercontent.com/gabmaloristore-ops/malori-whatsapp/main/malori-whatsapp-codigo.js',K='malori_atualiza';
 // v2.90: a versão "rodando" vem do próprio cabeçalho (@version) que o carregador 4.0 leu; o número fixo abaixo é só reserva.
 // (10/12: a v2.89 subiu o @version mas esqueceu este número → achava que estava velha e recarregava sem parar.)
-let AQUI='4.68';{const cc=(U.__maloriCarregador||{}).codigo;if(cc&&cc!=='?')AQUI=cc;}
+let AQUI='4.69';{const cc=(U.__maloriCarregador||{}).codigo;if(cc&&cc!=='?')AQUI=cc;}
 const sleep=x=>new Promise(r=>setTimeout(r,x));
 const jg=()=>{try{return JSON.parse(localStorage[K]||'{}')}catch(e){return {}}},js=o=>{try{localStorage[K]=JSON.stringify(o)}catch(e){}};
 const num=v=>String(v||'0').split('.').map(x=>parseInt(x)||0),maior=(a,b)=>{const x=num(a),y=num(b);for(let i=0;i<Math.max(x.length,y.length);i++){if((x[i]||0)!==(y[i]||0))return (x[i]||0)>(y[i]||0);}return false;};
@@ -6629,7 +6630,7 @@ const CFG={
   PESO:{comum:55,incomum:29,raro:14,lendario:2},   // chance de cada raridade (%)
   PTS:{comum:1,incomum:2,raro:4,lendario:10},      // pontos por captura
   MULT_SHINY:3,                // shiny vale 3x
-  SORTEIO_SEG:30, SORTEIO_JUNTO:5, // v4.39: se o primeiro acerta nesses 30 s, quem acertar até 5 s depois dele também captura (chave no menu). Vale igual pro dono
+  SORTEIO_SEG:30, SORTEIO_JUNTO:8, // v4.39: se o primeiro acerta nesses 30 s, quem acertar até 8 s (v4.69, eram 5) depois dele também captura (chave no menu). Vale igual pro dono
   ADIA_MIN:10,                 // v0.6: tela ocupada/pausa na hora de aparecer → tenta de novo em 10 min
 };
 const NOME_RAR={comum:'Comum',incomum:'Incomum',raro:'Raro',lendario:'Lendário'};
