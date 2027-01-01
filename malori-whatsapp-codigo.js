@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         malori TCG · WhatsApp (tudo num script só)
 // @namespace    malori-tcg
-// @version      4.75
+// @version      4.76
 // @description  Todos os scripts do WhatsApp da malori TCG num arquivo só: Núcleo (um por vez, /pausa, /status, /cmd), spoiler + Pix/envio + dados de envio, ajuste Pix/frete, lista de clientes, status na planilha, leilão automático, oferta do dia no grupo (19h), Caça Pokémon.
 // @match        https://web.whatsapp.com/*
 // @grant        GM_xmlhttpRequest
@@ -25,6 +25,7 @@
 // v2.76 (09/12/2026): abrir conversa — se a busca pelo nome inteiro não acha (emoji, "/" no nome, ex.: "🌊 Mar de Cartas/Grifo Geek", "VIT STORE TCG 💎🔥"), busca pelo pedaço de texto do nome e confere pelo título.
 // v2.75 (09/12/2026): atualização sem o Tampermonkey checar — o script instalado vira um carregador (v3.0) que puxa este arquivo (malori-whatsapp-codigo.js) por @require; com "Recursos externos → Intervalo de atualizações: Sempre" no Tampermonkey, a versão nova entra na próxima recarga.
 // v2.74 (09/12/2026): divulgação — no dia da live, a live passa na frente do leilão; VIT, PJ (2 posts/dia) e Biludo (até 5) recebem live E o outro tema no mesmo dia.
+// v4.76 (01/01/2027): convite no privado que ficou sem resposta é tentado de novo, até 3 vezes em 6 horas, mesmo depois de recarregar; se falhar, o dono recebe o motivo.
 // v4.75 (01/01/2027): INDICAÇÃO RETROATIVA (pedido dele): na Pokédex dele, abrindo a de alguém sem indicação, ele escolhe quem indicou e os dois recebem o que já tinham direito desde o começo do amigo no jogo.
 // v4.74 (01/01/2027): comandos de brincadeira (pedido do dono), só pra ele, pros adms do MALORI TCG e pra quem ele liberou com /adm: /ping (pingue-pongue com placar), /bola, /booster, /vicio, /ataque, /culpa, /desculpa, /cafe. /zoeira mostra a lista. Chave no menu e /pausa zoeira.
 // v4.73 (01/01/2027): JOGADORES NA POKÉDEX DO DONO (pedido dele): botão Jogadores em Treinadores, com quem veio por indicação e de quem, e o mesmo ao abrir a Pokédex de alguém. Só no aparelho dele, cifrado com a chave dele.
@@ -303,7 +304,7 @@ const __corpo=function(){
 
 const U=typeof unsafeWindow!=='undefined'?unsafeWindow:window;
 if(U.__maloriTudo)return;
-const TUDO=U.__maloriTudo={versao:((U.__maloriCarregador||{}).codigo)||'4.75',partes:{}};
+const TUDO=U.__maloriTudo={versao:((U.__maloriCarregador||{}).codigo)||'4.76',partes:{}};
 const KD_LIGADO=false; // v3.65: jogo /kdpkm desligado a pedido do Gabriel; true traz tudo de volta (jogo, menu, comandos e textos)
 const parte=(nome,fn)=>{try{fn();TUDO.partes[nome]='ok';}catch(e){TUDO.partes[nome]='ERRO: '+e;try{console.error('[malori] parte '+nome+' falhou',e);}catch(x){}}};
 // v2.13: nome que aparece no GRUPO = só o primeiro nome ("Bruna trubby 0770 Ramos" → "Bruna"; "~ João" → "João"; só número → reserva)
@@ -6617,7 +6618,7 @@ quandoPronto(()=>parte('Atualização',()=>{
 const W=U,RAW='https://raw.githubusercontent.com/gabmaloristore-ops/malori-whatsapp/main/malori-whatsapp-codigo.js',K='malori_atualiza';
 // v2.90: a versão "rodando" vem do próprio cabeçalho (@version) que o carregador 4.0 leu; o número fixo abaixo é só reserva.
 // (10/12: a v2.89 subiu o @version mas esqueceu este número → achava que estava velha e recarregava sem parar.)
-let AQUI='4.75';{const cc=(U.__maloriCarregador||{}).codigo;if(cc&&cc!=='?')AQUI=cc;}
+let AQUI='4.76';{const cc=(U.__maloriCarregador||{}).codigo;if(cc&&cc!=='?')AQUI=cc;}
 const sleep=x=>new Promise(r=>setTimeout(r,x));
 const jg=()=>{try{return JSON.parse(localStorage[K]||'{}')}catch(e){return {}}},js=o=>{try{localStorage[K]=JSON.stringify(o)}catch(e){}};
 const num=v=>String(v||'0').split('.').map(x=>parseInt(x)||0),maior=(a,b)=>{const x=num(a),y=num(b);for(let i=0;i<Math.max(x.length,y.length);i++){if((x[i]||0)!==(y[i]||0))return (x[i]||0)>(y[i]||0);}return false;};
@@ -7930,13 +7931,14 @@ const batalhaCmd=async(m,ch,g,t,eu)=>{const c=soCmd(t);if(RED.test(t))return dex
 const batPode=(m,t)=>RB.test(t)&&(loja().batalha||RL.test(t)&&(!!raid()||loja().raid)||RED.test(t)||/^\/(ovo|medalhas?|comecar|convite|indicar|convidar|treino)(\s|$)/.test(t)||m.id.fromMe||(/^\/resultado/.test(t)&&!!lerCod(m.body)&&batalhas().some(b=>b.id===lerCod(m.body).id))||(/^\/entrar\s/.test(t)&&batalhas().some(b=>b.id===t.slice(7).trim().slice(0,5).toUpperCase()))||(/^\/cancelar(\s|$)/.test(t)&&batalhas().some(b=>!b.fim&&!b.c&&b.ate>Date.now())));
 // privado da loja: /resultado e /ginasio de quem mandou nos últimos 10 min
 const SO_GRUPO=/^\/(dex|meuspkm|rankpkm|topcaca|evoluir|pedras?|nomear|trocar|aceito|aceitar|recuso|recusar|batalhar|batalha|bora|cmd|comandos)(\s|$)/;
-const pvErro=new WeakMap(); // uma conversa com erro não trava as outras
+const pvErro=new WeakMap(),KTV='malori_caca_convite_tent'; // KTV = {id da mensagem: tentativas} // uma conversa com erro não trava as outras
 const lerPV=async(vistos,de)=>{const C_=W.require('WAWebCollections'),self=NU().selfChat(),deC=loja().comeco?Math.min(de,Date.now()-6*36e5):de;let conv=0,grC=0;
  // só o nome (ou sem a barra) vale quando eu acabei de perguntar qual ele quer
  const pvTxt=m=>{const t=atalho(norm(m.body).trim());if(grC&&m.t>=grC&&PARA_.test(t.replace(/^\//,'').replace(/[.,!]+/g,' ').replace(/\bn\b/g,'nao').replace(/\s+/g,' ').trim()))return '/naolembra';return !t.startsWith('/')&&conv&&m.t>=conv&&(/^comecar(\s|$)/.test(t)||t.length<30&&comecoAcha(t))?'/comecar '+t.replace(/^comecar\s*/,''):t;};
  for(const ch of C_.Chat.getModelsArray())try{if(!ch||!ch.id||!ch.msgs||ch===self||!/^(c\.us|lid)$/.test(ch.id.server||'')||(ch.t&&ch.t*1000<deC))continue;const ult=ch.msgs.getModelsArray().slice(-30);conv=loja().comeco&&(ult.find(x=>x&&x.id&&x.id.fromMe&&/escolhe o seu primeiro Pokémon/.test(x.body||''))||{}).t||0;grC=([...ult].reverse().find(x=>x&&x.id&&x.id.fromMe&&/Graminha do dia[^]*responder \*parar/.test(x.body||''))||{}).t||0;
-  const m=ult.find(m=>m&&m.id&&!m.id.fromMe&&m.type==='chat'&&m.t*1000>=(/^\/(comecar|convite|naolembra)(\s|$)/.test(pvTxt(m))?deC:de)&&!vistos.includes(String(m.id.id))&&(pvTxt(m)==='/naolembra'||RX.test(pvTxt(m))||SO_GRUPO.test(pvTxt(m))||/^\/(lendario|resultado|ginasio|topbatalha|entrar|cancelar|torneio|ovo|medalhas?|comecar|convite|indicar|convidar|treino)(\s|$)/.test(pvTxt(m))&&batPode(m,pvTxt(m))));if(!m)continue;
-  vistos.push(String(m.id.id));jset(KC,vistos.slice(-600));const t=pvTxt(m),k=C_.Contact.get(ch.id)||m.senderObj||{},eu=jogador(nomeContato(k,ch.id),k,ch.id),u=usos['pv|'+eu.nome]=(usos['pv|'+eu.nome]||[]).filter(x=>Date.now()-x<FREIO.MIN*60000);if(u.length>=FREIO.N*2){ev('privado: '+soCmd(t)+' ignorado, muitos seguidos de '+eu.nome);return true;}u.push(Date.now());
+  const solto=m=>/^\/convite(\s|$)/.test(pvTxt(m))&&!ult.some(x=>x&&x.id&&x.id.fromMe&&x.t>=m.t)&&((jget(KTV)||{})[m.id.id]||0)<3;
+  const m=ult.find(m=>m&&m.id&&!m.id.fromMe&&m.type==='chat'&&m.t*1000>=(/^\/(comecar|convite|naolembra)(\s|$)/.test(pvTxt(m))?deC:de)&&(!vistos.includes(String(m.id.id))||solto(m))&&(pvTxt(m)==='/naolembra'||RX.test(pvTxt(m))||SO_GRUPO.test(pvTxt(m))||/^\/(lendario|resultado|ginasio|topbatalha|entrar|cancelar|torneio|ovo|medalhas?|comecar|convite|indicar|convidar|treino)(\s|$)/.test(pvTxt(m))&&batPode(m,pvTxt(m))));if(!m)continue;
+  if(solto(m)){const o=jget(KTV)||{};jset(KTV,Object.fromEntries([...Object.entries(o).filter(([k])=>k!==m.id.id),[m.id.id,(o[m.id.id]||0)+1]].slice(-30)));}vistos.push(String(m.id.id));jset(KC,vistos.slice(-600));const t=pvTxt(m),k=C_.Contact.get(ch.id)||m.senderObj||{},eu=jogador(nomeContato(k,ch.id),k,ch.id),u=usos['pv|'+eu.nome]=(usos['pv|'+eu.nome]||[]).filter(x=>Date.now()-x<FREIO.MIN*60000);if(u.length>=FREIO.N*2){ev('privado: '+soCmd(t)+' ignorado, muitos seguidos de '+eu.nome);return true;}u.push(Date.now());
   const r=eu.nome==='Alguém'?'Não consegui ver quem você é. Manda no grupo, por favor.':t==='/naolembra'?graPara(eu):RX.test(t)?textoExplica(t.replace(/^\S+\s*/,'')):SO_GRUPO.test(t)?`O *${soCmd(t)}* funciona no grupo da malori TCG. Manda lá 😉\nAqui no privado você pode usar */entrar dex*, */ginasio*, */treino*${loja().ovo?', */ovo*':''} e */explica*.`:await batalhaCmd(m,ch,'',t,eu);if(r){const x=await W.__hidetag.mandar(ch,W.__hidetag.fim(CAB+r),{quotedMsg:m});if(!x||x.messageSendResult!=='OK')throw 'resposta no privado não confirmada';}ev('privado: '+soCmd(t)+' respondido pra '+eu.nome);return true;}catch(e){if(!pvErro.has(ch)){pvErro.set(ch,1);ev('ERRO no privado de '+(ch.formattedTitle||ch.id&&ch.id.user)+': '+e);avisaDono(`Não consegui responder no privado de ${ch.formattedTitle||'uma pessoa'} (${String(e&&e.message||e).slice(0,80)}).`);}}
  return false;};
 // v4.08: resultado que a página deixou no Firebase. Vem com a chave da entrada (k), que só os dois jogadores têm. Aqui: {r:código,k:chave}
