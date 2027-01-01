@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         malori TCG · WhatsApp (tudo num script só)
 // @namespace    malori-tcg
-// @version      4.44
+// @version      4.45
 // @description  Todos os scripts do WhatsApp da malori TCG num arquivo só: Núcleo (um por vez, /pausa, /status, /cmd), spoiler + Pix/envio + dados de envio, ajuste Pix/frete, lista de clientes, status na planilha, leilão automático, oferta do dia no grupo (19h), Caça Pokémon.
 // @match        https://web.whatsapp.com/*
 // @grant        GM_xmlhttpRequest
@@ -25,6 +25,7 @@
 // v2.76 (09/12/2026): abrir conversa — se a busca pelo nome inteiro não acha (emoji, "/" no nome, ex.: "🌊 Mar de Cartas/Grifo Geek", "VIT STORE TCG 💎🔥"), busca pelo pedaço de texto do nome e confere pelo título.
 // v2.75 (09/12/2026): atualização sem o Tampermonkey checar — o script instalado vira um carregador (v3.0) que puxa este arquivo (malori-whatsapp-codigo.js) por @require; com "Recursos externos → Intervalo de atualizações: Sempre" no Tampermonkey, a versão nova entra na próxima recarga.
 // v2.74 (09/12/2026): divulgação — no dia da live, a live passa na frente do leilão; VIT, PJ (2 posts/dia) e Biludo (até 5) recebem live E o outro tema no mesmo dia.
+// v4.45 (01/01/2027): o lendário do evento também pode ser arriscado na Pokédex, como o do torneio (pedido do dono).
 // v4.44 (01/01/2027): /evento teste sorte: um lendário de torneio de mentira aparece só na Pokédex do dono, no aparelho liberado, pra ele testar o Arriscar outro. Não mexe nos Pokémon dele. Chefão: o primeiro dele é sempre forte contra o primeiro da pessoa.
 // v4.43 (01/01/2027): no /batalhar do dono, ele escolhe na tela da batalha se vai com o time dele ou de chefão (pedido dele); evoluir, pedra e troca mandam primeiro pra Pokédex, e o comando fica de reserva (regra dele); o resultado volta dizendo qual foi. /evento teste troca: o raro do evento vira lendário sozinho em 1 minuto, só na Pokédex dele.
 // v4.42 (01/01/2027): modo chefão (pedido do dono): respondendo a pessoa com /chefao, só ele, o time dele é montado na hora contra os 3 que ela escolher: 2 com vantagem de tipo e o outro parelho. Na simulação ela vence umas 3 em cada 10. Quem vence o chefão ganha 4 doces. Não conta no ranking.
@@ -272,7 +273,7 @@ const __corpo=function(){
 
 const U=typeof unsafeWindow!=='undefined'?unsafeWindow:window;
 if(U.__maloriTudo)return;
-const TUDO=U.__maloriTudo={versao:((U.__maloriCarregador||{}).codigo)||'4.44',partes:{}};
+const TUDO=U.__maloriTudo={versao:((U.__maloriCarregador||{}).codigo)||'4.45',partes:{}};
 const KD_LIGADO=false; // v3.65: jogo /kdpkm desligado a pedido do Gabriel; true traz tudo de volta (jogo, menu, comandos e textos)
 const parte=(nome,fn)=>{try{fn();TUDO.partes[nome]='ok';}catch(e){TUDO.partes[nome]='ERRO: '+e;try{console.error('[malori] parte '+nome+' falhou',e);}catch(x){}}};
 // v2.13: nome que aparece no GRUPO = só o primeiro nome ("Bruna trubby 0770 Ramos" → "Bruna"; "~ João" → "João"; só número → reserva)
@@ -6497,7 +6498,7 @@ quandoPronto(()=>parte('Atualização',()=>{
 const W=U,RAW='https://raw.githubusercontent.com/gabmaloristore-ops/malori-whatsapp/main/malori-whatsapp-codigo.js',K='malori_atualiza';
 // v2.90: a versão "rodando" vem do próprio cabeçalho (@version) que o carregador 4.0 leu; o número fixo abaixo é só reserva.
 // (10/12: a v2.89 subiu o @version mas esqueceu este número → achava que estava velha e recarregava sem parar.)
-let AQUI='4.44';{const cc=(U.__maloriCarregador||{}).codigo;if(cc&&cc!=='?')AQUI=cc;}
+let AQUI='4.45';{const cc=(U.__maloriCarregador||{}).codigo;if(cc&&cc!=='?')AQUI=cc;}
 const sleep=x=>new Promise(r=>setTimeout(r,x));
 const jg=()=>{try{return JSON.parse(localStorage[K]||'{}')}catch(e){return {}}},js=o=>{try{localStorage[K]=JSON.stringify(o)}catch(e){}};
 const num=v=>String(v||'0').split('.').map(x=>parseInt(x)||0),maior=(a,b)=>{const x=num(a),y=num(b);for(let i=0;i<Math.max(x.length,y.length);i++){if((x[i]||0)!==(y[i]||0))return (x[i]||0)>(y[i]||0);}return false;};
@@ -7151,7 +7152,7 @@ const pgPre=async(eu,x,k)=>{const te=evTe(eu);let p=evMeu(eu);if(te&&te.v)return
 const pgChuta=(eu,x,q)=>{const te=evTe(eu),l=te?[te.p].filter(Boolean):jget(KEX)||[],poe=()=>te?jset(KET,{...te,p:l[0]}):jset(KEX,l),p0=te?te.p:evMeu(eu),p=p0&&l.find(z=>z.a===p0.a&&z.t===p0.t);if(!p||p.ok)return [0,'Você já usou a sua chance.'];const pk=lista().find(z=>z.n===p.n);
  if(p.t0&&horaChave(q)>p.t0+EVT.SEG*1000+EVT.FOLGA){if(!p.fim){p.fim=Date.now();poe();}return [0,'O tempo acabou e ele fugiu.'];}
  if(p.g>=12)return [0,'Muitos palpites.'];p.g++;if(!acertou(String(x.x||'').slice(0,40),pk)){poe();return [0,'Não é esse.'];}
- p.ok=1;p.fim=Date.now();poe();if(te)return [pk.n,`Você acertou, era ${pk.nome}! Como é teste, ele não entra na sua Pokédex.`];guardar(eu,pk,p.r,!!p.s,0,true);anotar('prêmio do evento',eu.nome,pk.nome+(p.s?' shiny':''));ev('EVENTO · '+eu.nome+' capturou o prêmio: '+pk.nome);return [pk.n,`${pk.nome} agora é seu!`];};
+ p.ok=1;p.fim=Date.now();poe();if(te)return [pk.n,`Você acertou, era ${pk.nome}! Como é teste, ele não entra na sua Pokédex.`];guardar(eu,pk,p.r,!!p.s,0,true,p.r==='lendario'?{tl:true}:{});anotar('prêmio do evento',eu.nome,pk.nome+(p.s?' shiny':''));ev('EVENTO · '+eu.nome+' capturou o prêmio: '+pk.nome);return [pk.n,`${pk.nome} agora é seu!`+(p.r==='lendario'?' Se quiser, dá pra arriscar outro: abre ele na Pokédex.':'')];};
 C.evento={cfg:EVT,est:evEst,mais:()=>diaQ(loja())-loja().dia,aviso:()=>evTextos.aviso(),vale:()=>Date.now()<EVT.ATE,caps:()=>evCaps().length,quem:()=>evQuem().length,tick:()=>{evVez=0;return evTick();},
  liga:()=>{if(Date.now()>=EVT.RARO)throw 'O fim de semana de lançamento já passou.';const e=evEst();jset(KEV,{...e,on:1,falhou:0});ev('EVENTO ligado pelo dono');return !e.av;},desliga:()=>{evPoe({on:0});ev('EVENTO desligado pelo dono');}};
 const evResumo=()=>{const n=evCaps().length,x=jget(KEX)||[];return `${n} ${n===1?'captura':'capturas'} do grupo, ${evQuem().length} participando`+(x.length?`, ${x.filter(z=>z.ok).length} de ${x.length} acertaram o prêmio`:'');};C.evento.resumo=evResumo;
@@ -7457,7 +7458,7 @@ const torPodio=t=>{const f=t.j.find(z=>z.f==='f'),ter=t.fm==='s'?{v:tor3(t,f)}:t
 // arriscar o lendário ganho no torneio: metade das vezes vem outro lendário, metade um raro. O antigo continua registrado na Pokédex
 // teste do dono: {n,l:1 = lendário,ate}. Nada é guardado na caça
 const KTS='malori_caca_sorte_teste',tsDe=j=>{const t=ehDono(j.nome)&&jget(KTS);return t&&t.ate>Date.now()?t:null;},tsPk=(j,r,n)=>{const tem=especies(j.nome),L=liberados().filter(p=>rar(p)===r&&p.n!==n),f=L.filter(p=>!tem.has(p.n));return rnd(f.length?f:L);};
-const arriscar=(eu,n)=>{const ts=tsDe(eu);if(ts&&ts.n===n&&ts.l){const leg=Math.random()<.5,pk=tsPk(eu,leg?'lendario':'raro',n);jset(KTS,{...ts,n:pk.n,l:leg?1:0});return [pk.n,(leg?`Deu certo! Veio outro lendário: ${pk.nome}.`:`Dessa vez veio um raro: ${pk.nome}.`)+' É teste, ele não fica com você.'];}const l=capturas(),x=l.find(c=>c.a===eu.nome&&c.n===n&&c.tl&&!c.fora);if(!x)return [0,'Só dá pra arriscar lendário ganho em torneio.'];const de=x.nome;x.fora=true;jset(CAP,l);const novo=eu.nome;let pk=null;if(Math.random()<.5)pk=daLendario(eu,n);const leg=!!pk;
+const arriscar=(eu,n)=>{const ts=tsDe(eu);if(ts&&ts.n===n&&ts.l){const leg=Math.random()<.5,pk=tsPk(eu,leg?'lendario':'raro',n);jset(KTS,{...ts,n:pk.n,l:leg?1:0});return [pk.n,(leg?`Deu certo! Veio outro lendário: ${pk.nome}.`:`Dessa vez veio um raro: ${pk.nome}.`)+' É teste, ele não fica com você.'];}const l=capturas(),x=l.find(c=>c.a===eu.nome&&c.n===n&&c.tl&&!c.fora);if(!x)return [0,'Só dá pra arriscar lendário ganho em torneio ou no evento.'];const de=x.nome;x.fora=true;jset(CAP,l);const novo=eu.nome;let pk=null;if(Math.random()<.5)pk=daLendario(eu,n);const leg=!!pk;
  if(!pk){const tem=especies(novo),R_=liberados().filter(p=>rar(p)==='raro'),f=R_.filter(p=>!tem.has(p.n));pk=rnd(f.length?f:R_);if(!pk){x.fora=false;jset(CAP,l);return [0,'Não consegui agora. Tenta de novo.'];}guardar(eu,pk,'raro',false,0,true);}
  if(x.tr){const z=capturas();z[z.length-1].tr=x.tr;jset(CAP,z);}
  anotar('arriscou',eu.nome,de,pk.nome);ev('ARRISCOU · '+eu.nome+' · '+de+' > '+pk.nome);return [pk.n,leg?`Deu certo! Veio outro lendário: ${pk.nome}.`:`Dessa vez veio um raro: ${pk.nome}.`];};
