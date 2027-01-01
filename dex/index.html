@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
 <meta name="robots" content="noindex">
-<meta name="versao" content="4.36">
+<meta name="versao" content="4.38">
 <title>Pokédex do grupo</title>
 <meta name="theme-color" content="#1c3557">
 <meta name="mobile-web-app-capable" content="yes">
@@ -119,7 +119,7 @@ const gen=n=>GENS.findIndex(g=>n<=g[1])+1,img=(n,s)=>`../batalha/p/${s?'s/':''}$
 const pl=(n,a,b)=>`${n} ${n===1?a:b}`;
 const ACAO=window.__dexacao||'https://malori-batalha-default-rtdb.firebaseio.com/b/malori-dex',ZAP='https://wa.me/5511952977978?text=%2Fentrar%20dex';
 // link particular (#p=ID&k=CHAVE): guarda a chave neste aparelho e tira do endereço
-{const m=location.hash.match(/p=(\w+)&k=(\w+)/);if(m){try{localStorage['dex_k_'+m[1]]=m[2];localStorage.dex_eu=m[1];}catch(e){}history.replaceState(null,'','#p='+m[1]);}}
+let NOVA='';{const m=location.hash.match(/p=(\w+)&k=(\w+)/);if(m){try{localStorage['dex_k_'+m[1]]=m[2];localStorage.dex_eu=m[1];}catch(e){}NOVA=m[2];history.replaceState(null,'','#p='+m[1]);}}
 let PED=null,D=null,eu=(location.hash.match(/p=(\w+)/)||[])[1]||'',ver='',aba='dex',G=0,F='tudo',Q='';
 // dado publicado pelo script: {t,g:[gerações],p:{ID:{n:nome,m:[[nº,shiny,apelido]],v:[nº que já teve],c:doces,q:pontos,h:capturas}},r:[[ID,pontos,capturas]]}
 const cur=()=>D.p[ver||eu],minha=()=>!ver||ver===eu;
@@ -201,7 +201,7 @@ const loja=()=>{const j=D.p[eu],L=D.l,c=j.c||0,ch=mem('dex_k_'+eu),e=j.e,pr=e&&e
  <h2>Itens de batalha</h2><p class="leg">Comprou uma vez, é seu pra sempre. Em cada luta o time leva um.</p><div class="its"><div><span><b>Fruta</b><small>Cura 30% quando um Pokémon seu fica com pouca vida. Uma vez por luta.</small></span><small style="text-align:center">Todo mundo tem</small></div>${Object.entries(L.it).filter(([k])=>ITS[k]).sort((a,b)=>a[1]-b[1]).map(([k,q])=>`<div><span><b>${ITS[k][0]}</b><small>${ITS[k][1]}</small></span>${tem.includes(k)?'<small style="text-align:center">Você tem ✔</small>':ch?bt(q,`data-i="${k}"`):`<small style="text-align:center">${q} doces</small>`}</div>`).join('')}</div>
  <p class="leg">Você tem ${pl(c,'doce','doces')}. Doce vem de captura, batalha, ginásio, 1º na plateia e do doce do dia, aqui em cima.</p>${D.br?'<div class="cx"><p>🎁 Comprou na malori TCG? Seu pedido vem com um Pokémon e doces de presente aqui no jogo.</p></div>':''}`;
  pn.querySelectorAll('[data-o]').forEach(b=>b.onclick=()=>certeza(b,'Confirmar?',()=>pede({a:'ovo',n:+b.dataset.o,x:b.dataset.t||''})));pn.querySelectorAll('[data-i]').forEach(b=>b.onclick=()=>certeza(b,'Confirmar?',()=>pede({a:'item',n:0,x:b.dataset.i})));pn.querySelectorAll('[data-tp]').forEach(b=>b.onclick=()=>{const y=scrollY;TP=TP===+b.dataset.tp?-1:+b.dataset.tp;loja();scrollTo(0,y);});pn.querySelectorAll('[data-pk]').forEach(b=>b.onclick=()=>certeza(b,'Confirmar?',()=>pede({a:'pk',n:+b.dataset.pk})));if($('cho'))$('cho').onclick=()=>pede({a:'choca',n:0});if(PED)mostraPed();};
-const libera=`<a class="b" style="display:grid;place-items:center;text-decoration:none" href="${ZAP}" target="_blank" rel="noopener">Liberar pra fazer aqui</a><p class="leg" style="margin:0">Só na primeira vez: envia a mensagem pronta e abre o link que a loja te mandar.</p>`;
+const libera=noApp()?`<button class="b" data-lib>Liberar pelo WhatsApp</button><p class="leg" style="margin:0">Só na primeira vez: envia a mensagem pronta e volta pra cá.</p>`:`<a class="b" style="display:grid;place-items:center;text-decoration:none" href="${ZAP}" target="_blank" rel="noopener">Liberar pra fazer aqui</a><p class="leg" style="margin:0">Só na primeira vez: envia a mensagem pronta e abre o link que a loja te mandar.</p>`;
 setInterval(()=>{if(aba==='loja'&&D?.l&&eu&&!ver&&!document.hidden&&!PED&&!$('fi').open&&D.p[eu]?.e&&!pn.querySelector('[data-ok="1"]'))loja();},30000);
 // torneio: z = {s:insc|jogo|fim,q:quando,v:vagas,r:prêmios,i:[[pessoa,[[nº,shiny]]]],j:[[fase,x,y,venceu,passou direto]]}
 let TT=null;const six=t=>`<span class="six">${t.map(([n,s])=>`<img src="${img(n,s)}" alt="${P.get(n)?.nome||''}" loading="lazy">`).join('')}</span>`;
@@ -252,8 +252,16 @@ pn.addEventListener('click',e=>{const b=e.target.closest('.pk[data-n]');if(b)fic
 document.querySelectorAll('#abas button').forEach(b=>b.onclick=()=>{aba=b.dataset.a;LM='';topo();T[aba]();const y=pn.getBoundingClientRect().top;if(y<0||y>innerHeight*.55)scrollBy({top:y-66,behavior:'smooth'});});
 const rod=()=>{if(!D?.t)return;const m=Math.round((Date.now()-D.t)/60000);$('rot').textContent=(SEM?'Sem internet. ':'')+'Atualizada '+(m<2?'agora':m<60?`há ${m} min`:m<1440?`há ${Math.round(m/60)} h`:`em ${new Date(D.t).toLocaleDateString('pt-BR')}`)+' · malori TCG';};
 let SEM=false; // SEM = mostrando a última Pokédex guardada
+// resumo da chave, igual ao do script: se a pessoa trocou a chave, a deste aparelho não vale mais. NOVA = acabou de chegar, a lista publicada pode estar atrasada
+const fimK=k=>{let h=2166136261;for(const c of k)h=Math.imul(h^c.charCodeAt(0),16777619)>>>0;return h.toString(36);};
+// liberar sem colar link: o app sorteia um código, a pessoa manda ele pro privado da loja e a chave volta cifrada com o código
+const libCod=()=>{let [c]=(mem('dex_lib')||'').split('|');if(!/^[a-z2-9]{20}$/.test(c)){const L='abcdefghjkmnpqrstuvwxyz23456789';c='';while(c.length<20){const v=crypto.getRandomValues(new Uint8Array(1))[0];if(v<248)c+=L[v%31];}mem('dex_lib',c+'|0');}return c;},libT=()=>+(mem('dex_lib')||'').split('|')[1]||0,libOn=()=>Date.now()-libT()<15*60000;
+const libPede=()=>{const c=libCod();mem('dex_lib',c+'|'+Date.now());libDiz();const u='https://wa.me/5511952977978?text='+encodeURIComponent('/entrar dex '+c);if(!window.open(u,'_blank'))location.href=u;};
+const libDiz=()=>{const e=$('lkw');if(e&&libOn())e.textContent=Date.now()-libT()<90000?'Envia a mensagem pronta e volta pra cá. Assim que a loja responder, eu libero sozinho.':'Ainda não chegou. Você enviou a mensagem? Se enviou, espera mais um pouco: o computador da loja precisa estar ligado.';};
+let libVez=false;const libVe=async()=>{if(libVez||document.hidden||!libOn())return;libVez=true;try{libDiz();const c=libCod(),x=await pega(FB+'.json'),o=(JSON.parse(x.d).o||{})[(await assina(c,'lib|id')).slice(0,16)];if(o&&o[0]&&/^([0-9a-f]{2})+$/.test(o[1])){const h=await assina(c,'lib|k'),t=o[1].match(/../g).map((z,i)=>String.fromCharCode(parseInt(z,16)^parseInt(h.slice(i*2,i*2+2),16))).join(''),m=t.match(/^(\w+)\.(\w+)$/);if(m){mem('dex_k_'+m[1],m[2]);mem('dex_eu',m[1]);mem('dex_lib','');history.replaceState(null,'',location.pathname+location.search+'#p='+m[1]);location.reload();}}}catch(e){}libVez=false;};
+setInterval(libVe,4000);document.addEventListener('visibilitychange',libVe);document.addEventListener('click',e=>{if(e.target.closest?.('[data-lib]'))libPede();});
 const pega=async u=>{let r;try{r=await fetch(u,{cache:'no-store'});}catch(e){SEM=true;throw e;}SEM=!!r.headers.get('x-guardado');if(!r.ok)throw r.status;return r.json();};
-const abre=async()=>{try{const x=await pega(FB+'.json');if(!x||!x.d){if(!D)pn.innerHTML='<p class="vz">A Pokédex abre em breve. Volta daqui a pouco!</p>';return;}D={...JSON.parse(x.d),t:x.t};D.p=D.p||{};{const s=mem('dex_eu');if(eu&&s&&s!==eu&&D.p[s]){if(!ver)ver=eu;eu=s;}else if(!eu)eu=s||'';else if(D.p[eu])mem('dex_eu',eu);}const ed=document.activeElement?.matches?.('#pn input');if(!ed&&!$('fi').open)tudo();rod();}catch(e){if(!D){pn.innerHTML='<p class="vz">Não consegui carregar. Confere a internet e tenta de novo.</p><button class="b" id="dn">Tentar de novo</button>';$('dn').onclick=abre;}}};
+const abre=async()=>{try{const x=await pega(FB+'.json');if(!x||!x.d){if(!D)pn.innerHTML='<p class="vz">A Pokédex abre em breve. Volta daqui a pouco!</p>';return;}D={...JSON.parse(x.d),t:x.t};D.p=D.p||{};if(!SEM)for(const i in D.p){const k=mem('dex_k_'+i);if(k&&D.p[i].f&&D.p[i].f!==fimK(k)&&k!==NOVA){localStorage.removeItem('dex_k_'+i);if(i===mem('dex_eu'))return location.reload();}}{const s=mem('dex_eu');if(eu&&s&&s!==eu&&D.p[s]){if(!ver)ver=eu;eu=s;}else if(!eu)eu=s||'';else if(D.p[eu])mem('dex_eu',eu);}const ed=document.activeElement?.matches?.('#pn input');if(!ed&&!$('fi').open)tudo();rod();}catch(e){if(!D){pn.innerHTML='<p class="vz">Não consegui carregar. Confere a internet e tenta de novo.</p><button class="b" id="dn">Tentar de novo</button>';$('dn').onclick=abre;}}};
 {const v=$('vt');addEventListener('scroll',()=>{v.hidden=scrollY<innerHeight*1.2;},{passive:true});v.onclick=()=>scrollTo({top:0,behavior:matchMedia('(prefers-reduced-motion:reduce)').matches?'auto':'smooth'});}
 topo();pn.innerHTML='<p class="vz">Abrindo a Pokédex…</p>';abre();
 const olha=async()=>{rod();if(document.hidden||!D)return;try{if(await pega(FB+'/t.json')>D.t)abre();}catch(e){}rod();};
@@ -263,12 +271,12 @@ let vV=Date.now();const versao=async()=>{if(document.hidden||Date.now()-vV<6e4||
 document.addEventListener('visibilitychange',versao);setInterval(versao,3e5);
 // ---- instalar como app ----
 // No iPhone o app instalado NÃO enxerga o que o Safari guardou. Por isso lá não vai manifesto (ele fixaria o endereço inicial):
-// enquanto o passo a passo está aberto o endereço leva a chave da pessoa, e o ícone nasce já liberado. Se faltar, dá pra colar o link.
+// enquanto o passo a passo está aberto o endereço leva a chave da pessoa, e o ícone nasce já liberado. Se faltar, libera pelo WhatsApp ou cola o link.
 {const ios=/iPhone|iPad|iPod/.test(navigator.userAgent)||/Macintosh/.test(navigator.userAgent)&&navigator.maxTouchPoints>1,app=()=>navigator.standalone===true||matchMedia('(display-mode: standalone)').matches;let conv=null;
  if(ios)$('mf').remove();
  const chave=()=>mem('dex_eu')&&mem('dex_k_'+mem('dex_eu'))||'';
  const mostra=()=>{const f=!app()&&mem('dex_app')!=='1';$('ap').hidden=!(f&&mem('dex_apx')!=='1'&&!$('cm').querySelector('.inst'));$('apr').hidden=!(f&&mem('dex_apx')==='1');
-  const l=$('lk');if(app()&&ios&&!chave()){if(l.hidden){l.hidden=false;l.innerHTML='<p>Pra evoluir e usar a loja neste app, cola aqui o link que a loja te mandou no privado.</p><input class="sel" id="lki" aria-label="Seu link da Pokédex" autocomplete="off"><button class="b" id="lkb">Liberar</button><p class="leg" id="lkr" role="status" style="margin:7px 0 0">Ainda não tem o link? Manda /entrar dex no privado da loja.</p>';
+  const l=$('lk');if(app()&&ios&&!chave()){if(l.hidden){l.hidden=false;l.innerHTML='<p>Libera a sua Pokédex neste app. É só uma vez.</p><button class="b" data-lib>Liberar pelo WhatsApp</button><p class="leg" id="lkw" role="status" style="margin:7px 0 0">Abre a conversa da loja com a mensagem pronta. Envia e volta pra cá.</p><details style="margin-top:10px"><summary class="leg" style="cursor:pointer;padding:8px 0">Prefiro colar o meu link</summary><input class="sel" id="lki" aria-label="Seu link da Pokédex" autocomplete="off"><button class="b c" id="lkb">Liberar com o link</button><p class="leg" id="lkr" role="status" style="margin:7px 0 0">Ainda não tem o link? Manda /entrar dex no privado da loja.</p></details>';libDiz();
    $('lkb').onclick=()=>{const m=$('lki').value.match(/p=(\w+)&k=(\w+)/);if(!m){$('lkr').textContent='Esse não parece o seu link. Copia a mensagem inteira que a loja mandou e cola de novo.';return;}location.hash=`p=${m[1]}&k=${m[2]}`;};}}else l.hidden=true;};
  const limpo=location.pathname+location.search,volta=()=>history.replaceState(null,'',limpo+(eu?'#p='+eu:''));
  const passos=()=>{const d=$('ai'),k=chave(),pc=!ios&&!/Android/.test(navigator.userAgent);
