@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
 <meta name="robots" content="noindex">
-<meta name="versao" content="4.64">
+<meta name="versao" content="4.65">
 <title>Pokédex do grupo</title>
 <meta name="theme-color" content="#1c3557">
 <meta name="mobile-web-app-capable" content="yes">
@@ -215,26 +215,35 @@ const T={
 };
 // v4.49: jornal. j.jo = [minuto, o que foi, detalhes, doces], do mais antigo pro mais novo (os códigos estão no script, em KJ). JP = o que também sai no do grupo: compra e doce do dia são só da pessoa
 let JG='';
-// v4.63 (pedido do dono): novidades do jogo, só o que vale pra todo mundo. Nunca pôr aqui: IV, comandos e testes do dono, prêmio por compra. A mais nova em cima; o n sobe a cada entrada e acende a bolinha na aba
+// v4.63 (pedido do dono): novidades do jogo, só o que vale pra todo mundo. Nunca pôr aqui: IV, comandos e testes do dono, prêmio por compra. A mais nova em cima; v = versão e h = hora em que subiu (@HORA é trocado na publicação); versão nova acende a bolinha na aba
 const NOV=[
- {n:2,d:'01/01',t:[
-  ['🔄','Nas lutas contra o computador, derrubou o inimigo? Você pode trocar de Pokémon antes do próximo entrar, em qualquer nível.'],
+ {v:'4.65',d:'01/01',h:'18:33',t:[
+  ['🔄','Na batalha entre duas pessoas, derrubou o Pokémon do outro? Você pode trocar o seu antes do próximo entrar, sem saber quem vem.'],
+  ['⚔️','Lutar de novo com a mesma pessoa no mesmo dia não gasta mais a sua vaga de doce. Valem 2 pessoas diferentes por dia.'],
+  ['👑','O chefão vem com um item sorteado a cada luta, e a tela conta pra todo mundo o que ele faz.'],
+  ['🕒','As novidades mostram a versão e a hora em que entraram.']]},
+ {v:'4.64',d:'01/01',h:'18:18',t:[['🔄','Nas lutas contra o computador, derrubou o inimigo? Você pode trocar de Pokémon antes do próximo entrar, em qualquer nível.']]},
+ {v:'4.63',d:'01/01',h:'18:16',t:[['📋','As novidades do jogo ficam aqui no Jornal.']]},
+ {v:'4.62',d:'01/01',h:'18:08',t:[['👑','Vencer o chefão conta no ranking de batalhas, dentro do seu limite do dia.']]},
+ {v:'4.61',d:'01/01',h:'17:58',t:[
   ['🏆','Rankings novos na aba Treinadores: capturas, batalhas, ginásio, espécies e medalhas.'],
-  ['🍬','O quadro "Doces de hoje" mostra o que você já pegou e o que ainda falta.'],
-  ['👑','Vencer o chefão conta no ranking de batalhas, dentro das suas 2 lutas do dia.'],
+  ['🍬','O quadro "Doces de hoje" mostra o que você já pegou e o que ainda falta.']]},
+ {v:'4.60',d:'01/01',h:'17:36',t:[
   ['👀','Quem assiste a uma batalha vê os votos de cada lado e joga o "Quem é esse Pokémon?" durante a luta.'],
+  ['💬','Sai um aviso no grupo quando um Pokémon extra está chegando perto.']]},
+ {v:'4.59',d:'01/01',h:'17:22',t:[
   ['🔁','Dá pra oferecer troca direto daqui: abre um Pokémon seu e escolhe a pessoa.'],
-  ['😴','Quem acabou de evoluir descansa 3 dias antes de evoluir de novo. Você tem 1 passe livre pra pular essa espera uma vez.'],
-  ['🪨','Alguns Pokémon evoluem com pedra, e outros quando são trocados.'],
   ['🌿','Agora os Pokémon aparecem a qualquer hora, de dia e de madrugada.'],
-  ['💬','Conversa no grupo atrai Pokémon extra, e sai um aviso quando ele está chegando perto.'],
-  ['✏️','Errou uma letra do nome? Ainda vale.'],
-  ['⚔️','Cada Pokémon de Kanto tem até 3 conjuntos de golpes, e os ataques combinam com ele.'],
-  ['📰','O Jornal guarda o que aconteceu com você e com o grupo.']]}];
-const novT=()=>{const b=document.querySelector('#abas [data-a=jor]');if(b)b.classList.toggle('nv',+(mem('dex_nov')||0)<NOV[0].n);};
-const jBt=j=>`<div class="fil fj">${[['',minha()?'Meu jornal':'De '+seg(j.n)],['1','Do grupo'],['n','Novidades']].map(([c,t])=>`<button data-jg="${c}" aria-pressed="${JG===c}"${c==='n'&&+(mem('dex_nov')||0)<NOV[0].n?' class="nv"':''}>${t}</button>`).join('')}</div>`;
+  ['✏️','Errou uma letra do nome? Ainda vale.']]},
+ {v:'4.58',d:'01/01',h:'17:09',t:[['💬','Conversa no grupo atrai Pokémon extra, e ficou mais fácil.']]},
+ {v:'4.56',d:'01/01',h:'16:34',t:[['😴','Quem acabou de evoluir descansa 3 dias antes de evoluir de novo. Você tem 1 passe livre pra pular essa espera uma vez.']]},
+ {v:'4.50',d:'01/01',h:'15:50',t:[['⚔️','Cada Pokémon de Kanto tem até 3 conjuntos de golpes, e os ataques combinam com ele.']]},
+ {v:'4.49',d:'01/01',h:'15:39',t:[['📰','O Jornal guarda o que aconteceu com você e com o grupo.']]},
+ {v:'4.41',d:'01/01',h:'13:20',t:[['🪨','Alguns Pokémon evoluem com pedra, e outros quando são trocados.']]}];
+const novT=()=>{const b=document.querySelector('#abas [data-a=jor]');if(b)b.classList.toggle('nv',+(mem('dex_nov')||0)<+NOV[0].v);};
+const jBt=j=>`<div class="fil fj">${[['',minha()?'Meu jornal':'De '+seg(j.n)],['1','Do grupo'],['n','Novidades']].map(([c,t])=>`<button data-jg="${c}" aria-pressed="${JG===c}"${c==='n'&&+(mem('dex_nov')||0)<+NOV[0].v?' class="nv"':''}>${t}</button>`).join('')}</div>`;
 const jLig=()=>pn.querySelectorAll('[data-jg]').forEach(b=>b.onclick=()=>{JG=b.dataset.jg;jornal();});
-const novid=j=>{try{localStorage.dex_nov=NOV[0].n;}catch(e){}novT();pn.innerHTML=jBt(j)+NOV.map(x=>`<div class="jod"><h2>Novidades de ${x.d}</h2></div><ul class="nvl">${x.t.map(([e,t])=>`<li><span aria-hidden="true">${e}</span><span>${t}</span></li>`).join('')}</ul>`).join('');jLig();};
+const novid=j=>{try{localStorage.dex_nov=NOV[0].v;}catch(e){}novT();pn.innerHTML=jBt(j)+NOV.map(x=>`<div class="jod"><h2>Versão ${x.v}</h2><small>${x.d} às ${x.h}</small></div><ul class="nvl">${x.t.map(([e,t])=>`<li><span aria-hidden="true">${e}</span><span>${t}</span></li>`).join('')}</ul>`).join('');jLig();};
 const JP='cgseolrtbmT';
 const jNm=(n,s)=>(s?'✨':'')+(P.get(n)?.nome||'Pokémon');
 // devolve [desenho ou nº do Pokémon, texto, detalhe]. q = nome de quem fez, no do grupo
