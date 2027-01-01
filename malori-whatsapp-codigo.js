@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         malori TCG · WhatsApp (tudo num script só)
 // @namespace    malori-tcg
-// @version      4.53
+// @version      4.54
 // @description  Todos os scripts do WhatsApp da malori TCG num arquivo só: Núcleo (um por vez, /pausa, /status, /cmd), spoiler + Pix/envio + dados de envio, ajuste Pix/frete, lista de clientes, status na planilha, leilão automático, oferta do dia no grupo (19h), Caça Pokémon.
 // @match        https://web.whatsapp.com/*
 // @grant        GM_xmlhttpRequest
@@ -25,6 +25,7 @@
 // v2.76 (09/12/2026): abrir conversa — se a busca pelo nome inteiro não acha (emoji, "/" no nome, ex.: "🌊 Mar de Cartas/Grifo Geek", "VIT STORE TCG 💎🔥"), busca pelo pedaço de texto do nome e confere pelo título.
 // v2.75 (09/12/2026): atualização sem o Tampermonkey checar — o script instalado vira um carregador (v3.0) que puxa este arquivo (malori-whatsapp-codigo.js) por @require; com "Recursos externos → Intervalo de atualizações: Sempre" no Tampermonkey, a versão nova entra na próxima recarga.
 // v2.74 (09/12/2026): divulgação — no dia da live, a live passa na frente do leilão; VIT, PJ (2 posts/dia) e Biludo (até 5) recebem live E o outro tema no mesmo dia.
+// v4.54 (01/01/2027): o "Saiu na live!" chama pra entrar na live pra descobrir e capturar (pedido do dono).
 // v4.53 (01/01/2027): "Saiu na live!" sai com um ponto de interrogação no lugar da sombra e sem dica: só quem está na live sabe qual é. Sorte de shiny por pessoa (pedido do dono): cada um que captura tem a sua, e o grupo só descobre na captura; IV e golpes já eram sorteados pra cada um.
 // v4.52 (01/01/2027): senha da live (pedido do dono): o jogo sorteia uma palavra que só ele vê (Pokédex dele, chat dele ou menu). Quando ele libera, quem escrever na própria Pokédex em 10 min ganha doces, 1 vez por pessoa e 1 senha por live.
 // v4.51 (01/01/2027): "Saiu na live!" (pedido do dono): o Pokémon que ele abriu na live aparece no MALORI TCG, com o link da live e sem dizer o nome. Menu 🎴 > Live, ou /saiu charizard no chat dele. Até 3 por live.
@@ -281,7 +282,7 @@ const __corpo=function(){
 
 const U=typeof unsafeWindow!=='undefined'?unsafeWindow:window;
 if(U.__maloriTudo)return;
-const TUDO=U.__maloriTudo={versao:((U.__maloriCarregador||{}).codigo)||'4.53',partes:{}};
+const TUDO=U.__maloriTudo={versao:((U.__maloriCarregador||{}).codigo)||'4.54',partes:{}};
 const KD_LIGADO=false; // v3.65: jogo /kdpkm desligado a pedido do Gabriel; true traz tudo de volta (jogo, menu, comandos e textos)
 const parte=(nome,fn)=>{try{fn();TUDO.partes[nome]='ok';}catch(e){TUDO.partes[nome]='ERRO: '+e;try{console.error('[malori] parte '+nome+' falhou',e);}catch(x){}}};
 // v2.13: nome que aparece no GRUPO = só o primeiro nome ("Bruna trubby 0770 Ramos" → "Bruna"; "~ João" → "João"; só número → reserva)
@@ -6516,7 +6517,7 @@ quandoPronto(()=>parte('Atualização',()=>{
 const W=U,RAW='https://raw.githubusercontent.com/gabmaloristore-ops/malori-whatsapp/main/malori-whatsapp-codigo.js',K='malori_atualiza';
 // v2.90: a versão "rodando" vem do próprio cabeçalho (@version) que o carregador 4.0 leu; o número fixo abaixo é só reserva.
 // (10/12: a v2.89 subiu o @version mas esqueceu este número → achava que estava velha e recarregava sem parar.)
-let AQUI='4.53';{const cc=(U.__maloriCarregador||{}).codigo;if(cc&&cc!=='?')AQUI=cc;}
+let AQUI='4.54';{const cc=(U.__maloriCarregador||{}).codigo;if(cc&&cc!=='?')AQUI=cc;}
 const sleep=x=>new Promise(r=>setTimeout(r,x));
 const jg=()=>{try{return JSON.parse(localStorage[K]||'{}')}catch(e){return {}}},js=o=>{try{localStorage[K]=JSON.stringify(o)}catch(e){}};
 const num=v=>String(v||'0').split('.').map(x=>parseInt(x)||0),maior=(a,b)=>{const x=num(a),y=num(b);for(let i=0;i<Math.max(x.length,y.length);i++){if((x[i]||0)!==(y[i]||0))return (x[i]||0)>(y[i]||0);}return false;};
@@ -6711,13 +6712,13 @@ const montar=async(sp,revelar,titulo)=>{
  // grama embaixo
  x.fillStyle='rgba(20,90,30,0.35)';x.beginPath();x.ellipse(T/2,770,330,60,0,0,Math.PI*2);x.fill();
  // v4.53: saiu na live não mostra nem a sombra, pra só quem assiste saber
- if(sp.live&&!revelar){x.font='900 560px Arial Black, Arial, sans-serif';x.textAlign='center';x.lineJoin='round';x.lineWidth=44;x.strokeStyle='#ffffff';x.strokeText('?',T/2,745);x.fillStyle='#d61f3a';x.fillText('?',T/2,745);}
+ if(sp.live&&!revelar){x.font='900 500px Arial Black, Arial, sans-serif';x.textAlign='center';x.lineJoin='round';x.lineWidth=44;x.strokeStyle='#ffffff';x.strokeText('?',T/2,745);x.fillStyle='#d61f3a';x.fillText('?',T/2,745);}
  else{const L=580,o=document.createElement('canvas');o.width=o.height=L;const ox=o.getContext('2d');ox.drawImage(img,0,0,L,L);
  if(!revelar){ox.globalCompositeOperation='source-in';ox.fillStyle='#141414';ox.fillRect(0,0,L,L);}
  x.drawImage(o,(T-L)/2,190);}
  const tx=(t,y,size)=>{x.font=`900 ${size}px Arial Black, Arial, sans-serif`;x.textAlign='center';x.lineJoin='round';x.lineWidth=size/5;x.strokeStyle='#123a1a';x.strokeText(t,T/2,y);x.fillStyle='#ffd400';x.fillText(t,T/2,y);};
  if(revelar){tx(titulo||'CAPTURADO!',95,70);tx((shiny?'✨ ':'')+pk.nome.toUpperCase()+(shiny?' ✨':''),860,64);}
- else{if(sp.live){tx('SAIU NA LIVE!',110,84);tx('QUAL É O POKÉMON?',185,46);}else{tx('UM POKÉMON SELVAGEM',85,50);tx('APARECEU!',150,58);}x.font='600 28px Arial, sans-serif';x.textAlign='center';x.fillStyle='#ffffff';x.fillText('malori TCG',T/2,870);}
+ else{if(sp.live){tx('SAIU NA LIVE!',110,84);tx('ENTRE NA LIVE PRA',183,46);tx('DESCOBRIR E CAPTURAR!',240,46);}else{tx('UM POKÉMON SELVAGEM',85,50);tx('APARECEU!',150,58);}x.font='600 28px Arial, sans-serif';x.textAlign='center';x.fillStyle='#ffffff';x.fillText('malori TCG',T/2,870);}
  const blob=await new Promise(res=>c.toBlob(res,'image/jpeg',0.9));
  return new File([blob],(revelar?'capturado':'selvagem')+'.jpg',{type:'image/jpeg'});};
 const fecharEditor=async()=>{const x=[...document.querySelectorAll('[role=dialog] button')].find(b=>b.innerText.trim()==='Descartar');
@@ -7007,7 +7008,7 @@ const cacar=async(motivo,f)=>{
   if(!semTela||noGrupo())for(const m of msgs())marcar(m.id); // o que foi dito antes da aparição não vale
   const ini=Date.now();
   const JAN=loja().sorteio&&dados()?CFG.SORTEIO_SEG:0,vistos={};let sorteados=[];
-  const cap=CAB+(f&&f.live?'🔴 *SAIU NA LIVE!* Só quem está assistindo sabe qual é 👀\n📺 '+LV.URL+'\n\n':FINAL?'🎉 *O RARO DO FIM DE SEMANA DE LANÇAMENTO CHEGOU!*\n\n':EXTRA?'🔥 O movimento do grupo atraiu mais um!\n\n':'')+`🌿 *UM POKÉMON SELVAGEM APARECEU!*\n${ICO_RAR[r]} Raridade: *${NOME_RAR[r]}*`+
+  const cap=CAB+(f&&f.live?'🔴 *SAIU NA LIVE!*\n👀 Entre na live pra descobrir qual é e capturar:\n📺 '+LV.URL+'\n\n':FINAL?'🎉 *O RARO DO FIM DE SEMANA DE LANÇAMENTO CHEGOU!*\n\n':EXTRA?'🔥 O movimento do grupo atraiu mais um!\n\n':'')+`🌿 *UM POKÉMON SELVAGEM APARECEU!*\n${ICO_RAR[r]} Raridade: *${NOME_RAR[r]}*`+
    `\n\nPra capturar, é só *escrever o nome dele* aqui no grupo!`+(JAN?`\n🤝 Nos primeiros ${JAN} segundos, quem acertar até ${CFG.SORTEIO_JUNTO}s depois do primeiro também captura.`:'')+`\n⏳ Corre, ele pode fugir a qualquer momento!`;
   let saiu=false;
   const antes=new Set(msgs().map(m=>m.id)),antesD=(()=>{try{return new Set(NU().chatPor(CFG.GRUPO).msgs.getModelsArray().map(m=>String(m.id.id)));}catch(e){return null;}})();
