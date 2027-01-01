@@ -483,8 +483,8 @@ const turno=async(ac_,bc_)=>{painelEspera();if(noRd())S.tela='luta';const ge=ac_
  if(pvp())return S.cd?fim(S.cd==='o'):rodada();
  if(!S.o.some(m=>m.hp>0))return fim(true);if(!S.e.some(m=>m.hp>0))return fim(false);
  if(!A.o.m){S.io=noGin()?S.o.findIndex(m=>m.hp>0):melhorContra(S.o,A.e.m||S.e.find(m=>m.hp>0));
-  // troca grátis, como nos jogos (menos no Difícil)
-  if(A.e.m&&S.nv!=='dificil'&&S.e.filter(m=>m.hp>0).length>1){const i=await oferece();if(i>=0){await fala(`${eu().n}, volta!`,150);await tira('e');S.ie=i;await fala(`Vai, ${eu().n}!`,100);await entra('e',eu());}}
+  // troca grátis, como nos jogos (v4.64, pedido do dono: em qualquer luta contra o computador; entre duas pessoas os jogos também não têm)
+  if(A.e.m&&S.e.filter(m=>m.hp>0).length>1){const i=await oferece();if(i>=0){await fala(`${eu().n}, volta!`,150);await tira('e');S.ie=i;await fala(`Vai, ${eu().n}!`,100);await entra('e',eu());}}
   await fala(`${rival()} mandou ${ele().n}!`,150);await entra('o',ele());}
  if(!A.e.m)return troca(true);menu();};
 
