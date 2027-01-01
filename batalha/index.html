@@ -498,17 +498,17 @@ const repoe=async()=>{// quem ficou sem Pokémon na luta escolhe o próximo
 const rodada=async()=>{if(!S.L)return;if(NET?.pl)return rodadaPl();if(NET)return rodadaNet();S.tela='luta';await repoe();const a=await escolhe();await passa('o',`${de('e')} já escolheu.`);vira();const b=await escolhe();S.tela='luta';turno(b,a);};
 const versus=async()=>{const v=$('vs'),l=k=>`<div style="--c:${S.L[k].c}"><b>${seguro(de(k))}</b><span>${S[k].map(m=>`<i style="${pos(m)}"></i>`).join('')}</span></div>`;v.innerHTML=l('o')+l('e')+'<em>VS</em>';v.hidden=false;FX.sai();await espera(1900*ritmo);v.hidden=true;};
 // v4.42: chefão. O time dele nasce aqui, dos 3 que a pessoa escolheu e da semente da luta: os dois celulares e a plateia chegam no mesmo.
-// Contra os 2 mais fortes dela vem quem bate forte e, se existir, aguenta o tipo; contra o outro, um parelho. Mesma força de atributos e IVs do alvo.
+// O 1º dele é sempre forte contra o 1º dela (pedido do dono). Contra esse e o mais forte dos outros vem quem bate forte e, se existir, aguenta o tipo; contra o outro, um parelho. Atributos parecidos com os do alvo e cada IV 1 ponto acima (pedido do dono).
 // O ALVO foi medido em testes/chefe-espalha.js pra pessoa vencer uns 30%.
 const GENF=[151,251,386,493,649,721,809,905,1025],somaB=m=>m.b.reduce((a,b)=>a+b,0);
 const chefe=(ops,sem,cl='')=>{let q=sem>>>0||1;const rn=()=>{q=(q+0x6D2B79F5)>>>0;let t=Math.imul(q^q>>>15,1|q);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296;},mx=(a,b)=>Math.max(...a.t.map(t=>mult(t,b.t))),
- A_=ops.map(o=>({...o,m:POR(o.id)})).sort((a,b)=>somaB(b.m)-somaB(a.m)||a.id-b.id),fim_=GENF.find(g=>ops.every(o=>o.id<=g)),L=MONS.filter(m=>m.id<=fim_&&!ops.some(o=>o.id===m.id)).sort((a,b)=>a.id-b.id),us=[];
+ p1=ops[0].id,A_=ops.map(o=>({...o,m:POR(o.id)})).sort((a,b)=>(b.id===p1)-(a.id===p1)||somaB(b.m)-somaB(a.m)||a.id-b.id),fim_=GENF.find(g=>ops.every(o=>o.id<=g)),L=MONS.filter(m=>m.id<=fim_&&!ops.some(o=>o.id===m.id)).sort((a,b)=>a.id-b.id),us=[];
  A_.forEach((o,i)=>{const B=somaB(o.m);const r=[[-30,45],[-70,85],[-200,200]].map(([lo,hi])=>L.filter(m=>!us.some(x=>x.id===m.id)&&somaB(m)>=B+lo&&somaB(m)<=B+hi&&(B>=580||somaB(m)<580))),
    // livre = não é fraco contra nenhum dos 3 dela (pedido do dono). Só abre mão disso se não existir ninguém
    bate=m=>mx(m,o.m)>=2,cai=m=>mx(o.m,m),livre=m=>ops.every(x=>mx(POR(x.id),m)<2),igual=m=>mx(m,o.m)===1&&cai(m)===1,
    T=i<2?[[0,m=>bate(m)&&cai(m)<1&&livre(m)],[1,m=>bate(m)&&cai(m)<1&&livre(m)],[0,m=>bate(m)&&livre(m)],[1,m=>bate(m)&&livre(m)],[1,m=>bate(m)&&cai(m)<1],[1,m=>bate(m)&&cai(m)<2],[2,m=>bate(m)&&cai(m)<2]]:[[0,m=>igual(m)&&livre(m)],[1,m=>igual(m)&&livre(m)],[1,livre],[1,igual],[2,igual]];
   let c=[];for(const [k,p] of T){c=r[k].filter(p);if(c.length)break;}if(!c.length)c=r[2].length?r[2]:L;
-  const m=c[Math.floor(rn()*c.length)];us.push({id:m.id,iv:o.iv});});
+  const m=c[Math.floor(rn()*c.length)];us.push({id:m.id,iv:o.iv.map(v=>Math.min(31,v+1))});});
  // a força se acerta em cada luta: uma conta sem sorte diz quem ficaria na frente, e o f sobe ou desce até sobrar a vantagem ALVO pro chefão
  const ela=ops.map(o=>cria(o.id,1,(o.iv||[]).slice())),sai=(a,d)=>{const fi=a.s[1]>=a.s[3],X=fi?a.s[1]/d.s[2]:a.s[3]/d.s[4];return Math.max(...a.g.map(g=>g.p&&!g.boom?(22*g.p*X/50+2)*(a.t.includes(g.t)?1.35:1)*(CLIMA[cl]?.m[g.t]||1)*mult(g.t,d.t)*(g.dup?2.5:1)*Math.min(100,g.a||100)/100:0),1);},
   saldo=f=>{const T=[ela,us.map(x=>cria(x.id,f,x.iv.slice()))].map(t=>t.map(m=>({m,h:1}))),at=[T[0][0],T[1][0]];for(let n=0;n<9;n++){const [a,b]=at,ta=a.h*a.m.max/sai(b.m,a.m)+(a.m.s[5]>b.m.s[5]?.5:0),tb=b.h*b.m.max/sai(a.m,b.m)+(b.m.s[5]>a.m.s[5]?.5:0),k=ta>tb?1:0,v=at[1-k];v.h*=Math.max(.02,1-Math.min(ta,tb)/Math.max(ta,tb));at[k].h=0;const r=T[k].filter(x=>x.h>0);if(!r.length)return (k?1:-1)*T[1-k].reduce((q,x)=>q+x.h,0);at[k]=r.map(x=>[sai(x.m,v.m)/v.m.max-sai(v.m,x.m)/x.m.max,x]).sort((x,y)=>y[0]-x[0]||x[1].m.id-y[1].m.id)[0][1];}return 0;},ALVO=-.45;
