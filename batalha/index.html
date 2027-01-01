@@ -542,11 +542,11 @@ const manda1=m=>{try{if(NET.c?.open)NET.c.send(m);}catch(e){}};
 const recebe=t=>new Promise(ok=>{const i=NET.fila.findIndex(m=>m.t===t||m.t==='des');if(i>=0)return ok(NET.fila.splice(i,1)[0]);NET.esp={t,ok};});
 const chegou=m=>{if(!NET||!m||typeof m!=='object')return;NET.vivo=Date.now();aviso('');
  if(m.t==='pi'){NET.ost=m.st;return ot();}
- if(m.t==='em'){torce(m.e,m.i);if(NET.i===0)paraPl({t:'em',e:m.e,i:m.i});return;}if(m.t==='np')return publico(m.n,m.l);if(m.t==='tc')return torcida(m.v);if(m.t==='pla'){NET.tb=m.l;return pla();}
+ if(m.t==='em'){torce(m.e,m.i);if(NET.i===0)paraPl({t:'em',e:m.e,i:m.i});return;}if(m.t==='np')return publico(m.n,m.l);if(m.t==='tc')return torcida(m.v);if(m.t==='pla'){NET.tb=m.l;return pla();}if(m.t==='jp'){if(NET.i===0&&m.p>0&&m.p<999){NET.ojp=Math.max(NET.ojp||0,m.p|0);somaPla();}return;}
  if(m.t==='oi'){if(m.sid){if(NET.osid&&NET.osid!==m.sid)recomeca();NET.osid=m.sid;}for(const x of NET.log)if(x.q>m.v)manda1(x);return;}
  if(!(m.q>NET.rec))return;if(m.q>NET.rec+1&&NET.c?.rl)return manda1({t:'oi',v:NET.rec,sid:NET.sid});NET.rec=m.q;
  if(m.t==='des'&&m.s){NET.saiu=true;if(['fim','time'].includes(S.tela)||!S.L)return foi();}
- if(m.t==='nome'){if(!GRP)NOME[1-NET.i]=limpo(m.n,LADO[1-NET.i][1]);if(!NET.juntos){NET.juntos=true;sitPl();FX.cura();time();$('fala').textContent=`${NOME[1-NET.i]} chegou! Monte seu time.`;}return;}
+ if(m.t==='nome'){if(!GRP)NOME[1-NET.i]=limpo(m.n,LADO[1-NET.i][1]);if(!NET.juntos){NET.juntos=true;mandaJp();sitPl();FX.cura();time();$('fala').textContent=`${NOME[1-NET.i]} chegou! Monte seu time.`;}return;}
  if(m.t==='time'){const sel=(Array.isArray(m.sel)?m.sel:[]).filter((x,i,l)=>(GRP?GRP.j[1-NET.i].p.has(x):POR(x))&&l.indexOf(x)===i).slice(0,TAM());if(sel.length<TAM())return;if(!GRP)NOME[1-NET.i]=limpo(m.n,LADO[1-NET.i][1]);NET.J[1-NET.i]={sel,it:ITEM[m.it]&&temIt(1-NET.i,m.it)?m.it:'fruta'};NET.orv=!!m.rv;if(!NET.J[NET.i])FX.cura();sitPl();ot();return vamos();}
  if(m.t==='ch'){if(GRP?.es&&NET.i===1){GRP.ch=!!m.v;if(S.tela==='time'&&pn.querySelector('.ls'))time();}return;}
  if(m.t==='ini')return larga(m);
@@ -710,7 +710,7 @@ const entraGrp=i=>{nova(i,GRP.k?'P'+GRP.k:'G'+GRP.id,false,GRP.k?'G'+GRP.id:'');
  // quem fecha e volta continua com o lugar dele
  if(i){let k=guarda('bt_k_'+GRP.id);if(!k){k=NET.k;guarda('bt_k_'+GRP.id,k);}NET.k=k;}
  S.sel=[];fz++;$('fala').textContent=`Esperando ${NOME[1-i]} abrir o link...`;
- pn.innerHTML=`<p id="vai">Deixe esta tela aberta. Assim que ${seguro(NOME[1-i])} entrar, vocês escolhem os times.</p><div id="qz"></div><div class="lin fimc"><button class="b" id="vol">Voltar</button></div>`;lig('#vol',sai);quiz(pn.querySelector('#qz'));};
+ pn.innerHTML=`<p id="vai">Deixe esta tela aberta. Assim que ${seguro(NOME[1-i])} entrar, vocês escolhem os times.</p><div id="qz"></div><div class="pla"></div><div class="lin fimc"><button class="b" id="vol">Voltar</button></div>`;lig('#vol',sai);quiz(pn.querySelector('#qz'),()=>{NET.jp=(NET.jp||0)+1;mandaJp();});};
 // o outro lado fechou e abriu de novo: começa do zero, com os mesmos jogadores
 const DEXU=window.__dexu??'https://malori-batalha-default-rtdb.firebaseio.com';
 // quem já liberou a Pokédex neste aparelho pega a entrada direto daqui (mesma chave da Pokédex). A resposta é pública, por isso vem cifrada
@@ -746,22 +746,27 @@ const quantos=()=>{const n=NET.pub.length,l=NET.pub.map(c=>c.nm).filter(Boolean)
 const publico=(n,l)=>{const e=$('pub'),b=$('publ');n=n|0;e.hidden=!n;e.textContent=n?`👀 ${n} assistindo ▾`:'';const v=(Array.isArray(l)?l:[]).slice(0,n).map(x=>limpo(x,'')).filter(Boolean),f=n-v.length;b.innerHTML=v.map(x=>`<span>${seguro(x)}</span>`).join('')+(f>0?`<span class="sn">${v.length?'+ ':''}${f} sem nome</span>`:'');if(!n)b.hidden=true;};
 $('pub').onclick=()=>{$('publ').hidden=!$('publ').hidden;$('pub').setAttribute('aria-expanded',!$('publ').hidden);};
 const torce=(e,i)=>{if(!EMO[e])return;const d=document.createElement('span');d.className='emo';d.textContent=EMO[e];const eq=S.L?S.L.e.i:NET&&!NET.pl?NET.i:0;d.style.left=(i<0?8+Math.random()*78:i===eq?6+Math.random()*34:54+Math.random()*34)+'%';$('cima').append(d);setTimeout(()=>d.remove(),2300);};
-const entraPl=c=>{c.on('open',()=>{if(!NET||NET.pub.length>=MAXPL){c.send({t:'lota'});setTimeout(()=>c.close(),800);return;}NET.pub.push(c);let ult=0;quantos();sitPl(c);contaV();if(NET.tc)try{c.send({t:'tc',v:NET.tc});}catch(e){}
+const entraPl=c=>{c.on('open',()=>{if(!NET||NET.pub.length>=MAXPL){c.send({t:'lota'});setTimeout(()=>c.close(),800);return;}NET.pub.push(c);let ult=0;quantos();sitPl(c);contaV();if(NET.tb?.length)try{c.send({t:'pla',l:NET.tb});}catch(e){}if(NET.tc)try{c.send({t:'tc',v:NET.tc});}catch(e){}
   c.on('data',m=>{if(!NET||!m)return;if(m.t==='pv'){const v=m.lt===NET.lt?m.v:0;for(const x of NET.jr)if(x.q>v)c.send(x);}
    if(m.t==='nm'){const x=limpo(m.n,'');if(x!==c.nm){c.nm=x;quantos();}return;}
    if(m.t==='vo'&&!S.L&&(m.i===0||m.i===1)){c.vo=m.i;contaV();}
    if(m.t==='em'&&EMO[m.e]&&Date.now()-ult>700){ult=Date.now();const i=m.i===0||m.i===1?m.i:-1;torce(m.e,i);manda1({t:'em',e:m.e,i});for(const o of NET.pub)if(o!==c)try{o.send({t:'em',e:m.e,i});}catch(e){}
     if(i>=0){NET.tc=NET.tc||[0,0];NET.tc[i]++;const z={t:'tc',v:NET.tc};torcida(NET.tc);manda1(z);paraPl(z);}}
    if(m.t==='pt'&&m.p>=0&&m.p<999){const P=NET.pts=NET.pts||new Map(),k=String(m.k||'').slice(0,12)||'c'+NET.pub.indexOf(c);if(!P.has(k)&&P.size>=60)return;c.pk=k;const v=P.get(k)||{q:P.size+1};v.p=Math.max(v.p||0,m.p|0);v.n=limpo(m.n,'Plateia '+v.q);P.set(k,v);const l=[...P.values()].sort((a,b)=>b.p-a.p||a.q-b.q);
-    NET.tb=l.slice(0,5).map(x=>[x.n,x.p,x.q]);const z={t:'pla',l:NET.tb};paraPl(z);manda1(z);pla();for(const o of NET.pub)if(P.has(o.pk))try{const a=P.get(o.pk);o.send({t:'rk',r:1+l.filter(x=>x.p>a.p).length,n:l.length,q:a.q,p:a.p});}catch(e){}}});});
+    somaPla();for(const o of NET.pub)if(P.has(o.pk))try{const a=P.get(o.pk);o.send({t:'rk',r:1+l.filter(x=>x.p>a.p).length,n:l.length,q:a.q,p:a.p});}catch(e){}}});});
  const some=()=>{if(!NET)return;const i=NET.pub.indexOf(c);if(i>=0){NET.pub.splice(i,1);quantos();contaV();}};c.on('close',some);c.on('error',some);};
 // placar da plateia: acertos do quiz e dos palpites, com nome, pra todo mundo ver (quem assiste e os dois jogadores)
 const meusPt=()=>(NET?.pz||0)+(NET?.qp||0);
+// os dois jogadores também entram no placar com o que acertam enquanto esperam. Número negativo = jogador; o doce da plateia não olha pra eles
+const somaPla=()=>{const J=[NET.jp,NET.ojp].map((p,i)=>({n:NOME[i],p:p||0,q:i-2})).filter(x=>x.p);NET.tb=[...(NET.pts||new Map()).values(),...J].sort((a,b)=>b.p-a.p||a.q-b.q).slice(0,5).map(x=>[x.n,x.p,x.q]);const z={t:'pla',l:NET.tb};paraPl(z);manda1(z);pla();};
+const mandaJp=()=>{if(!NET||NET.pl)return;if(NET.i===0)return somaPla();if(NET.jp)manda1({t:'jp',p:NET.jp});pla();};
 const mandaPt=()=>{if(!NET?.pl)return;let k=guarda('bt_pk');if(!k){k=codigo()+codigo();guarda('bt_pk',k);}manda1({t:'pt',p:meusPt(),n:guarda('bt_nome0')||'',k});};
 const pla=()=>{let l=NET?.tb||[];
  // os meus pontos aparecem na hora, mesmo se o celular que soma (o de quem desafiou) estiver parado
- if(NET?.pl&&meusPt()){const n=guarda('bt_nome0')||'Você',q=NET.rk?.q,i=l.findIndex(x=>q?x[2]===q:x[0]===n),eu_=[n,meusPt(),q||0];l=l.slice();if(i<0)l.push(eu_);else if(l[i][1]<eu_[1])l[i]=[l[i][0],eu_[1],l[i][2]];l.sort((a,b)=>b[1]-a[1]);if(l.length>5&&i>=0)l=l.slice(0,5);}
- const h=l.length?'<b>Placar da plateia</b>'+l.map(([n,p],i)=>`<span>${['🥇','🥈','🥉'][p?i:9]||''} ${seguro(n)} <em>${p}</em></span>`).join(''):'';document.querySelectorAll('.pla').forEach(e=>{if(e.dataset.h!==h){e.dataset.h=h;e.innerHTML=h;}});};
+ if(NET?.pl&&meusPt()){const n=guarda('bt_nome0')||'Você',q=NET.rk?.q,i=l.findIndex(x=>q?x[2]===q:x[2]>=0&&x[0]===n),eu_=[n,meusPt(),q||0];l=l.slice();if(i<0)l.push(eu_);else if(l[i][1]<eu_[1])l[i]=[l[i][0],eu_[1],l[i][2]];l.sort((a,b)=>b[1]-a[1]);if(l.length>5&&i>=0)l=l.slice(0,5);}
+ // jogador esperando: os acertos dele também aparecem na hora
+ if(NET&&!NET.pl&&NET.jp){const q=NET.i-2,i=l.findIndex(x=>x[2]===q);l=l.slice();if(i>=0)l.splice(i,1);l.push([NOME[NET.i],NET.jp,q]);l.sort((a,b)=>b[1]-a[1]);}
+ const h=l.length?`<b>${l.some(x=>x[2]<0)?'Placar · ⚔️ quem vai lutar':'Placar da plateia'}</b>`+l.map(([n,p,q],i)=>`<span>${['🥇','🥈','🥉'][p?i:9]||''} ${seguro(n)}${q<0?' ⚔️':''} <em>${p}</em></span>`).join(''):'';document.querySelectorAll('.pla').forEach(e=>{if(e.dataset.h!==h){e.dataset.h=h;e.innerHTML=h;}});};
 setInterval(pla,500);
 const assiste=()=>{nova(0,'G'+GRP.id,true);GRP.j.forEach((x,k)=>{NOME[k]=x.n;});telaPl();};
 // antes da luta, quem assiste vê quem já entrou e quem falta
