@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         malori TCG · WhatsApp (tudo num script só)
 // @namespace    malori-tcg
-// @version      4.61
+// @version      4.62
 // @description  Todos os scripts do WhatsApp da malori TCG num arquivo só: Núcleo (um por vez, /pausa, /status, /cmd), spoiler + Pix/envio + dados de envio, ajuste Pix/frete, lista de clientes, status na planilha, leilão automático, oferta do dia no grupo (19h), Caça Pokémon.
 // @match        https://web.whatsapp.com/*
 // @grant        GM_xmlhttpRequest
@@ -25,6 +25,7 @@
 // v2.76 (09/12/2026): abrir conversa — se a busca pelo nome inteiro não acha (emoji, "/" no nome, ex.: "🌊 Mar de Cartas/Grifo Geek", "VIT STORE TCG 💎🔥"), busca pelo pedaço de texto do nome e confere pelo título.
 // v2.75 (09/12/2026): atualização sem o Tampermonkey checar — o script instalado vira um carregador (v3.0) que puxa este arquivo (malori-whatsapp-codigo.js) por @require; com "Recursos externos → Intervalo de atualizações: Sempre" no Tampermonkey, a versão nova entra na próxima recarga.
 // v2.74 (09/12/2026): divulgação — no dia da live, a live passa na frente do leilão; VIT, PJ (2 posts/dia) e Biludo (até 5) recebem live E o outro tema no mesmo dia.
+// v4.62 (01/01/2027): vencer o chefão e a primeira luta normal depois dele só contam no ranking se a pessoa ainda estiver dentro das lutas do dia que valem doce (pedido dele).
 // v4.61 (01/01/2027): teste do chefão contra a máquina, só pro dono (pedido dele): /chefao no chat dele ou o botão na Pokédex dele. Mesmo time montado da batalha de verdade, sem doce nem ranking, com placar dos testes na tela. Batalha: saiu o aviso de quem ataca primeiro (pedido dele; nos jogos não tem). Pokédex: rankings de capturas, batalhas, ginásio, espécies e medalhas na aba Treinadores e quadro Doces de hoje, com o que já pegou e os limites (pedido dele). Extra por movimento: comando tem limite próprio, até 5 pontos por pessoa, fora dos 10 da conversa (pedido dele). Ranking: vencer o chefão conta, e a primeira luta com o time normal depois dele também. "up" no chat do dono repete o último comando. O dono ganha 1 doce quando luta de chefão, no mesmo limite de todos (pedido dele).
 // v4.60 (01/01/2027): aviso de extra perto ligado, com o texto aprovado por ele (chave no menu). Batalha: quem assiste vê os votos de cada lado no turno e joga o "Quem é esse Pokémon?" durante a luta. Ginásio: depois de vencer, mostra o nível de hoje, não o de amanhã. Pokédex: o passe livre diz quantos doces faltam.
 // v4.59 (01/01/2027): /spawnpkm solta direto no MALORI TCG (pedido dele). No Trubby, só escrevendo lá dentro ou com "trubby" no comando. Uma letra errada passa a valer também em nome de 4 ou 5 letras (Junx = Jynx). Aparições automáticas 24 horas por dia (no evento, 18 por dia, pra o dia continuar com o dobro). O movimento não perde mais pontos quando o script recarrega. Na Pokédex, "Oferecer em troca" na ficha do seu Pokémon. Aviso de extra perto, desligado até ele aprovar o texto.
@@ -289,7 +290,7 @@ const __corpo=function(){
 
 const U=typeof unsafeWindow!=='undefined'?unsafeWindow:window;
 if(U.__maloriTudo)return;
-const TUDO=U.__maloriTudo={versao:((U.__maloriCarregador||{}).codigo)||'4.61',partes:{}};
+const TUDO=U.__maloriTudo={versao:((U.__maloriCarregador||{}).codigo)||'4.62',partes:{}};
 const KD_LIGADO=false; // v3.65: jogo /kdpkm desligado a pedido do Gabriel; true traz tudo de volta (jogo, menu, comandos e textos)
 const parte=(nome,fn)=>{try{fn();TUDO.partes[nome]='ok';}catch(e){TUDO.partes[nome]='ERRO: '+e;try{console.error('[malori] parte '+nome+' falhou',e);}catch(x){}}};
 // v2.13: nome que aparece no GRUPO = só o primeiro nome ("Bruna trubby 0770 Ramos" → "Bruna"; "~ João" → "João"; só número → reserva)
@@ -6534,7 +6535,7 @@ quandoPronto(()=>parte('Atualização',()=>{
 const W=U,RAW='https://raw.githubusercontent.com/gabmaloristore-ops/malori-whatsapp/main/malori-whatsapp-codigo.js',K='malori_atualiza';
 // v2.90: a versão "rodando" vem do próprio cabeçalho (@version) que o carregador 4.0 leu; o número fixo abaixo é só reserva.
 // (10/12: a v2.89 subiu o @version mas esqueceu este número → achava que estava velha e recarregava sem parar.)
-let AQUI='4.61';{const cc=(U.__maloriCarregador||{}).codigo;if(cc&&cc!=='?')AQUI=cc;}
+let AQUI='4.62';{const cc=(U.__maloriCarregador||{}).codigo;if(cc&&cc!=='?')AQUI=cc;}
 const sleep=x=>new Promise(r=>setTimeout(r,x));
 const jg=()=>{try{return JSON.parse(localStorage[K]||'{}')}catch(e){return {}}},js=o=>{try{localStorage[K]=JSON.stringify(o)}catch(e){}};
 const num=v=>String(v||'0').split('.').map(x=>parseInt(x)||0),maior=(a,b)=>{const x=num(a),y=num(b);for(let i=0;i<Math.max(x.length,y.length);i++){if((x[i]||0)!==(y[i]||0))return (x[i]||0)>(y[i]||0);}return false;};
@@ -7478,8 +7479,10 @@ const faltaTime=(j,n)=>`*${nomeVer(j.nome)}* precisa de pelo menos 3 Pokémon di
 const lerCod=t=>{const c=String(t||'').toUpperCase().replace(/^\s*\/RESULTADO/,'').replace(/[^A-Z0-9]/g,'').slice(0,14);if(c.length!==14||c.slice(10)!==b32_(conta_(c.slice(0,10))%1048576,4))return null;let n=0;for(const x of c.slice(5,10))n=n*32+B32_.indexOf(x);return {id:c.slice(0,5),g:n%2,des:n>>1&1,pe:n>>2&3,n:n>>4&63,dest:n>>10&2047,kos:n>>21&3,ch:n>>23&1};};
 const vitorias=n=>n+(n===1?' vitória':' vitórias');
 // v4.61 (pedido dele): vencer o chefão conta vitória (perder pra ele não conta derrota), e a 1ª revanche com o time normal depois de uma de chefão também conta
-const rvVale=b=>b.es&&b.ch&&(b.rv||[]).find(x=>{const c=lerCod(x[2]);return c&&!c.ch;})||null;
-const rankBat=(ini=inicioSemana())=>{const r={},põe=(b,g,t,ch)=>{if(t>=ini)for(const [k,z] of [[0,b.x],[1,b.y]]){if(ehDono(z.a)||ch&&g!==k)continue;const e=r[z.a]||(r[z.a]={v:0,d:0,ult:0});if(g===k){e.v++;e.ult=Math.max(e.ult,t);}else e.d++;}};for(const b of batalhas())if(b.fim&&!b.c&&b.y&&b.x.a!==b.y.a){põe(b,b.g_,b.fim,b.ch);const n=rvVale(b);if(n)põe(b,n[0],n[1]);}return Object.entries(r).sort((a,b)=>b[1].v-a[1].v||a[1].d-b[1].d||a[1].ult-b[1].ult);};
+// v4.62: as duas só se a pessoa (quem não é o chefão) ainda cabia nas lutas do dia que valem doce
+const cabeDia=(b,t,l=batalhas())=>l.filter(z=>z.fim&&!z.c&&z.y&&(z.fim<t||z.id===b.id&&t!==b.fim)&&diaSP(z.fim)===diaSP(t)&&[z.x,z.y].some(k=>mesmaPessoa(jog(k),jog(b.y)))).length<BAT.DIA;
+const rvVale=b=>{const n=b.es&&b.ch&&(b.rv||[]).find(x=>{const c=lerCod(x[2]);return c&&!c.ch;});return n&&cabeDia(b,n[1])?n:null;};
+const rankBat=(ini=inicioSemana())=>{const r={},põe=(b,g,t,ch)=>{if(t>=ini)for(const [k,z] of [[0,b.x],[1,b.y]]){if(ehDono(z.a)||ch&&g!==k)continue;const e=r[z.a]||(r[z.a]={v:0,d:0,ult:0});if(g===k){e.v++;e.ult=Math.max(e.ult,t);}else e.d++;}};for(const b of batalhas())if(b.fim&&!b.c&&b.y&&b.x.a!==b.y.a){if(!b.ch||cabeDia(b,b.fim))põe(b,b.g_,b.fim,b.ch);const n=rvVale(b);if(n)põe(b,n[0],n[1]);}return Object.entries(r).sort((a,b)=>b[1].v-a[1].v||a[1].d-b[1].d||a[1].ult-b[1].ult);};
 const textoRankBat=()=>{const l=rankBat().filter(x=>x[1].v).slice(0,10);return l.length?'⚔️ *RANKING DE BATALHA · SEMANA*\n_(zera toda segunda às 00h)_\n\n'+l.map(([n,x],i)=>`${['🥇','🥈','🥉'][i]||(i+1)+'.'} ${nomeVer(n)} · *${vitorias(x.v)}* e ${x.d} ${x.d===1?'derrota':'derrotas'}`).join('\n'):'⚔️ Ninguém venceu batalha nesta semana ainda.\n'+USO_BAT;};
 // quem não pode começar agora (já em desafio, limite do dia, vaga ocupada). '' = pode. alvo pode ser null (desafio aberto)
 const trava=(eu,alvo,g)=>{const l=batalhas(),A=Date.now(),par=b=>!!alvo&&!b.c&&[jog(b.x),jog(b.y)].some(j=>mesmaPessoa(j,eu))&&[jog(b.x),jog(b.y)].some(j=>mesmaPessoa(j,alvo));
@@ -7669,7 +7672,7 @@ const resultado=(eu,txt)=>{const c=lerCod(txt);if(!c)return {aqui:'Esse código 
  b.fim=Date.now();b.g_=c.g;b.dv=dv;b.dp=dp;salvaBat(l);darDoces(jog(v),dv);darDoces(jog(p),dp);jor(jog(v),'b',[p.a,1,b.ch?1:0],dv);jor(jog(p),'b',[v.a,0,b.ch?1:0],dp);aquece(jog(v));anotar('batalha',v.a,'venceu',p.a,'doces '+dv+' e '+dp);ev('BATALHA fim · '+v.a+' venceu '+p.a);
  const rk=rankBat(),pos=rk.findIndex(x=>x[0]===v.a),pk=lista().find(x=>x.n===c.dest),dc=[dv&&`${nomeVer(v.a)} +${dv}`,dp&&`${nomeVer(p.a)} +${dp}`].filter(Boolean);
  const tt=torneio(),tx_=b.tor!=null&&tt&&tt.ts===b.tt?torAvanca(b.tor,torI(tt,jog(v))):'';
- return {g:b.g,aqui:'Resultado anotado! Já saiu no grupo 👍',grupo:`${b.ch?'👑':'⚔️'} *${b.ch&&!c.g?'O CHEFÃO ':''}${nomeVer(v.a).toUpperCase()} VENCEU ${b.ch&&c.g?'O CHEFÃO ':''}${nomeVer(p.a).toUpperCase()}!*\n`+(c.des?`${nomeVer(p.a)} desistiu no meio.`:`${pk?`⭐ Destaque: ${pk.nome}${c.kos?` (${c.kos} ${c.kos===1?'nocaute':'nocautes'})`:''}\n`:''}💪 Terminou com ${c.pe}${b.tor!=null&&c.pe===3?' ou mais':''} de pé`)+(dc.length?`\n🍬 ${dc.join(' · ')}`:'')+(pos>=0&&(!b.ch||c.g)?`\n🏆 ${pos+1}º na semana, com ${vitorias(rk[pos][1].v)} (*/topbatalha*)`:'')+(tx_?'\n\n'+tx_:'')};};
+ return {g:b.g,aqui:'Resultado anotado! Já saiu no grupo 👍',grupo:`${b.ch?'👑':'⚔️'} *${b.ch&&!c.g?'O CHEFÃO ':''}${nomeVer(v.a).toUpperCase()} VENCEU ${b.ch&&c.g?'O CHEFÃO ':''}${nomeVer(p.a).toUpperCase()}!*\n`+(c.des?`${nomeVer(p.a)} desistiu no meio.`:`${pk?`⭐ Destaque: ${pk.nome}${c.kos?` (${c.kos} ${c.kos===1?'nocaute':'nocautes'})`:''}\n`:''}💪 Terminou com ${c.pe}${b.tor!=null&&c.pe===3?' ou mais':''} de pé`)+(dc.length?`\n🍬 ${dc.join(' · ')}`:'')+(pos>=0&&(!b.ch||c.g&&cabeDia(b,b.fim))?`\n🏆 ${pos+1}º na semana, com ${vitorias(rk[pos][1].v)} (*/topbatalha*)`:'')+(tx_?'\n\n'+tx_:'')};};
 // v4.24: revanche (amistosa): só avisa no grupo. Os dois celulares mandam o mesmo código, então o segundo é ignorado. rv = [[quem venceu, hora, código]]
 const REV={MAX:10,HORAS:3,JUNTO:45};
 const revanche=(id,cod)=>{const c=lerCod(cod),l=batalhas(),b=c&&c.id===id&&l.find(b=>b.id===id);if(!b||!b.fim||b.c||b.tor!=null||Date.now()-b.fim>REV.HORAS*3600000)return null;const a=b.rv||(b.rv=[]);if(a.length>=REV.MAX||a.some(x=>x[2]===cod)||a.length&&Date.now()-a.at(-1)[1]<REV.JUNTO*1000)return null;
