@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         malori TCG · WhatsApp (tudo num script só)
 // @namespace    malori-tcg
-// @version      4.57
+// @version      4.58
 // @description  Todos os scripts do WhatsApp da malori TCG num arquivo só: Núcleo (um por vez, /pausa, /status, /cmd), spoiler + Pix/envio + dados de envio, ajuste Pix/frete, lista de clientes, status na planilha, leilão automático, oferta do dia no grupo (19h), Caça Pokémon.
 // @match        https://web.whatsapp.com/*
 // @grant        GM_xmlhttpRequest
@@ -25,6 +25,7 @@
 // v2.76 (09/12/2026): abrir conversa — se a busca pelo nome inteiro não acha (emoji, "/" no nome, ex.: "🌊 Mar de Cartas/Grifo Geek", "VIT STORE TCG 💎🔥"), busca pelo pedaço de texto do nome e confere pelo título.
 // v2.75 (09/12/2026): atualização sem o Tampermonkey checar — o script instalado vira um carregador (v3.0) que puxa este arquivo (malori-whatsapp-codigo.js) por @require; com "Recursos externos → Intervalo de atualizações: Sempre" no Tampermonkey, a versão nova entra na próxima recarga.
 // v2.74 (09/12/2026): divulgação — no dia da live, a live passa na frente do leilão; VIT, PJ (2 posts/dia) e Biludo (até 5) recebem live E o outro tema no mesmo dia.
+// v4.58 (01/01/2027): meta do extra por movimento de 12 a 20, +4 a cada extra (no real, o grupo fazia 18 pontos com 5 pessoas).
 // v4.57 (01/01/2027): extra por movimento mais fácil (pedido dele): meta de 18 a 28, +5 a cada extra do dia, 3 pessoas e até 10 pontos por pessoa. A meta já sorteada baixa também. Distância entre o extra e as outras aparições: 25 min, era 40 (com 12 por dia no evento quase não sobrava espaço).
 // v4.56 (01/01/2027): descanso na evolução (pedido dele): quem acabou de evoluir espera 3 dias pra evoluir de novo, e cada pessoa tem 1 passe livre pra pular essa espera uma vez.
 // v4.55 (01/01/2027): IV na ficha da Pokédex, por enquanto só pro dono (pedido dele). Vai cifrado com a chave dele.
@@ -285,7 +286,7 @@ const __corpo=function(){
 
 const U=typeof unsafeWindow!=='undefined'?unsafeWindow:window;
 if(U.__maloriTudo)return;
-const TUDO=U.__maloriTudo={versao:((U.__maloriCarregador||{}).codigo)||'4.57',partes:{}};
+const TUDO=U.__maloriTudo={versao:((U.__maloriCarregador||{}).codigo)||'4.58',partes:{}};
 const KD_LIGADO=false; // v3.65: jogo /kdpkm desligado a pedido do Gabriel; true traz tudo de volta (jogo, menu, comandos e textos)
 const parte=(nome,fn)=>{try{fn();TUDO.partes[nome]='ok';}catch(e){TUDO.partes[nome]='ERRO: '+e;try{console.error('[malori] parte '+nome+' falhou',e);}catch(x){}}};
 // v2.13: nome que aparece no GRUPO = só o primeiro nome ("Bruna trubby 0770 Ramos" → "Bruna"; "~ João" → "João"; só número → reserva)
@@ -6520,7 +6521,7 @@ quandoPronto(()=>parte('Atualização',()=>{
 const W=U,RAW='https://raw.githubusercontent.com/gabmaloristore-ops/malori-whatsapp/main/malori-whatsapp-codigo.js',K='malori_atualiza';
 // v2.90: a versão "rodando" vem do próprio cabeçalho (@version) que o carregador 4.0 leu; o número fixo abaixo é só reserva.
 // (10/12: a v2.89 subiu o @version mas esqueceu este número → achava que estava velha e recarregava sem parar.)
-let AQUI='4.57';{const cc=(U.__maloriCarregador||{}).codigo;if(cc&&cc!=='?')AQUI=cc;}
+let AQUI='4.58';{const cc=(U.__maloriCarregador||{}).codigo;if(cc&&cc!=='?')AQUI=cc;}
 const sleep=x=>new Promise(r=>setTimeout(r,x));
 const jg=()=>{try{return JSON.parse(localStorage[K]||'{}')}catch(e){return {}}},js=o=>{try{localStorage[K]=JSON.stringify(o)}catch(e){}};
 const num=v=>String(v||'0').split('.').map(x=>parseInt(x)||0),maior=(a,b)=>{const x=num(a),y=num(b);for(let i=0;i<Math.max(x.length,y.length);i++){if((x[i]||0)!==(y[i]||0))return (x[i]||0)>(y[i]||0);}return false;};
@@ -6915,7 +6916,7 @@ const lojaMuda=x=>{const a=loja(),o={...a,...x};o.dia=Math.max(1,Math.min(LJ.MAX
 const temLeilao=()=>{try{const l=W.__leilao;return !!l&&!l.log().cancelado&&l.bloqueiaCaca();}catch(e){return false;}};
 // v4.22: extra por movimento. Cada pessoa vale 1 ponto a cada PASSO min (e no máximo TETO), nos últimos JANELA min; precisa de PESSOAS diferentes. A meta é sorteada, então ninguém sabe quando vem.
 // zero = daqui pra frente é que conta (muda quando sai um extra) · sai = hora sorteada pra aparecer
-const KMV='malori_caca_movimento',MV={JANELA:90,PASSO:2,TETO:10,PESSOAS:3,DE:18,ATE:28,MAIS:5,ESPERA:6,R:2,DIST:25};
+const KMV='malori_caca_movimento',MV={JANELA:90,PASSO:2,TETO:10,PESSOAS:3,DE:12,ATE:20,MAIS:4,ESPERA:6,R:3,DIST:25};
 const metaMov=n=>Math.round(MV.DE+Math.random()*(MV.ATE-MV.DE))+n*MV.MAIS;
 const movEst=()=>{const o={zero:0,meta:0,sai:0,...(jget(KMV)||{})},n=(o.hist||[]).length;o.hist=(o.hist||[]).filter(t=>t>=horaDia(0));if(!o.meta||o.hist.length<n){o.meta=metaMov(o.hist.length);o.r=MV.R;jset(KMV,o);}else if(o.r!==MV.R){o.meta=Math.min(o.meta,metaMov(o.hist.length));o.r=MV.R;jset(KMV,o);}return o;};
 const contaMov=m=>{if(!m||!m.id||m.id.fromMe||m.isForwarded)return false;if(['sticker','ptt'].includes(m.type))return true;if(m.type!=='chat')return false;const t=String(m.body||'').trim(),G=W.__guarda;if(!t||t.includes('🤖')||/https?:\/\/|www\.|chat\.whatsapp|wa\.me/i.test(t))return false;return !(G&&(G.anuncio&&G.anuncio(t)||G.venda&&G.venda(t)));};
