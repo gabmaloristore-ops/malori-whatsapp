@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         malori TCG · WhatsApp (tudo num script só)
 // @namespace    malori-tcg
-// @version      4.69
+// @version      4.70
 // @description  Todos os scripts do WhatsApp da malori TCG num arquivo só: Núcleo (um por vez, /pausa, /status, /cmd), spoiler + Pix/envio + dados de envio, ajuste Pix/frete, lista de clientes, status na planilha, leilão automático, oferta do dia no grupo (19h), Caça Pokémon.
 // @match        https://web.whatsapp.com/*
 // @grant        GM_xmlhttpRequest
@@ -25,6 +25,7 @@
 // v2.76 (09/12/2026): abrir conversa — se a busca pelo nome inteiro não acha (emoji, "/" no nome, ex.: "🌊 Mar de Cartas/Grifo Geek", "VIT STORE TCG 💎🔥"), busca pelo pedaço de texto do nome e confere pelo título.
 // v2.75 (09/12/2026): atualização sem o Tampermonkey checar — o script instalado vira um carregador (v3.0) que puxa este arquivo (malori-whatsapp-codigo.js) por @require; com "Recursos externos → Intervalo de atualizações: Sempre" no Tampermonkey, a versão nova entra na próxima recarga.
 // v2.74 (09/12/2026): divulgação — no dia da live, a live passa na frente do leilão; VIT, PJ (2 posts/dia) e Biludo (até 5) recebem live E o outro tema no mesmo dia.
+// v4.70 (01/01/2027): lembrete da graminha no privado: às 20h o dono recebe a lista de quem ainda não capturou e libera pra todos, alguns ou ninguém. E extra por movimento que não consegue sair (script atualizando, tela ocupada) tenta de novo em 2 min, e não em 10; o /cacainfo mostra a hora e o motivo.
 // v4.69 (01/01/2027): pedido do dono: quem acertar até 8 s depois do primeiro também captura (eram 5).
 // v4.68 (01/01/2027): "up" lembra o último comando mesmo depois de atualizar o script, e o /cacainfo diz a que horas sai o extra quando a meta já bateu e falta só a espera do último Pokémon.
 // v4.67 (01/01/2027): GRAMINHA DO DIA (ideia do dono): quem não capturou nada no grupo no dia, mas pegou o doce do dia e participou de algum jeito, acha um Pokémon comum na Pokédex a partir das 20h. Até 4 por semana. /graminha teste abre um de mentira só pra você. Chave no menu.
@@ -297,7 +298,7 @@ const __corpo=function(){
 
 const U=typeof unsafeWindow!=='undefined'?unsafeWindow:window;
 if(U.__maloriTudo)return;
-const TUDO=U.__maloriTudo={versao:((U.__maloriCarregador||{}).codigo)||'4.69',partes:{}};
+const TUDO=U.__maloriTudo={versao:((U.__maloriCarregador||{}).codigo)||'4.70',partes:{}};
 const KD_LIGADO=false; // v3.65: jogo /kdpkm desligado a pedido do Gabriel; true traz tudo de volta (jogo, menu, comandos e textos)
 const parte=(nome,fn)=>{try{fn();TUDO.partes[nome]='ok';}catch(e){TUDO.partes[nome]='ERRO: '+e;try{console.error('[malori] parte '+nome+' falhou',e);}catch(x){}}};
 // v2.13: nome que aparece no GRUPO = só o primeiro nome ("Bruna trubby 0770 Ramos" → "Bruna"; "~ João" → "João"; só número → reserva)
@@ -769,7 +770,7 @@ N.textoCmds=()=>['🤖 *Comandos dos scripts*','',
  '• /analise · como foi a sua última batalha e o que melhorar · /analise 3 · resumo das últimas três · /analise othavio · a última de outra pessoa (só você vê)',
  '• /testefoto · manda uma foto aqui sem abrir a tela; se funcionar, as fotos da Caça passam a sair assim (/testefoto não desliga)',
  '• /evento · mostra o evento de lançamento e o aviso · /evento sim liga e avisa o grupo · /evento nao desliga · /evento teste raro ou /evento teste lendario abre um prêmio de mentira só pra você',
-'• /graminha · como está a graminha do dia · /graminha teste abre uma de mentira só pra você',
+'• /graminha · como está a graminha do dia · /graminha lista mostra quem pode receber o lembrete no privado, e você escolhe · /graminha teste abre uma de mentira só pra você',
  '• /cacainfo · próxima aparição e contadores',
  '   (ligar o automático no MALORI TCG e quantos por dia: menu 🎴 > Pokémon no grupo)','',
  '👋 Boas-vindas: quem entra no MALORI TCG recebe uma mensagem curta sozinho (junta quem entrar em até 30 s)',
@@ -6546,7 +6547,7 @@ quandoPronto(()=>parte('Atualização',()=>{
 const W=U,RAW='https://raw.githubusercontent.com/gabmaloristore-ops/malori-whatsapp/main/malori-whatsapp-codigo.js',K='malori_atualiza';
 // v2.90: a versão "rodando" vem do próprio cabeçalho (@version) que o carregador 4.0 leu; o número fixo abaixo é só reserva.
 // (10/12: a v2.89 subiu o @version mas esqueceu este número → achava que estava velha e recarregava sem parar.)
-let AQUI='4.69';{const cc=(U.__maloriCarregador||{}).codigo;if(cc&&cc!=='?')AQUI=cc;}
+let AQUI='4.70';{const cc=(U.__maloriCarregador||{}).codigo;if(cc&&cc!=='?')AQUI=cc;}
 const sleep=x=>new Promise(r=>setTimeout(r,x));
 const jg=()=>{try{return JSON.parse(localStorage[K]||'{}')}catch(e){return {}}},js=o=>{try{localStorage[K]=JSON.stringify(o)}catch(e){}};
 const num=v=>String(v||'0').split('.').map(x=>parseInt(x)||0),maior=(a,b)=>{const x=num(a),y=num(b);for(let i=0;i<Math.max(x.length,y.length);i++){if((x[i]||0)!==(y[i]||0))return (x[i]||0)>(y[i]||0);}return false;};
@@ -6965,7 +6966,8 @@ const movNaHora=()=>{const o=loja(),t=Date.now();if(!o.auto||!o.mov||t-movUlt<15
  if(t-(o.ult||0)<MV.DIST*60000)return false; // o extra, sim, espera o anterior
  if(x){if(x.pts<m.meta||x.gente<MV.PESSOAS)return false;m.sai=t+Math.random()*MV.ESPERA*60000;jset(KMV,m);ev('grupo animado ('+x.pts+' pontos, '+x.gente+' pessoas): vai aparecer um extra');return false;}
  if(t<m.sai)return false;if(t-m.sai>LJ.ATRASO*60000){m.sai=0;jset(KMV,m);return false;}return true;};
-const movFecha=saiu=>{const m=movEst();m.sai=saiu?0:Date.now()+CFG.ADIA_MIN*60000;if(saiu){m.av=0;m.hist.push(Date.now());m.zero=Date.now();m.meta=metaMov(m.hist.length);}jset(KMV,m);};
+// v4.70: não saiu? tenta em 2 min (da 6ª falha seguida em diante, em ADIA_MIN) e guarda o motivo
+const movFecha=(saiu,por)=>{const m=movEst(),n=saiu?0:((m.fal&&m.fal.n)||0)+1;m.sai=saiu?0:Date.now()+(n>5?CFG.ADIA_MIN:2)*60000;m.fal=saiu?null:{t:Date.now(),n,p:String(por||'?').slice(0,90)};if(saiu){m.av=0;m.hist.push(Date.now());m.zero=Date.now();m.meta=metaMov(m.hist.length);}jset(KMV,m);};
 // está na hora? (PC desligado ou pausa na hora: sorteia outro horário em vez de soltar atrasado)
 const lojaNaHora=()=>{const o=loja(),t=Date.now();if(!o.auto)return false;
  if(!o.prox||t-o.prox>LJ.ATRASO*60000||(t>=o.prox&&(o.hist.length>=diaQ(o)||t<horaDia(LJ.DE)||t>=horaDia(LJ.ATE)))){o.prox=lojaHora(o);jset(KL,o);return false;}
@@ -7022,14 +7024,14 @@ const cacar=async(motivo,f)=>{
  C.on=true;
  // v2.70: /spawnpkm malori → esta aparição roda no MALORI TCG, a pedido do dono (v3.66: conta, a não ser que a chave esteja desligada ou o comando termine em "teste")
  // v3.60: f.loja → automático do MALORI TCG: conta captura, mas o horário fica no estado da loja
- const TESTE=!!(f&&f.teste),AUTOL=!!(f&&f.loja),EXTRA=!!(f&&f.extra),FINAL=!!(f&&f.final),VALE=!TESTE||(loja().conta&&!f.semContar),G0=CFG.GRUPO;let postou=false,fechado=false;
+ const TESTE=!!(f&&f.teste),AUTOL=!!(f&&f.loja),EXTRA=!!(f&&f.extra),FINAL=!!(f&&f.final),VALE=!TESTE||(loja().conta&&!f.semContar),G0=CFG.GRUPO;let postou=false,fechado=false,erroC='';
  // v0.6: espera a tela (até 90 s) pelo Núcleo; se não der, adia (antes tomava a tela à força)
  let pegou=false;
  let semTela=podeSemTela(); // v4.21: com a foto direta, a aparição inteira roda sem usar a tela
  if(semTela)pegou=true;
  else if(NU())pegou=await NU().esperar('caca',4,{timeout:90000});
  else{const ms=W.__ms;for(let i=0;i<90&&(ms?.busy||W.__kdpkm?.on);i++)await S(1000);if(ms)ms.busy=true;pegou=true;}
- if(!pegou&&(TESTE||AUTOL)){if(EXTRA)movFecha(false);else if(AUTOL&&!FINAL){const o=loja();o.prox=Date.now()+CFG.ADIA_MIN*60000;jset(KL,o);}C.on=false;ev('não apareceu no MALORI TCG ('+motivo+'): tela ocupada ou scripts pausados');return;}
+ if(!pegou&&(TESTE||AUTOL)){if(EXTRA)movFecha(false,'tela ocupada ou scripts pausados');else if(AUTOL&&!FINAL){const o=loja();o.prox=Date.now()+CFG.ADIA_MIN*60000;jset(KL,o);}C.on=false;ev('não apareceu no MALORI TCG ('+motivo+'): tela ocupada ou scripts pausados');return;}
  if(!pegou){const e=est();e.adiado=Date.now()+CFG.ADIA_MIN*60000;salvarEst(e);C.on=false;
   ev('não apareceu ('+motivo+'): tela ocupada ou scripts pausados; tento de novo em '+CFG.ADIA_MIN+' min');return;}
  let sp=null,vencedor=null;
@@ -7116,10 +7118,10 @@ const cacar=async(motivo,f)=>{
    ev('FUGIU · '+pk.nome);
   }
   if(VALE)evTentou(ini,antesD); // de novo: quem escreveu logo depois do acerto também tentou
- }catch(e){ev('ERRO caça: '+e);}
+ }catch(e){erroC=String(e&&e.message||e);ev('ERRO caça: '+e);}
  finally{C.esperando=false;jset(KSO,null);fimC=Date.now();nC=sp?sp.pk.n:0;
   if(TESTE){CFG.GRUPO=G0;if(postou&&!fechado)lojaFecha(false);soltar();C.on=false;ev('teste no '+f.teste+' terminou');return;}
-  if(AUTOL){if(!semTela||noGrupo())for(const m of msgs())marcar(m.id);CFG.GRUPO=G0;if(postou&&!fechado){lojaFecha(!EXTRA&&!FINAL);if(EXTRA)movFecha(true);}const o=loja();if(!postou&&EXTRA)movFecha(false);else if(!postou&&!FINAL){o.prox=o.auto?Date.now()+LJ.ATRASO*60000:0;jset(KL,o);}soltar();C.on=false;ev('MALORI TCG: '+(postou?'apareceu':'não consegui postar')+' ('+o.hist.length+' de '+diaQ(o)+' hoje)'+(o.prox?' · próximo '+new Date(o.prox).toLocaleString('pt-BR'):''));return;}
+  if(AUTOL){if(!semTela||noGrupo())for(const m of msgs())marcar(m.id);CFG.GRUPO=G0;if(postou&&!fechado){lojaFecha(!EXTRA&&!FINAL);if(EXTRA)movFecha(true);}const o=loja();if(!postou&&EXTRA)movFecha(false,erroC);else if(!postou&&!FINAL){o.prox=o.auto?Date.now()+LJ.ATRASO*60000:0;jset(KL,o);}soltar();C.on=false;ev('MALORI TCG: '+(postou?'apareceu':'não consegui postar')+' ('+o.hist.length+' de '+diaQ(o)+' hoje)'+(o.prox?' · próximo '+new Date(o.prox).toLocaleString('pt-BR'):''));return;}
   const e=est();e.ultima=Date.now();e.msgs=0;e.proximo=sortearHora();e.hist.push(Date.now());delete e.adiado;
   if(!semTela||noGrupo())for(const m of msgs()){marcar(m.id);if(!e.vistas.includes(m.id))e.vistas.push(m.id);}
   salvarEst(e);soltar();C.on=false;
@@ -7259,7 +7261,7 @@ const pgChuta=(eu,x,q)=>{const te=evTe(eu),l=te?[te.p].filter(Boolean):jget(KEX)
  p.ok=1;p.fim=Date.now();poe();if(te)return [pk.n,`Você acertou, era ${pk.nome}! Como é teste, ele não entra na sua Pokédex.`];guardar(eu,pk,p.r,!!p.s,0,true,p.r==='lendario'?{tl:true}:{});anotar('prêmio do evento',eu.nome,pk.nome+(p.s?' shiny':''));ev('EVENTO · '+eu.nome+' capturou o prêmio: '+pk.nome);return [pk.n,`${pk.nome} agora é seu!`+(p.r==='lendario'?' Se quiser, dá pra arriscar outro: abre ele na Pokédex.':'')];};
 // v4.67: graminha do dia (regras do dono, 01/01/2027). Pra quem não capturou no grupo hoje: doce do dia + uma participação (mensagem no grupo, ginásio, batalha ou plateia). Um comum, 1 doce e mais os da 1ª captura do dia (ela conta como a primeira, pedido dele), fora do ranking
 // KGR: [{a,u,d: dia,n,s,t,t0: quando apareceu,g: palpites,fim,ok}] · KGF: {d,k: números já vistos,q: [{a,u}]} quem falou no grupo hoje · KGT: {ate,p} teste do dono, não guarda nada
-const KGR='malori_caca_graminha',KGF='malori_caca_graminha_falou',KGT='malori_caca_graminha_teste',GR={H:20,SEM:4,G:3,Q:1};
+const KGR='malori_caca_graminha',KGF='malori_caca_graminha_falou',KGT='malori_caca_graminha_teste',GR={H:20,SEM:4,G:3,Q:1,ESP:[20,40]};
 const graOn=()=>loja().gramin&&dexStatus().ok,graTe=j=>{const t=ehDono(j.nome)&&jget(KGT);return t&&t.ate>Date.now()?t:null;};
 const graOuve=()=>{if(!graOn()||!dados())return;const ch=NU().chatPor(LOJA);if(!ch||!ch.msgs)return;const h=diaSP(),o=jget(KGF),x=o&&o.d===h?o:{d:h,k:[],q:[]};let novo=false;
  for(const m of ch.msgs.getModelsArray().slice()){if(!m||!m.id||diaSP(m.t*1000)!==h)continue;const meu=m.id.fromMe;if(meu?m.type!=='chat'||String(m.body||'').includes('🤖'):!contaMov(m))continue;const k=meu?'eu':String((m.author&&m.author.user)||(m.senderObj&&m.senderObj.id&&m.senderObj.id.user)||'');if(!k||x.k.includes(k))continue;const j=quemMandou(m);if(j.nome==='Alguém')continue;x.k.push(k);x.q.push({a:j.nome,u:j.ids||[]});novo=true;}
@@ -7283,9 +7285,29 @@ const graChuta=(eu,x,q)=>{const te=graTe(eu),l=te?[te.p].filter(Boolean):jget(KG
  p.g++;if(!acertou(String(x.x||'').slice(0,40),pk)){const r=GR.G-p.g;if(r<1)p.fim=Date.now();poe();return [0,r<1?'Acabaram as chances e ele fugiu. Amanhã tem outro!':`Não é esse. ${r===1?'Resta 1 chance':`Restam ${r} chances`}.`];}
  const pri=!te&&!graPegou(eu)&&!graHoje(eu)?DIA.PRI:0;p.ok=1;p.fim=Date.now();poe();if(te)return [pk.n,`Você acertou, era ${pk.nome}! Como é teste, ele não entra na sua Pokédex.`];
  guardar(eu,pk,'comum',!!p.s,0,true,{jo:['h',GR.Q]});darDoces(eu,GR.Q+pri);if(pri)jor(eu,'f',null,pri);anotar('graminha',eu.nome,pk.nome+(p.s?' shiny':''),'doces '+(GR.Q+pri));ev('GRAMINHA · '+eu.nome+' capturou '+pk.nome);return [pk.n,`${pk.nome} agora é seu!${p.s?' E veio shiny! ✨':''} Mais ${nDoces(GR.Q+pri)}.`];};
-const graCmd=q=>{if(/^test/.test(q)){jset(KGT,{ate:Date.now()+36e5});dexManda(true).catch(()=>{});return '🧪 *TESTE DA GRAMINHA DO DIA*\nSó você vê, e o Pokémon não fica com você. Vale por 1 hora.\n\nAbre a sua Pokédex: em uns segundos aparece *Entrar na graminha*, a qualquer hora e sem precisar cumprir nada. Pra repetir, manda o comando de novo.';}
- const h=diaSP(),l=(jget(KGR)||[]).filter(x=>x.d===h),o=jget(KGF);return `🌿 *GRAMINHA DO DIA* · ${loja().gramin?'ligada':'desligada no menu'}\nAbre às ${GR.H}h, até ${GR.SEM} por semana.\n\nHoje: ${(k=>k+(k===1?' falou':' falaram'))(o&&o.d===h?o.q.length:0)} no grupo, ${l.length} ${l.length===1?'entrou':'entraram'} na graminha e ${l.filter(x=>x.ok).length} ${l.filter(x=>x.ok).length===1?'capturou':'capturaram'}.\n\nPra testar: /graminha teste`;};
-C.graminha={cfg:GR,ouve:()=>graOuve(),sem:n=>graSem({nome:n,ids:[]})};
+// v4.70: lembrete da graminha no privado (pedido do dono). Às 20h ele recebe no chat dele quem está jogando e ainda não capturou, e só vai pra quem ele liberar. KGL: {d: dia,l:[{a,u,ok: mandado}]}
+const KGL='malori_caca_graminha_lembrete',graJogam=()=>{const h=diaSP(),de=Date.now()-7*864e5,l=[],poe=j=>{if(j.nome&&j.nome!=='Alguém'&&!ehDono(j.nome)&&!l.some(z=>mesmaPessoa(z,j)))l.push(j);};
+ for(const c of capturas())if(c.ts>de)poe({nome:dono0(c),ids:c.ou||c.u||[]});for(const x of jget(KDI)||[])if(x.d>h-7||x.pl>h-7)poe(jog(x));for(const x of jget(KCO)||[])if(x.t>de)poe(jog(x));
+ return l.filter(j=>!graPegou(j)&&!graMeu(j)&&graSem(j)<GR.SEM);};
+const graFalta=j=>{const d=diaDe(j).d<diaSP(),p=!graPart(j);return d&&p?'falta o doce do dia e participar':d?'falta o doce do dia':p?'falta participar':'já pode entrar';};
+const graTexto=j=>{const d=diaDe(j).d<diaSP(),p=!graPart(j),q=[d?'pegar o doce do dia na Pokédex':'',p?'mandar uma mensagem no grupo':''].filter(Boolean).join(' e '),ja=new Date().getHours()>=GR.H;
+ return `🌿 *Graminha do dia*\n\nOi, ${nomeVer(j.nome,'Treinador')}! Ainda não capturou no grupo hoje? Tem um Pokémon comum e ${nDoces(GR.Q+DIA.PRI)} te esperando${ja?'':`, a partir das ${GR.H}h`}.\n\n${q?`Falta só ${q}. Depois, abre`:'É só abrir'} a Pokédex pelo ícone na tela do celular e ${q?'acerta':'acertar'} a silhueta. Vale até meia-noite.\n\nAinda não tem a Pokédex? Responde */entrar dex* aqui.`;};
+const graLista=()=>{const o=jget(KGL)||{},ja=o.d===diaSP()?o.l.filter(x=>x.ok):[],l=graJogam().filter(j=>!ja.some(x=>mesmaPessoa(jog(x),j)));jset(KGL,{av:o.av,d:diaSP(),l:[...l.map(j=>({a:j.nome,u:j.ids||[]})),...ja]});if(!l.length)return '';
+ return `🌿 *LEMBRETE DA GRAMINHA*\n${l.length===1?'Esta pessoa ainda não capturou':'Estes ainda não capturaram'} no grupo hoje:\n\n${l.map((j,i)=>`${i+1}. ${nomeVer(j.nome)} · ${graFalta(j)}`).join('\n')}\n\nMando o lembrete no privado?\n• */graminha todos*\n• */graminha 1${l.length>2?' 3':''}* (só esses números)\n• */graminha nao*\n\nVai assim:\n\n${graTexto(l[0])}`;};
+let graVai=false;
+const graPv=(j,t)=>{const H=W.__hidetag,n=(j.ids||[]).find(x=>/^\d{10,13}$/.test(x));return n?H.pvNumero('+'+n,t):H.pvMembro(LOJA,j.nome,t);};
+const graManda=async q=>{graVai=true;const foi=[],nao=[];try{await S(2500);for(const [i,x] of q.entries()){const j=jog(x);if(graPegou(j)||graMeu(j))continue;if(i)await S((GR.ESP[0]+Math.random()*(GR.ESP[1]-GR.ESP[0]))*1000);
+  const o=jget(KGL),z=o&&o.d===diaSP()&&o.l.find(y=>y.a===x.a);if(!z||z.ok)continue;z.ok=1;jset(KGL,o);try{await graPv(j,graTexto(j));foi.push(nomeVer(j.nome));}catch(e){nao.push(nomeVer(j.nome));ev('lembrete da graminha não foi pra '+j.nome+': '+(e&&e.message||e));}}
+  await sendSelf(`🤖 🌿 Lembrete da graminha: ${foi.length?'mandei pra '+foi.join(', ')+'.':'não mandei pra ninguém.'}${nao.length?' Não consegui mandar pra '+nao.join(', ')+'.':''}`);}finally{graVai=false;}};
+const graLibera=q=>{const o=jget(KGL);if(!o||o.d!==diaSP()||!o.l.length)return 'Hoje ainda não tem lista. Manda */graminha lista* pra ver quem pode receber.';if(graVai)return 'Ainda estou mandando os de antes. Espera um pouco.';
+ if(/^(nao|ninguem|nenhum)/.test(q)){o.l=[];jset(KGL,o);return '👍 Não mando o lembrete hoje.';}
+ const t=/^(todos|todo|sim)\b/.test(q),ns=(q.match(/\d+/g)||[]).map(Number),pal=q.split(/[\s,]+/).filter(w=>w.length>2&&!/^\d/.test(w)),l=o.l.filter((x,i)=>t||ns.includes(i+1)||pal.some(w=>norm(nomeVer(x.a)).split(' ').includes(w))),f=l.filter(x=>!x.ok);
+ if(!l.length)return 'Não achei essa pessoa na lista. Usa o número dela, tipo */graminha 1*.';if(!f.length)return 'Já mandei pra '+(l.length===1?'essa pessoa':'essas pessoas')+' hoje.';graManda(f).catch(e=>ev('lembrete da graminha: '+e));return `📨 Mandando pra ${f.map(x=>nomeVer(x.a)).join(', ')}${f.length>1?', um de cada vez, com uma pausa entre eles':''}. Aviso quando acabar.`;};
+// uma vez por dia, das 20h às 22h59
+const graAvisa=async()=>{const h=new Date().getHours(),o=jget(KGL);if(!graOn()||!dados()||C.on||NU().pausa()||h<GR.H||h>22||o&&o.av===diaSP())return;const t=o&&o.d===diaSP()&&o.l.some(x=>x.ok)?'':graLista();jset(KGL,{...(jget(KGL)||{}),av:diaSP()});if(t)await sendSelf('🤖 '+t);};
+const graCmd=q=>{if(/^lista/.test(q))return graLista()||'Ninguém pra lembrar agora: quem está jogando já capturou no grupo ou já entrou na graminha.';if(q&&!/^test/.test(q))return graLibera(q);if(/^test/.test(q)){jset(KGT,{ate:Date.now()+36e5});dexManda(true).catch(()=>{});return '🧪 *TESTE DA GRAMINHA DO DIA*\nSó você vê, e o Pokémon não fica com você. Vale por 1 hora.\n\nAbre a sua Pokédex: em uns segundos aparece *Entrar na graminha*, a qualquer hora e sem precisar cumprir nada. Pra repetir, manda o comando de novo.';}
+ const h=diaSP(),l=(jget(KGR)||[]).filter(x=>x.d===h),o=jget(KGF);return `🌿 *GRAMINHA DO DIA* · ${loja().gramin?'ligada':'desligada no menu'}\nAbre às ${GR.H}h, até ${GR.SEM} por semana.\n\nHoje: ${(k=>k+(k===1?' falou':' falaram'))(o&&o.d===h?o.q.length:0)} no grupo, ${l.length} ${l.length===1?'entrou':'entraram'} na graminha e ${l.filter(x=>x.ok).length} ${l.filter(x=>x.ok).length===1?'capturou':'capturaram'}.\n\nLembrete no privado: /graminha lista\nPra testar: /graminha teste`;};
+C.graminha={cfg:GR,avisa:()=>graAvisa(),ouve:()=>graOuve(),sem:n=>graSem({nome:n,ids:[]})};
 C.evento={cfg:EVT,est:evEst,mais:()=>diaQ(loja())-loja().dia,aviso:()=>evTextos.aviso(),vale:()=>Date.now()<EVT.ATE,caps:()=>evCaps().length,quem:()=>evQuem().length,tick:()=>{evVez=0;return evTick();},
  liga:()=>{if(Date.now()>=EVT.RARO)throw 'O fim de semana de lançamento já passou.';const e=evEst();jset(KEV,{...e,on:1,falhou:0});ev('EVENTO ligado pelo dono');return !e.av;},desliga:()=>{evPoe({on:0});ev('EVENTO desligado pelo dono');}};
 const evResumo=()=>{const n=evCaps().length,x=jget(KEX)||[];return `${n} ${n===1?'captura':'capturas'} do grupo, ${evQuem().length} participando`+(x.length?`, ${x.filter(z=>z.ok).length} de ${x.length} acertaram o prêmio`:'');};C.evento.resumo=evResumo;
@@ -8046,7 +8068,7 @@ const admin=async m=>{const t=norm(m.txt).trim();const arg=t.split(/\s+/).slice(
   if(C.on){await sendSelf('🤖 Tem um Pokémon solto agora. Manda de novo quando a caçada acabar.');return;}
   try{zerar(alvo);}catch(e){await sendSelf('⚠️ Não zerei nada: o navegador está sem espaço pra guardar a cópia. Me avisa que eu resolvo.');return;}await sendSelf('🤖 Pokédex zerada: '+(alvo==='todos'?'de todo mundo':alvo)+'. (A planilha também desconsidera as capturas antigas.) Guardei uma cópia: dá pra desfazer no menu 🎴 > Pokémon no grupo.');return;}
  if(t.startsWith(CFG.CMD_INFO)){const caps=capturas();
-  await sendSelf(`🤖 *Caça Pokémon v${C.v}*\nCapturas guardadas: ${caps.length} (${new Set(caps.map(c=>c.a)).size} jogadores)`+(x=>x?`\nÚltima falha de foto: ${new Date(x.ts).toLocaleString('pt-BR')} (${x.erro}, tentativa ${x.t} de 3)`:'')(jget(FFOTO))+(o=>`\nSeu spawn ${o.meu?'ligado'+(o.conta?'':' (sem contar)'):'desligado'} · dica no meio ${o.dica?'ligada':'desligada'} · automático `+(o.auto?`ligado (${o.hist.length} de ${diaQ(o)} hoje, próximo ${new Date(o.prox).toLocaleString('pt-BR')})`:'desligado')+(o.auto&&o.mov?(m=>`\n\n🔥 *Extra por movimento:* ${m.hist.length} de ${o.movdia} hoje`+(m.hist.length>=o.movdia?' (acabaram por hoje)':m.sai?'\nJá bateu a meta, tem um chegando!':`\nMovimento agora: *${m.pts} de ${m.meta}* pontos, com ${m.gente} ${m.gente===1?'pessoa':'pessoas'} (precisa de ${MV.PESSOAS}).`+(m.pts<m.meta?` Faltam ${m.meta-m.pts}.`:m.gente<MV.PESSOAS?'':(q=>q>Date.now()?` Meta batida! Ele espera ${MV.DIST} min do último Pokémon e sai depois das ${NU().hhmm(q)}.`:o.prox>Date.now()&&o.prox-Date.now()<(MV.DIST+o.fmax+3)*60000?' Meta batida! Sai depois do automático, que já está perto.':' Meta batida, tem um chegando!')((o.ult||0)+MV.DIST*60000))))(movimento()):''))(loja()));return;}
+  await sendSelf(`🤖 *Caça Pokémon v${C.v}*\nCapturas guardadas: ${caps.length} (${new Set(caps.map(c=>c.a)).size} jogadores)`+(x=>x?`\nÚltima falha de foto: ${new Date(x.ts).toLocaleString('pt-BR')} (${x.erro}, tentativa ${x.t} de 3)`:'')(jget(FFOTO))+(o=>`\nSeu spawn ${o.meu?'ligado'+(o.conta?'':' (sem contar)'):'desligado'} · dica no meio ${o.dica?'ligada':'desligada'} · automático `+(o.auto?`ligado (${o.hist.length} de ${diaQ(o)} hoje, próximo ${new Date(o.prox).toLocaleString('pt-BR')})`:'desligado')+(o.auto&&o.mov?(m=>`\n\n🔥 *Extra por movimento:* ${m.hist.length} de ${o.movdia} hoje`+(m.hist.length>=o.movdia?' (acabaram por hoje)':m.sai?`\nJá bateu a meta: sai às ${NU().hhmm(m.sai)}.`+(NU().pausado()?' Está parado porque os scripts estão em pausa ou o menu está aberto.':'')+(m.fal?`\n⚠️ Às ${NU().hhmm(m.fal.t)} não consegui soltar (${m.fal.p}).`:''):`\nMovimento agora: *${m.pts} de ${m.meta}* pontos, com ${m.gente} ${m.gente===1?'pessoa':'pessoas'} (precisa de ${MV.PESSOAS}).`+(m.pts<m.meta?` Faltam ${m.meta-m.pts}.`:m.gente<MV.PESSOAS?'':(q=>q>Date.now()?` Meta batida! Ele espera ${MV.DIST} min do último Pokémon e sai depois das ${NU().hhmm(q)}.`:o.prox>Date.now()&&o.prox-Date.now()<(MV.DIST+o.fmax+3)*60000?' Meta batida! Sai depois do automático, que já está perto.':' Meta batida, tem um chegando!')((o.ult||0)+MV.DIST*60000))))(movimento()):''))(loja()));return;}
 };
 const CMDS_DONO=[CFG.CMD_FORCAR,CFG.CMD_SENHA,CFG.CMD_SAIU,CFG.CMD_RESETDEX,CFG.CMD_INFO,CFG.CMD_DAR,CFG.CMD_IV,CFG.CMD_TIRA,CFG.CMD_MUDA,CFG.CMD_DOCE,CFG.CMD_DOCE+'s',CFG.CMD_FOTO,CFG.CMD_ANA,CFG.CMD_CHK,CFG.CMD_EVT,CFG.CMD_GRA];
 const ehCmdDono=t=>CMDS_DONO.some(c=>t.startsWith(c));
@@ -8240,7 +8262,7 @@ const darNoGrupo=async(m,ch,g,t)=>{let r;try{const C_=W.require('WAWebCollection
  await sendSelf('🤖 '+r);};
 setInterval(()=>lerCmds().catch(e=>ev('lerCmds '+e)),4000);setInterval(()=>dexManda().catch(e=>ev('dexManda '+e)),20000);setInterval(()=>lerDex().catch(e=>ev('lerDex '+e)),6000);setInterval(()=>raidTick(),6000);// v4.40: o dono aprovou o evento e o aviso em 01/01/2027 ('Top gostei'). Liga sozinho uma vez; se ele já ligou ou desligou, não mexe
 if(!localStorage.malori_caca_evento_ok){localStorage.malori_caca_evento_ok='1';if(!jget(KEV)&&Date.now()<EVT.INI+36e5)C.evento.liga();}
-setInterval(()=>{try{graOuve();}catch(e){ev('ERRO graminha: '+e);}},30000);setInterval(()=>evTick().catch(e=>ev('ERRO evento: '+e)),20000);setInterval(()=>teTick().catch(e=>ev('ERRO teste do evento: '+e)),10000);setInterval(()=>medTick().catch(e=>ev('ERRO medalha: '+e)),20000);setInterval(()=>{try{platTick();}catch(e){ev('ERRO plateia: '+e);}},6000);setInterval(()=>lerRes().catch(e=>ev('lerRes '+e)),15000);
+setInterval(()=>{graAvisa().catch(()=>{});try{graOuve();}catch(e){ev('ERRO graminha: '+e);}},30000);setInterval(()=>evTick().catch(e=>ev('ERRO evento: '+e)),20000);setInterval(()=>teTick().catch(e=>ev('ERRO teste do evento: '+e)),10000);setInterval(()=>medTick().catch(e=>ev('ERRO medalha: '+e)),20000);setInterval(()=>{try{platTick();}catch(e){ev('ERRO plateia: '+e);}},6000);setInterval(()=>lerRes().catch(e=>ev('lerRes '+e)),15000);
 C.timer=setInterval(()=>tick().catch(x=>ev('tick erro '+x)),4000);
 jorIni();
 ev('script carregado (v0.7 · lista com '+lista().length+' Pokémon'+(CFG.AUTO_TRUBBY?' · próxima por horário: '+new Date(est().proximo).toLocaleString('pt-BR'):'')+(W.__nucleo?' · com Núcleo':' · SEM Núcleo')+')');
