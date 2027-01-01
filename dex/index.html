@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
 <meta name="robots" content="noindex">
-<meta name="versao" content="4.48">
+<meta name="versao" content="4.49">
 <title>Pokédex do grupo</title>
 <meta name="theme-color" content="#1c3557">
 <meta name="mobile-web-app-capable" content="yes">
@@ -38,7 +38,7 @@ button,input,select{font:inherit;color:inherit;border:0}button{cursor:pointer}
 #me{display:block;width:100%;margin-top:9px;text-align:left;background:#fff3c4;box-shadow:inset 0 0 0 3px #e0a51f}#me .ca{display:grid;grid-template-columns:72px 1fr;gap:10px;align-items:center}#me .mi{width:72px;height:72px;background:#fff;box-shadow:inset 0 0 0 4px #e0a51f}#me .mi img{filter:none;opacity:1}#me b{display:block;font-weight:400;font-size:27px;line-height:1}#me small{display:block;font-size:18px;line-height:1.1;color:#5c5638}#me .ln{display:block;margin-top:8px;font-size:19px;line-height:1.1}#me .ln>span{display:flex;justify-content:space-between;gap:8px}#me .bar{display:block}#me .bar i{background:#d98a12}
 #mn_{margin-top:9px;background:#ffd95c;box-shadow:none}
 /* abas */
-#abas{display:grid;grid-template-columns:1fr 1fr .8fr 1.2fr;gap:6px;margin:9px 0;position:sticky;top:0;z-index:3}#abas button{min-height:46px;border-radius:9px;background:#33455f;color:#fff;font-size:20px;padding:0 2px;box-shadow:0 3px 0 #1a2334}#abas [aria-selected=true]{background:#ffd95c;color:#1d2636}
+#abas{display:flex;gap:4px;margin:9px 0;position:sticky;top:0;z-index:3}#abas button{flex:1 1 auto;min-height:46px;border-radius:9px;background:#33455f;color:#fff;font-size:17px;padding:0 3px;box-shadow:0 3px 0 #1a2334}#abas [aria-selected=true]{background:#ffd95c;color:#1d2636}
 #pn{background:#f7f3df;padding:10px;min-height:50vh}
 .fil{display:flex;gap:6px;overflow-x:auto;padding-bottom:8px;scrollbar-width:none}.fil button{flex:none;min-height:40px;padding:0 11px;border-radius:9px;background:#dcd5b8;font-size:18px}.fil [aria-pressed=true]{background:#1c3557;color:#fff}.fil small{font-size:16px;opacity:.8}
 .bus{display:grid;grid-template-columns:1fr auto;gap:6px;margin-bottom:9px}.bus input,.bus select,.sel{min-height:44px;border-radius:9px;background:#fff;border:2px solid #b9b08c;padding:0 10px;width:100%}
@@ -51,7 +51,7 @@ button,input,select{font:inherit;color:inherit;border:0}button{cursor:pointer}
 .leg{margin:0 0 8px;font-size:18px;color:#5c5638}
 /* ranking e escolha */
 .li{display:grid;grid-template-columns:44px 1fr auto;align-items:center;gap:8px;width:100%;min-height:52px;margin-bottom:6px;padding:4px 12px 4px 6px;border-radius:9px;background:#fff;box-shadow:inset 0 0 0 2px #d9d1b0;text-align:left;font-size:22px}.li>:first-child{text-align:center}.li small{display:block;font-size:17px;color:#6d6748;line-height:1}.li.eu{background:#ffeaa0}.li span:nth-child(2){overflow:hidden;text-overflow:ellipsis}
-h2{font-weight:400;font-size:26px;margin:4px 0 8px}
+.jo{display:grid;grid-template-columns:44px 1fr auto;align-items:center;gap:8px;min-height:50px;padding:3px 10px 3px 4px;border-bottom:2px solid #d9d1b0;font-size:19px;line-height:1.1}.jo:last-child{border:0}.jo>:first-child{width:44px;text-align:center;font-size:24px}.jo img{display:block;width:44px;height:44px;image-rendering:pixelated}.jo small{display:block;font-size:16px;color:#6d6748}.jo>b{font-size:19px;white-space:nowrap}.jo .mn{color:#a5432a}.jo .ma{color:#24703f}.jos{margin-bottom:14px;border-radius:10px;background:#fff;box-shadow:inset 0 0 0 2px #d9d1b0}.jod{display:flex;justify-content:space-between;align-items:baseline;flex-wrap:wrap;gap:0 10px;margin:4px 0 6px}.jod h2{margin:0}.jod small{font-size:17px;color:#5c5638}h2{font-weight:400;font-size:26px;margin:4px 0 8px}
 /* ficha */
 dialog{border:0;padding:0;margin:auto;width:min(94vw,460px);max-height:92vh;background:#f7f3df;color:inherit;border-radius:12px;box-shadow:0 0 0 5px #1a2334,0 20px 60px #000a}@media(prefers-reduced-motion:no-preference){.pal.nov{animation:nov 1.5s ease-out}.pal.nov img{animation:nvi 1.5s steps(9)}}@keyframes nov{0%,35%{background:#fff}}@keyframes nvi{0%,45%{filter:brightness(0) invert(1) drop-shadow(0 0 6px #6fc3ff);transform:scale(.75)}70%{transform:scale(1.12)}}dialog::backdrop{background:#0b1422cc}
 .fx{padding:12px;display:grid;gap:9px}.fx h2{margin:0;font-size:34px;line-height:.95}.fx p{margin:0}.pal{display:flex;justify-content:center;gap:14px;border-radius:10px;padding:6px;background:linear-gradient(#a8dcef 58%,#8fcf72 58%)}.pal img{width:148px;height:148px;image-rendering:pixelated}.pal figure{margin:0;text-align:center;font-size:17px}
@@ -92,7 +92,7 @@ dialog{border:0;padding:0;margin:auto;width:min(94vw,460px);max-height:92vh;back
  <div class="tela"><div id="topo"></div><button id="med" hidden></button></div>
  <button id="me" class="cx" hidden></button>
  <div id="mn_" class="cx" role="status" hidden></div>
- <div id="abas" role="tablist" hidden><button role="tab" data-a="dex">Pokédex</button><button role="tab" data-a="com">Com você</button><button role="tab" data-a="loja">Loja</button><button role="tab" data-a="rank">Treinadores</button></div>
+ <div id="abas" role="tablist" hidden><button role="tab" data-a="dex">Pokédex</button><button role="tab" data-a="com">Com você</button><button role="tab" data-a="loja">Loja</button><button role="tab" data-a="jor">Jornal</button><button role="tab" data-a="rank">Treinadores</button></div>
  <div id="ev" class="cx" hidden></div>
  <div id="tq" hidden></div>
  <div id="cm" class="cx" hidden></div>
@@ -168,7 +168,7 @@ const topo=()=>{if(D?.e)D.e.forEach((x,i)=>{CUSTO[i]=x;});const j=D&&cur();faixa
  $('topo').innerHTML=`<h1>${seg(j.n)}</h1><button class="tr">${minha()?'Trocar de treinador':'Voltar pra minha Pokédex'}</button><div class="nu"><div><b>${nv}</b><small>espécies</small></div><div><b>${(j.m||[]).length}</b><small>com ${minha()?'você':'a pessoa'}</small></div><div><b>${j.c||0}</b><small>doces</small></div><div><b>${pos>=0?pos+1+'º':'-'}</b><small>na semana</small></div></div><div class="bar" role="img" aria-label="${nv} de ${t} espécies"><i style="width:${Math.min(100,nv/t*100)}%"></i></div>`;
  $('topo').querySelector('.tr').onclick=()=>{if(minha()){eu='';ver='';mem('dex_eu','');history.replaceState(null,'',location.pathname);}else ver='';tudo();};
  $('abas').hidden=false;medalhas(j);
- document.querySelectorAll('#abas button').forEach(b=>{b.setAttribute('aria-selected',b.dataset.a===aba);if(b.dataset.a==='com')b.textContent=minha()?'Com você':'Com ela';if(b.dataset.a==='loja'){b.hidden=!D.l;b.parentNode.style.gridTemplateColumns=D.l?'':'repeat(3,1fr)';}});};
+ document.querySelectorAll('#abas button').forEach(b=>{b.setAttribute('aria-selected',b.dataset.a===aba);if(b.dataset.a==='com')b.textContent=minha()?'Com você':'Com ela';if(b.dataset.a==='loja'){b.hidden=!D.l;}});};
 const cela=(p,e,v)=>{const j=e?'':v?' ja':' no',nome=e||v?p.nome:'???';return `<button class="pk${j}" data-n="${p.n}" aria-label="${nome}, número ${p.n}${e?'':v?', já teve':', falta'}"><img src="${img(p.n,e?.s&&e.s===e.q)}" alt="" loading="lazy" width="84" height="84">${e?.q>1?`<em>${e.q}</em>`:''}${e?.s?'<u>✨</u>':''}<b>${nome}</b><small>${String(p.n).padStart(4,'0')}</small></button>`;};
 const grade=()=>{const j=cur(),c=conta(j),v=visto(j),q=nz(Q.trim());let l=G?[...P.values()].filter(p=>gen(p.n)===G):[...P.values()].filter(p=>v.has(p.n)||!D.g?.length||D.g.includes(gen(p.n)));
  l=l.filter(p=>(F==='tudo'||F==='tem'&&v.has(p.n)||F==='falta'&&!v.has(p.n)||F==='rep'&&(c.get(p.n)?.q||0)>1||F==='evo'&&c.has(p.n)&&daEvo(p,j))&&(!q||(nz(p.nome).includes(q)||String(p.n)===q)));
@@ -184,9 +184,28 @@ const T={
   pn.innerHTML=`<p class="leg">Cada medalha dá doce uma vez só, e cai sozinha.</p>${g.length?`<h2>${minha()?'Suas medalhas':'Já ganhou'} (${g.length})</h2><div class="mds">${g.map(x=>li(x,1)).join('')}</div>`:''}${f.length?`<h2>Pra ganhar (${f.length})</h2><div class="mds">${f.map(x=>li(x,0)).join('')}</div>`:''}`;},
  loja(){if(ver||!D.l){ver='';topo();}if(!D.l){aba='dex';return tudo();}loja();},
  tor(){if(!D.z){aba='dex';return tudo();}if(ver){ver='';topo();}tor();},
+ jor(){jornal();},
  rank(){const r=D.r||[];pn.innerHTML=`<p class="leg">Toca em um nome pra ver a Pokédex da pessoa.</p><h2>Ranking da semana</h2>${r.length?r.map(([id,q,h],i)=>`<button class="li${id===eu?' eu':''}" data-p="${seg(id)}"><span>${['🥇','🥈','🥉'][i]||i+1+'º'}</span><span>${seg(D.p[id]?.n||'Treinador')}<small>${pl(h,'captura','capturas')}</small></span><span>${pl(q,'pt','pts')}</span></button>`).join(''):'<p class="vz">Ninguém capturou nada nesta semana ainda.</p>'}<h2 style="margin-top:16px">Todo mundo</h2>${Object.entries(D.p).map(([id,j])=>[id,j,visto(j).size]).sort((a,b)=>b[2]-a[2]).map(([id,j,n],i)=>`<button class="li${id===eu?' eu':''}" data-p="${seg(id)}"><span>${i+1}º</span><span>${seg(j.n)}${(q=>q?`<small>🏅 ${pl(q,'medalha','medalhas')}${j.pi===1?', Pioneiro de Kanto':''}</small>`:'')((j.md||[]).filter(x=>x<0).length)}</span><span>${pl(n,'espécie','espécies')}</span></button>`).join('')}`;
   pn.querySelectorAll('[data-p]').forEach(b=>b.onclick=()=>{ver=b.dataset.p;if(ver===eu)ver='';if(!D.p[b.dataset.p])return;aba='dex';tudo();scrollTo(0,0);});}
 };
+// v4.49: jornal. j.jo = [minuto, o que foi, detalhes, doces], do mais antigo pro mais novo (os códigos estão no script, em KJ). JP = o que também sai no do grupo: compra e doce do dia são só da pessoa
+let JG=false;const JP='cgseolrtbmT';
+const jNm=(n,s)=>(s?'✨':'')+(P.get(n)?.nome||'Pokémon');
+// devolve [desenho ou nº do Pokémon, texto, detalhe]. q = nome de quem fez, no do grupo
+const jLin=([,k,x],q)=>{const e=q?seg(q)+' ':'',v=(a,b)=>q?e+b:a,n=Array.isArray(x)&&jNm(x[0],x[1]),pk=(a,b,d)=>[[x[0],x[1]],v(a,b)+' '+n,d];
+ switch(k){case 'c':return pk('Capturou','capturou');case 'g':return pk('Ganhou','ganhou');case 's':return pk('Começou com','começou a aventura com');case 'o':return pk('Nasceu do ovo:','chocou um ovo:');case 'v':return pk('Comprou na vitrine:','');case 'l':return pk('Capturou o lendário da semana:','capturou o lendário da semana:');
+ case 'e':return [[x[0],x[1]],x[2]?v('Evoluiu ','evoluiu ')+jNm(x[2],x[1])+' pra '+n:v('Evoluiu pra ','evoluiu pra ')+n];case 'r':return [[x[0],x[1]],v('Arriscou ','arriscou ')+jNm(x[2])+', veio '+n];
+ case 't':return [[x[2],x[3]],(x[0]?v('Trocou ','trocou ')+n+' por ':v('Recebeu ','recebeu '))+jNm(x[2],x[3]),x[4]?'Com '+seg(x[4]):''];
+ case 'b':return [x[1]?'🏆':'⚔️',q?`${e}venceu ${seg(x[0])}`:(x[1]?'Venceu ':'Perdeu pra ')+seg(x[0]),x[2]?'Luta de chefão':'Batalha'];
+ case 'G':return ['🏟️',`Venceu o ginásio${D.gn?.[1]?.[x]?': '+seg(D.gn[1][x]):''}`];case 'T':return [['🥇','🥈','🥉'][x-1]||'🏆',v('Ficou','ficou')+` em ${x}º no torneio`];case 'm':return ['🏅',v('Medalha: ','ganhou a medalha ')+(D.md?.[x]?.[0]||'nova')];
+ case 'E':return ['🎉',`O grupo chegou a ${x} capturas`,'Evento de lançamento'];case 'i':return ['🎒','Comprou: '+(ITS[x]?.[0]||'item'),'Item de batalha'];case 'p':{const z=pedra(x);return [z?.[2]||'🪨','Comprou: '+(z?.[1]||'pedra')];}case 'O':return ['🥚','Comprou um ovo '+(OV[x]||'de tipo')];case 'n':return [[x[0],0],`Deu o nome “${seg(x[1])}” pro ${jNm(x[0])}`];
+ case 'f':return ['☀️','Primeira captura do dia'];case 'd':return ['🍬','Pegou o doce do dia'];case 'P':return ['👀','1º lugar na plateia'];case 'R':return ['🟣',x?'Ajudou a derrubar o lendário':'Lutou contra o lendário'];case 'D':return ['🎁','Doces da malori TCG'];}return null;};
+const jornal=()=>{const j=cur(),tx=minha()&&!JG,l=(JG?Object.values(D.p).flatMap(z=>(z.jo||[]).filter(y=>JP.includes(y[1])&&!(y[1]==='b'&&!y[2][1])&&!(y[1]==='t'&&!y[2][5]&&y[2][0])).map(y=>[y,z.n])):(j.jo||[]).filter(y=>tx||JP.includes(y[1])).map(y=>[y,''])).map((z,i)=>[...z,i]).sort((a,b)=>b[0][0]-a[0][0]||b[2]-a[2]).slice(0,80);
+ const dia=m=>Math.floor((m-180)/1440),h=hoje(),nd=d=>d===h?'Hoje':d===h-1?'Ontem':ddmm(d),hr=m=>{const z=(m-180)%1440;return String(Math.floor(z/60)).padStart(2,'0')+':'+String(z%60).padStart(2,'0');},G_=[];
+ for(const [y,q] of l){const r=jLin(y,q);if(!r)continue;const d=dia(y[0]);let g=G_[G_.length-1];if(!g||g.d!==d)G_.push(g={d,h:[],k:[],a:0,b:0});const c=tx&&y[3]||0;c>0?g.a+=c:g.b-=c;g.k.push(y);g.h.push(`<div class="jo">${Array.isArray(r[0])?`<img src="${img(...r[0])}" alt="" loading="lazy">`:`<span aria-hidden="true">${r[0]}</span>`}<span>${r[1]}<small>${hr(y[0])}${r[2]?' · '+r[2]:''}</small></span>${c?`<b class="${c>0?'ma':'mn'}">${c>0?'+':'−'}${Math.abs(c)} 🍬</b>`:'<i></i>'}</div>`);}
+ const res=g=>{const n=g.k.filter(y=>'cgsovlr'.includes(y[1])).length,w=g.k.filter(y=>y[1]==='b'&&y[2][1]).length,b=g.k.filter(y=>y[1]==='b').length;return [n?`${n} Pokémon`:'',b?JG?pl(b,'batalha','batalhas'):pl(w,'vitória','vitórias')+' de '+b:'',g.a?`ganhou ${g.a} 🍬`:'',g.b?`gastou ${g.b} 🍬`:''].filter(Boolean).join(' · ');};
+ pn.innerHTML=`<div class="fil"><button data-jg="" aria-pressed="${!JG}">${minha()?'Meu jornal':'De '+seg(j.n)}</button><button data-jg="1" aria-pressed="${JG}">Do grupo</button></div>${G_.map(g=>`<div class="jod"><h2>${nd(g.d)}</h2><small>${res(g)}</small></div><div class="jos">${g.h.join('')}</div>`).join('')||`<p class="vz">${JG?'Nenhuma novidade no grupo ainda.':'Nada por aqui ainda. Tudo que acontecer no jogo aparece aqui.'}</p>`}${G_.length?'<p class="leg">Mostra as novidades mais recentes.</p>':''}`;
+ pn.querySelectorAll('[data-jg]').forEach(b=>b.onclick=()=>{JG=!!b.dataset.jg;jornal();});};
 // lojinha: tudo é pedido pro script, que confere os doces. e = [raridade, começou, pronto em] do ovo; i = itens; y = dia da última compra de ovo
 const OV=['comum','incomum','raro'],OC=[['#f4ecd2','#d9cba0','#7fae6a'],['#d6f0d2','#a9d3a2','#3f9b58'],['#d5e4fb','#a4bfe8','#4a6fd0']],ITS={faixa:['Faixa','Segura com 1 de vida um golpe que ia desmaiar. Uma vez por luta.'],sobras:['Sobras','Recupera um pouquinho de vida todo turno.'],lente:['Lente','Seus golpes dão crítico um pouco mais vezes.'],erva:['Erva','Cura na hora queimadura, veneno, sono ou paralisia. Uma vez por luta.'],sino:['Sino','Recupera um pouco da vida que você tira do outro.'],cinto:['Cinto','Golpe super efetivo bate um pouco mais forte.'],garra:['Garra','De vez em quando você ataca primeiro, mesmo sendo mais lento.'],espinho:['Espinho','Quem acerta seu Pokémon se machuca um pouco. Não derruba.']};
 let TP=-1;
