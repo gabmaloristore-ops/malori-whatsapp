@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
 <meta name="robots" content="noindex">
-<meta name="versao" content="4.61">
+<meta name="versao" content="4.63">
 <title>Pokédex do grupo</title>
 <meta name="theme-color" content="#1c3557">
 <meta name="mobile-web-app-capable" content="yes">
@@ -50,6 +50,7 @@ button,input,select{font:inherit;color:inherit;border:0}button{cursor:pointer}
 .vz{padding:26px 10px;text-align:center;color:#5c5638}
 .leg{margin:0 0 8px;font-size:18px;color:#5c5638}
 /* ranking e escolha */
+.nv{position:relative}.nv::after{content:'';position:absolute;top:5px;right:5px;width:10px;height:10px;border-radius:50%;background:#e5484d;border:2px solid #fff}.fj button{flex:1 1 auto}.nvl{list-style:none;margin:0;padding:0}.nvl li{display:flex;gap:10px;padding:10px 0;border-bottom:2px solid #e3dcbd;font-size:19px;line-height:1.3}.nvl li:last-child{border:0}.nvl li>:first-child{flex:0 0 28px;text-align:center}
 .rks{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:12px}.rks button{flex:1 1 auto;min-height:44px;padding:0 10px;border-radius:9px;background:#ddd5b4;color:#1d2636;font-size:18px}.rks [aria-pressed=true]{background:#1c3557;color:#fff}
 .li{display:grid;grid-template-columns:44px 1fr auto;align-items:center;gap:8px;width:100%;min-height:52px;margin-bottom:6px;padding:4px 12px 4px 6px;border-radius:9px;background:#fff;box-shadow:inset 0 0 0 2px #d9d1b0;text-align:left;font-size:22px}.li>:first-child{text-align:center}.li small{display:block;font-size:17px;color:#6d6748;line-height:1}.li.eu{background:#ffeaa0}.li span:nth-child(2){overflow:hidden;text-overflow:ellipsis}
 .jo{display:grid;grid-template-columns:44px 1fr auto;align-items:center;gap:8px;min-height:50px;padding:3px 10px 3px 4px;border-bottom:2px solid #d9d1b0;font-size:19px;line-height:1.1}.jo:last-child{border:0}.jo>:first-child{width:44px;text-align:center;font-size:24px}.jo img{display:block;width:44px;height:44px;image-rendering:pixelated}.jo small{display:block;font-size:16px;color:#6d6748}.jo>b{font-size:19px;white-space:nowrap}.jo .mn{color:#a5432a}.jo .ma{color:#24703f}.jos{margin-bottom:14px;border-radius:10px;background:#fff;box-shadow:inset 0 0 0 2px #d9d1b0}.jod{display:flex;justify-content:space-between;align-items:baseline;flex-wrap:wrap;gap:0 10px;margin:4px 0 6px}.jod h2{margin:0}.jod small{font-size:17px;color:#5c5638}h2{font-weight:400;font-size:26px;margin:4px 0 8px}
@@ -79,7 +80,7 @@ dialog{border:0;padding:0;margin:auto;width:min(94vw,460px);max-height:92vh;back
 /* instalar como app */
 #ap{display:grid;grid-template-columns:1fr 48px;margin-top:8px;border-radius:9px;overflow:hidden;background:#24405f;color:#fff}
 #ap button{min-height:48px;padding:0 12px;background:none;color:inherit;text-align:left}#ap #apx{text-align:center;padding:0;background:#0003}
-#rod button{display:block;margin:6px auto 0;min-height:44px;padding:0 14px;background:none;text-decoration:underline}
+#rod #vrs{display:inline-block;margin:0;padding:0 6px}#rod button{display:block;margin:6px auto 0;min-height:44px;padding:0 14px;background:none;text-decoration:underline}
 .pas{margin:0 0 12px;padding-left:26px}.pas li{margin:0 0 9px}
 #ev{margin-top:9px;padding:10px;border-radius:9px;background:#fff8dc;text-align:center}#ev p{margin:0 0 7px}#pr canvas{display:block;width:min(62vw,250px);margin:0 auto 8px;image-rendering:pixelated}#pr .seg{height:12px;border-radius:6px;background:#d8d2b4;overflow:hidden;margin:0 0 10px}#pr .seg i{display:block;height:100%;width:100%;background:#2c7c4c}#pr .seg.pouco i{background:#c8433c}#pr p{text-align:center}#pr form .b{margin-top:8px}
 #lk{margin-top:9px;padding:10px;border-radius:9px;background:#fff8dc}#lk p{margin:0 0 7px}
@@ -106,7 +107,7 @@ dialog{border:0;padding:0;margin:auto;width:min(94vw,460px);max-height:92vh;back
  <a id="rb" class="b" hidden></a>
  <button id="tb" hidden></button>
  <div class="tela" style="margin-top:9px"><div id="pn"></div></div>
- <div id="rod"><span id="rot" role="status"></span><button id="apr" hidden>Instalar como app</button></div>
+ <div id="rod"><span id="rot" role="status"></span> <button id="vrs" aria-label="Ver as novidades desta versão"></button><button id="apr" hidden>Instalar como app</button></div>
 </div>
 <button id="vt" aria-label="Voltar pro topo" hidden><svg width="26" height="26" viewBox="0 0 13 13" shape-rendering="crispEdges" fill="currentColor" aria-hidden="true"><path d="M6 1h1v1h1v1h1v1h1v1h1v1h1v1H8v5H5V7H1V6h1V5h1V4h1V3h1V2h1z"/></svg></button>
 <dialog id="fi" aria-labelledby="fn"></dialog>
@@ -140,9 +141,9 @@ const trocasT=()=>{const b=$('tq'),j=D?.p?.[eu],ch=mem('dex_k_'+eu);const l=!j||
  b.querySelectorAll('.tsi').forEach(x=>x.onclick=()=>certeza(x,'Confirmar'+(D.tc?` (${D.tc} ${D.tc===1?'doce':'doces'})`:' a troca'),()=>pede({a:'sim',n:0,x:x.dataset.q})));b.querySelectorAll('.tno').forEach(x=>x.onclick=()=>certeza(x,'Confirmar?',()=>pede({a:'nao',n:0,x:x.dataset.q})));};
 // doce do dia: D.dc = [doces, dias seguidos, bônus]; j.di = [último dia, seguidos]
 let DM='';
-// v4.61: o que já pegou hoje e os limites. D.hl = [1ª captura, batalhas por dia, vence, perde, plateia]; j.hj = [dia, entrou hoje, 1ª captura, batalhas, plateia]
-const hojeQ=(j,ja,h)=>{const l=D.hl;if(!l)return '';const [d,g,pr,b,pl_]=j.hj||[0],ok=d===h,f=(t,s,q)=>`<li><span>${t}</span><b class="${s?'ok':''}">${s?'já pegou ✔':q}</b></li>`;
- return `<ul class="hj"><li><b>Doces de hoje</b><b>${ok?g:0}</b></li>${f('Doce do dia',ja,'falta pegar')}${f('1ª captura do dia',ok&&pr,'+'+l[0])}${l[1]?f(`Batalhas (${l[2]} se vencer, ${l[3]} se perder)`,0,`${ok?b:0} de ${l[1]}${ok&&b>=l[1]?' ✔':''}`)+f('Ginásio',(j.gi||[0])[0]>=h,'+'+(D.gn?.[0]||1))+f('Plateia da batalha',ok&&pl_,'+'+l[4]):''}${f('Cada captura',0,'sem limite')}</ul>`;};
+// v4.61: o que já pegou hoje e os limites. D.hl = [1ª captura, batalhas por dia, vence, perde, plateia]; j.hj = [dia, entrou hoje, 1ª captura, batalhas, plateia, capturas]
+const hojeQ=(j,ja,h)=>{const l=D.hl;if(!l)return '';const y=j.hj&&j.hj[0]===h?j.hj:[h,0,0,0,0,0],f=(t,n,m)=>`<li><span>${t}</span><b class="${n>=m?'ok':''}">${n>=m?'✅ ':''}${Math.min(n,m)}/${m}</b></li>`;
+ return `<ul class="hj"><li><b>Doces de hoje</b><b>${y[1]}</b></li>${f('Doce do dia',ja?1:0,1)}${f(`1ª captura do dia (+${l[0]})`,y[2],1)}${l[1]?f(`Batalhas (${l[2]} se vencer, ${l[3]} se perder)`,y[3],l[1])+f(`Ginásio (+${D.gn?.[0]||1})`,(j.gi||[0])[0]>=h?1:0,1)+f(`Plateia da batalha (+${l[4]})`,y[4],1):''}<li><span>Capturas</span><b>${y[5]??y[2]}/sem limite</b></li></ul>`;};
 const diario=()=>{const b=$('dd'),j=D?.p?.[eu],c=D?.dc;b.hidden=!j||!c||!!ver;if(b.hidden)return;const h=hoje(),[d,s]=j.di||[0,0],ja=d>=h,n=ja?s:d===h-1?s%c[1]:0,ch=mem('dex_k_'+eu);
  b.innerHTML=`<p>${ja?'🍬 Doce de hoje: já é seu ✔':'🍬 Tem doce de graça hoje'}</p><div class="dz" role="img" aria-label="${n} de ${c[1]} dias seguidos">${Array.from({length:c[1]},(_,i)=>`<i class="${i<n?'on':''}"></i>`).join('')}</div>${ja?'':ch?`<button class="b dia">Pegar ${pl(c[0]+(n+1===c[1]?c[2]:0),'doce','doces')}</button>`:libera}<p class="leg" style="margin-top:6px">${n===c[1]?'Sequência completa! Amanhã começa outra.':`Vem ${c[1]} dias seguidos e ganha mais ${c[2]}.`}</p>${hojeQ(j,ja,h)}<p class="ds" role="status" ${DM?'':'hidden'}>${seg(DM)}</p>`;
  const q=b.querySelector('.dia');if(q)q.onclick=()=>{DM='';pede({a:'dia',n:0});};if(PED)mostraPed();};
@@ -183,7 +184,7 @@ const topo=()=>{if(D?.e)D.e.forEach((x,i)=>{CUSTO[i]=x;});const j=D&&cur();faixa
  const v=visto(j),t=lib().length,pos=(D.r||[]).findIndex(r=>r[0]===(ver||eu)),nv=[...v].length;
  $('topo').innerHTML=`<h1>${seg(j.n)}</h1><button class="tr">${minha()?'Trocar de treinador':'Voltar pra minha Pokédex'}</button><div class="nu"><div><b>${nv}</b><small>espécies</small></div><div><b>${(j.m||[]).length}</b><small>com ${minha()?'você':'a pessoa'}</small></div><div><b>${j.c||0}</b><small>doces</small></div><div><b>${pos>=0?pos+1+'º':'-'}</b><small>na semana</small></div></div><div class="bar" role="img" aria-label="${nv} de ${t} espécies"><i style="width:${Math.min(100,nv/t*100)}%"></i></div>`;
  $('topo').querySelector('.tr').onclick=()=>{if(minha()){eu='';ver='';mem('dex_eu','');history.replaceState(null,'',location.pathname);}else ver='';tudo();};
- $('abas').hidden=false;medalhas(j);
+ $('abas').hidden=false;novT();medalhas(j);
  document.querySelectorAll('#abas button').forEach(b=>{b.setAttribute('aria-selected',b.dataset.a===aba);if(b.dataset.a==='com')b.textContent=minha()?'Com você':'Com ela';if(b.dataset.a==='loja'){b.hidden=!D.l;}});};
 const cela=(p,e,v)=>{const j=e?'':v?' ja':' no',nome=e||v?p.nome:'???';return `<button class="pk${j}" data-n="${p.n}" aria-label="${nome}, número ${p.n}${e?'':v?', já teve':', falta'}"><img src="${img(p.n,e?.s&&e.s===e.q)}" alt="" loading="lazy" width="84" height="84">${e?.q>1?`<em>${e.q}</em>`:''}${e?.s?'<u>✨</u>':''}<b>${nome}</b><small>${String(p.n).padStart(4,'0')}</small></button>`;};
 const grade=()=>{const j=cur(),c=conta(j),v=visto(j),q=nz(Q.trim());let l=G?[...P.values()].filter(p=>gen(p.n)===G):[...P.values()].filter(p=>v.has(p.n)||!D.g?.length||D.g.includes(gen(p.n)));
@@ -201,8 +202,8 @@ const T={
  loja(){if(ver||!D.l){ver='';topo();}if(!D.l){aba='dex';return tudo();}loja();},
  tor(){if(!D.z){aba='dex';return tudo();}if(ver){ver='';topo();}tor();},
  jor(){jornal();},
- // v4.61 (pedido dele): um ranking por botão. O dono (o único com j.sn) fica fora de todos, menos do de espécies
- rank(){const J=Object.entries(D.p).filter(([,j])=>!j.sn),md=j=>(j.md||[]).filter(x=>x<0).length,li=(l,z)=>l.length?l.map(([id,v,b],i)=>`<button class="li${id===eu?' eu':''}" data-p="${seg(id)}"><span>${['🥇','🥈','🥉'][i]||i+1+'º'}</span><span>${seg(D.p[id]?.n||'Treinador')}${b?`<small>${b}</small>`:''}</span><span>${v}</span></button>`).join(''):`<p class="vz">${z}</p>`,
+ // v4.61 (pedido dele): um ranking por botão. O dono fica fora só dos da semana (capturas e batalhas), que já vêm assim do script
+ rank(){const J=Object.entries(D.p),md=j=>(j.md||[]).filter(x=>x<0).length,li=(l,z)=>l.length?l.map(([id,v,b],i)=>`<button class="li${id===eu?' eu':''}" data-p="${seg(id)}"><span>${['🥇','🥈','🥉'][i]||i+1+'º'}</span><span>${seg(D.p[id]?.n||'Treinador')}${b?`<small>${b}</small>`:''}</span><span>${v}</span></button>`).join(''):`<p class="vz">${z}</p>`,
   R={cap:['Capturas','Capturas da semana',()=>li((D.r||[]).map(([id,q,h])=>[id,pl(q,'pt','pts'),pl(h,'captura','capturas')]),'Ninguém capturou nada nesta semana ainda.')],
    bat:D.gn&&['Batalhas','Batalhas da semana',()=>li((D.rb||[]).map(([id,v,d])=>[id,pl(v,'vitória','vitórias'),pl(d,'derrota','derrotas')]),'Ninguém venceu batalha nesta semana ainda.')],
    gin:D.gn&&['Ginásio','Ginásio, desde o começo',()=>li(J.filter(([,j])=>j.gi?.[2]>1).sort(([,a],[,b])=>b.gi[2]-a.gi[2]||(b.gi[3]||0)-(a.gi[3]||0)).map(([id,j])=>[id,'nível '+j.gi[2],pl(j.gi[3]||0,'insígnia','insígnias')+' de 8']),'Ninguém venceu o ginásio ainda.')],
@@ -213,7 +214,27 @@ const T={
   pn.querySelectorAll('[data-p]').forEach(b=>b.onclick=()=>{ver=b.dataset.p;if(ver===eu)ver='';if(!D.p[b.dataset.p])return;aba='dex';tudo();scrollTo(0,0);});}
 };
 // v4.49: jornal. j.jo = [minuto, o que foi, detalhes, doces], do mais antigo pro mais novo (os códigos estão no script, em KJ). JP = o que também sai no do grupo: compra e doce do dia são só da pessoa
-let JG=false;const JP='cgseolrtbmT';
+let JG='';
+// v4.63 (pedido do dono): novidades do jogo, só o que vale pra todo mundo. Nunca pôr aqui: IV, comandos e testes do dono, prêmio por compra. A mais nova em cima; o n sobe a cada entrada e acende a bolinha na aba
+const NOV=[
+ {n:1,d:'01/01',t:[
+  ['🏆','Rankings novos na aba Treinadores: capturas, batalhas, ginásio, espécies e medalhas.'],
+  ['🍬','O quadro "Doces de hoje" mostra o que você já pegou e o que ainda falta.'],
+  ['👑','Vencer o chefão conta no ranking de batalhas, dentro das suas 2 lutas do dia.'],
+  ['👀','Quem assiste a uma batalha vê os votos de cada lado e joga o "Quem é esse Pokémon?" durante a luta.'],
+  ['🔁','Dá pra oferecer troca direto daqui: abre um Pokémon seu e escolhe a pessoa.'],
+  ['😴','Quem acabou de evoluir descansa 3 dias antes de evoluir de novo. Você tem 1 passe livre pra pular essa espera uma vez.'],
+  ['🪨','Alguns Pokémon evoluem com pedra, e outros quando são trocados.'],
+  ['🌿','Agora os Pokémon aparecem a qualquer hora, de dia e de madrugada.'],
+  ['💬','Conversa no grupo atrai Pokémon extra, e sai um aviso quando ele está chegando perto.'],
+  ['✏️','Errou uma letra do nome? Ainda vale.'],
+  ['⚔️','Cada Pokémon de Kanto tem até 3 conjuntos de golpes, e os ataques combinam com ele.'],
+  ['📰','O Jornal guarda o que aconteceu com você e com o grupo.']]}];
+const novT=()=>{const b=document.querySelector('#abas [data-a=jor]');if(b)b.classList.toggle('nv',+(mem('dex_nov')||0)<NOV[0].n);};
+const jBt=j=>`<div class="fil fj">${[['',minha()?'Meu jornal':'De '+seg(j.n)],['1','Do grupo'],['n','Novidades']].map(([c,t])=>`<button data-jg="${c}" aria-pressed="${JG===c}"${c==='n'&&+(mem('dex_nov')||0)<NOV[0].n?' class="nv"':''}>${t}</button>`).join('')}</div>`;
+const jLig=()=>pn.querySelectorAll('[data-jg]').forEach(b=>b.onclick=()=>{JG=b.dataset.jg;jornal();});
+const novid=j=>{try{localStorage.dex_nov=NOV[0].n;}catch(e){}novT();pn.innerHTML=jBt(j)+NOV.map(x=>`<div class="jod"><h2>Novidades de ${x.d}</h2></div><ul class="nvl">${x.t.map(([e,t])=>`<li><span aria-hidden="true">${e}</span><span>${t}</span></li>`).join('')}</ul>`).join('');jLig();};
+const JP='cgseolrtbmT';
 const jNm=(n,s)=>(s?'✨':'')+(P.get(n)?.nome||'Pokémon');
 // devolve [desenho ou nº do Pokémon, texto, detalhe]. q = nome de quem fez, no do grupo
 const jLin=([,k,x],q)=>{const e=q?seg(q)+' ':'',v=(a,b)=>q?e+b:a,n=Array.isArray(x)&&jNm(x[0],x[1]),pk=(a,b,d)=>[[x[0],x[1]],v(a,b)+' '+n,d];
@@ -224,12 +245,12 @@ const jLin=([,k,x],q)=>{const e=q?seg(q)+' ':'',v=(a,b)=>q?e+b:a,n=Array.isArray
  case 'G':return ['🏟️',`Venceu o ginásio${D.gn?.[1]?.[x]?': '+seg(D.gn[1][x]):''}`];case 'T':return [['🥇','🥈','🥉'][x-1]||'🏆',v('Ficou','ficou')+` em ${x}º no torneio`];case 'm':return ['🏅',v('Medalha: ','ganhou a medalha ')+(D.md?.[x]?.[0]||'nova')];
  case 'E':return ['🎉',`O grupo chegou a ${x} capturas`,'Evento de lançamento'];case 'i':return ['🎒','Comprou: '+(ITS[x]?.[0]||'item'),'Item de batalha'];case 'p':{const z=pedra(x);return [z?.[2]||'🪨','Comprou: '+(z?.[1]||'pedra')];}case 'O':return ['🥚','Comprou um ovo '+(OV[x]||'de tipo')];case 'n':return [[x[0],0],`Deu o nome “${seg(x[1])}” pro ${jNm(x[0])}`];
  case 'f':return ['☀️','Primeira captura do dia'];case 'd':return ['🍬','Pegou o doce do dia'];case 'P':return ['👀','1º lugar na plateia'];case 'R':return ['🟣',x?'Ajudou a derrubar o lendário':'Lutou contra o lendário'];case 'S':return ['🔑','Acertou a senha da live'];case 'D':return ['🎁','Doces da malori TCG'];}return null;};
-const jornal=()=>{const j=cur(),tx=minha()&&!JG,l=(JG&&D.jg?D.jg.map(([i,...y])=>[y,(D.p[i]||{}).n||'Treinador']):JG?Object.values(D.p).flatMap(z=>(z.jo||[]).filter(y=>JP.includes(y[1])&&!(y[1]==='b'&&!y[2][1])&&!(y[1]==='t'&&!y[2][5]&&y[2][0])).map(y=>[y,z.n])):(j.jo||[]).filter(y=>tx||JP.includes(y[1])).map(y=>[y,''])).map((z,i)=>[...z,i]).sort((a,b)=>b[0][0]-a[0][0]||b[2]-a[2]).slice(0,20);
+const jornal=()=>{if(JG==='n')return novid(cur());const j=cur(),tx=minha()&&!JG,l=(JG&&D.jg?D.jg.map(([i,...y])=>[y,(D.p[i]||{}).n||'Treinador']):JG?Object.values(D.p).flatMap(z=>(z.jo||[]).filter(y=>JP.includes(y[1])&&!(y[1]==='b'&&!y[2][1])&&!(y[1]==='t'&&!y[2][5]&&y[2][0])).map(y=>[y,z.n])):(j.jo||[]).filter(y=>tx||JP.includes(y[1])).map(y=>[y,''])).map((z,i)=>[...z,i]).sort((a,b)=>b[0][0]-a[0][0]||b[2]-a[2]).slice(0,20);
  const dia=m=>Math.floor((m-180)/1440),h=hoje(),nd=d=>d===h?'Hoje':d===h-1?'Ontem':ddmm(d),hr=m=>{const z=(m-180)%1440;return String(Math.floor(z/60)).padStart(2,'0')+':'+String(z%60).padStart(2,'0');},G_=[];
  for(const [y,q] of l){const r=jLin(y,q);if(!r)continue;const d=dia(y[0]);let g=G_[G_.length-1];if(!g||g.d!==d)G_.push(g={d,h:[],k:[],a:0,b:0});const c=tx&&y[3]||0;c>0?g.a+=c:g.b-=c;g.k.push(y);g.h.push(`<div class="jo">${Array.isArray(r[0])?`<img src="${img(...r[0])}" alt="" loading="lazy">`:`<span aria-hidden="true">${r[0]}</span>`}<span>${r[1]}<small>${hr(y[0])}${r[2]?' · '+r[2]:''}</small></span>${c?`<b class="${c>0?'ma':'mn'}">${c>0?'+':'−'}${Math.abs(c)} 🍬</b>`:'<i></i>'}</div>`);}
  const res=g=>{const n=g.k.filter(y=>'cgsovlr'.includes(y[1])).length,w=g.k.filter(y=>y[1]==='b'&&y[2][1]).length,b=g.k.filter(y=>y[1]==='b').length;return [n?`${n} Pokémon`:'',b?JG?pl(b,'batalha','batalhas'):pl(w,'vitória','vitórias')+' de '+b:'',g.a?`ganhou ${g.a} 🍬`:'',g.b?`gastou ${g.b} 🍬`:''].filter(Boolean).join(' · ');};
- pn.innerHTML=`<div class="fil"><button data-jg="" aria-pressed="${!JG}">${minha()?'Meu jornal':'De '+seg(j.n)}</button><button data-jg="1" aria-pressed="${JG}">Do grupo</button></div>${G_.map(g=>`<div class="jod"><h2>${nd(g.d)}</h2><small>${res(g)}</small></div><div class="jos">${g.h.join('')}</div>`).join('')||`<p class="vz">${JG?'Nenhuma novidade no grupo ainda.':'Nada por aqui ainda. Tudo que acontecer no jogo aparece aqui.'}</p>`}${G_.length?'<p class="leg">Mostra as últimas 20 novidades.</p>':''}`;
- pn.querySelectorAll('[data-jg]').forEach(b=>b.onclick=()=>{JG=!!b.dataset.jg;jornal();});};
+ pn.innerHTML=`${jBt(j)}${G_.map(g=>`<div class="jod"><h2>${nd(g.d)}</h2><small>${res(g)}</small></div><div class="jos">${g.h.join('')}</div>`).join('')||`<p class="vz">${JG?'Nenhuma novidade no grupo ainda.':'Nada por aqui ainda. Tudo que acontecer no jogo aparece aqui.'}</p>`}${G_.length?'<p class="leg">Mostra as últimas 20 novidades.</p>':''}`;
+ jLig();};
 // lojinha: tudo é pedido pro script, que confere os doces. e = [raridade, começou, pronto em] do ovo; i = itens; y = dia da última compra de ovo
 const OV=['comum','incomum','raro'],OC=[['#f4ecd2','#d9cba0','#7fae6a'],['#d6f0d2','#a9d3a2','#3f9b58'],['#d5e4fb','#a4bfe8','#4a6fd0']],ITS={faixa:['Faixa','Segura com 1 de vida um golpe que ia desmaiar. Uma vez por luta.'],sobras:['Sobras','Recupera um pouquinho de vida todo turno.'],lente:['Lente','Seus golpes dão crítico um pouco mais vezes.'],erva:['Erva','Cura na hora queimadura, veneno, sono ou paralisia. Uma vez por luta.'],sino:['Sino','Recupera um pouco da vida que você tira do outro.'],cinto:['Cinto','Golpe super efetivo bate um pouco mais forte.'],garra:['Garra','De vez em quando você ataca primeiro, mesmo sendo mais lento.'],espinho:['Espinho','Quem acerta seu Pokémon se machuca um pouco. Não derruba.']};
 let TP=-1;
@@ -357,6 +378,7 @@ topo();pn.innerHTML='<p class="vz">Abrindo a Pokédex…</p>';abre();
 const olha=async()=>{rod();if(document.hidden||!D)return;try{if(await pega(FB+'/t.json')>D.t)abre();}catch(e){}rod();};
 setInterval(olha,60000);document.addEventListener('visibilitychange',olha);addEventListener('online',()=>D?olha():abre());addEventListener('offline',()=>{SEM=true;rod();});
 // versão nova: o app fica aberto por dias e o navegador guarda a página por 10 min. Ao voltar pra tela, confere se mudou e recarrega (uma vez por versão, e nunca no meio de um pedido ou com uma ficha aberta)
+{const b=$('vrs');b.textContent='v'+document.querySelector('meta[name=versao]').content;b.onclick=()=>{if($('abas').hidden)return;aba='jor';JG='n';topo();T.jor();$('abas').scrollIntoView();};}
 let vV=Date.now();const versao=async()=>{if(document.hidden||Date.now()-vV<6e4||PED||document.querySelector('dialog[open]')||document.activeElement?.matches?.('input'))return;vV=Date.now();try{const r=await fetch('./',{cache:'no-cache'}),v=r.headers.get('x-guardado')?'':((await r.text()).match(/name="versao" content="([\d.]+)"/)||[])[1],at=document.querySelector('meta[name=versao]').content;if(v&&v!==at&&sessionStorage.dex_ver!==v&&!PED&&!document.querySelector('dialog[open]')){sessionStorage.dex_ver=v;location.reload();}}catch(e){}};
 document.addEventListener('visibilitychange',versao);setInterval(versao,3e5);
 // ---- instalar como app ----
