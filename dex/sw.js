@@ -1,6 +1,6 @@
 // Pokédex como app: guarda a página, os desenhos já vistos e a última Pokédex publicada, pra abrir sem internet.
 // Página e dados: sempre da internet primeiro (versão nova chega sozinha); o guardado só entra se a internet falhar.
-const C='dex-2',BASE=['./','dados.js','app/icone-192.png'];
+const C='dex-3',BASE=['./','dados.js','golpes.js','app/icone-192.png'];
 self.addEventListener('install',e=>{self.skipWaiting();e.waitUntil(caches.open(C).then(c=>c.addAll(BASE)));});
 // apaga só os guardados antigos desta página
 self.addEventListener('activate',e=>e.waitUntil(caches.keys().then(k=>Promise.all(k.filter(x=>/^dex-/.test(x)&&x!==C).map(x=>caches.delete(x)))).then(()=>self.clients.claim())));
@@ -13,5 +13,5 @@ self.addEventListener('fetch',e=>{const q=e.request,u=new URL(q.url);if(q.method
  if(/^fonts\.(googleapis|gstatic)\.com$/.test(u.hostname))return e.respondWith(antes(e));
  if(u.origin!==location.origin)return;
  if(u.pathname.endsWith('.png'))return e.respondWith(antes(e));
- if(u.pathname.endsWith('dados.js'))return e.respondWith(rede(e,q.url));
+ if(/\/(dados|golpes)\.js$/.test(u.pathname))return e.respondWith(rede(e,q.url));
 });
