@@ -681,7 +681,7 @@ const rodadaNet=async()=>{const N0=NET;S.tela='luta';
  const eu1=ac.g?{g:eu().g.indexOf(ac.g)}:ac;diario({t:'ac',a:NET.i?[b,eu1]:[eu1,b]});
  S.tela='luta';turno(ac,le('o',b));};
 // sinal de vida: percebe quem caiu e tenta religar
-setInterval(()=>{if(!NET)return;if(NET.pl)return vivoPl();manda1({t:'pi',st:meuSt()});for(const c of NET.pub)try{c.send({t:'pi'});}catch(e){}if(NET.saiu)return;
+setInterval(()=>{if(!NET)return;if(NET.pl)return vivoPl();limpaPl();manda1({t:'pi',st:meuSt()});for(const c of NET.pub)try{c.send({t:'pi'});}catch(e){}if(NET.saiu)return;
  // ainda não se acharam: ninguém fica preso esperando, tenta de novo sozinho
  if(!NET.juntos){const t=Date.now();if(NET.c?.open||!NET.tent)NET.tent=t;else if(t-NET.tent>(NET.i===1&&respondeu(NET.c)?16000:9000)){NET.tent=t;if(!NET.p?.open)refaz();else if(NET.i===1&&!NET.liv)chama();}return;}const s=Date.now()-NET.vivo;if(s>12000){aviso(`${NOME[1-NET.i]} caiu. Esperando voltar...`,s>40000);if(NET.i===1&&s-(NET.ult||0)>0&&Date.now()-(NET.tent||0)>6000){NET.tent=Date.now();if(NET.p?.disconnected)try{NET.p.reconnect();}catch(e){}else chama();}}},3000);
 // página velha guardada no aparelho: confere com a do servidor e troca sozinha, só na tela inicial
@@ -759,7 +759,7 @@ const fimGrp=()=>{const g=S.ganhou?'e':'o',p=g==='e'?'o':'e',b=destaque(g),pe=S[
 
 // --- plateia ---
 // Quem criou a sala guarda o diário da luta e repassa. Só entra no diário a jogada em que os dois já escolheram.
-const MAXPL=20,EMO=['🔥','👏','😱','😂','💪'];
+const MAXPL=40,EMO=['🔥','👏','😱','😂','💪'];
 const paraPl=m=>{for(const c of NET.pub)try{c.send(m);}catch(e){}};
 const diario=(m,zera)=>{if(!NET||NET.i!==0||NET.pl)return;if(zera){NET.jr=[];NET.nl=(NET.nl||0)+1;NET.lt=NET.sid+NET.nl;if(NET.fl){for(const c of NET.pub)c.vo=null;contaV();}}const x={...m,q:NET.jr.length+1,lt:NET.lt};NET.jr.push(x);paraPl(x);};
 // barra da torcida: os dois jogadores e a plateia veem pra que lado o público está puxando
@@ -769,13 +769,16 @@ const quantos=()=>{const n=NET.pub.length,l=NET.pub.map(c=>c.nm).filter(Boolean)
 const publico=(n,l)=>{const e=$('pub'),b=$('publ');n=n|0;e.hidden=!n;e.textContent=n?`👀 ${n} assistindo ▾`:'';const v=(Array.isArray(l)?l:[]).slice(0,n).map(x=>limpo(x,'')).filter(Boolean),f=n-v.length;b.innerHTML=v.map(x=>`<span>${seguro(x)}</span>`).join('')+(f>0?`<span class="sn">${v.length?'+ ':''}${f} sem nome</span>`:'');if(!n)b.hidden=true;};
 $('pub').onclick=()=>{$('publ').hidden=!$('publ').hidden;$('pub').setAttribute('aria-expanded',!$('publ').hidden);};
 const torce=(e,i)=>{if(!EMO[e])return;const d=document.createElement('span');d.className='emo';d.textContent=EMO[e];const eq=S.L?S.L.e.i:NET&&!NET.pl?NET.i:0;d.style.left=(i<0?8+Math.random()*78:i===eq?6+Math.random()*34:54+Math.random()*34)+'%';$('cima').append(d);setTimeout(()=>d.remove(),2300);};
-const entraPl=c=>{c.on('open',()=>{if(!NET||NET.pub.length>=MAXPL){c.send({t:'lota'});setTimeout(()=>c.close(),800);return;}NET.pub.push(c);let ult=0;quantos();sitPl(c);contaV();if(NET.tb?.length)try{c.send({t:'pla',l:NET.tb});}catch(e){}if(NET.tc)try{c.send({t:'tc',v:NET.tc});}catch(e){}
-  c.on('data',m=>{if(!NET||!m)return;if(m.t==='pv'){const v=m.lt===NET.lt?m.v:0;for(const x of NET.jr)if(x.q>v)c.send(x);}
+// v4.77: quem fecha a página ou perde a internet nem sempre avisa, e o lugar ficava preso até lotar. Sem sinal há 40 s (o normal é a cada poucos segundos), sai da conta; se voltar, entra de novo
+const tiraPl=c=>{const i=NET?NET.pub.indexOf(c):-1;if(i<0)return;NET.pub.splice(i,1);try{c.close();}catch(e){}quantos();contaV();};
+const limpaPl=()=>{if(NET&&NET.i===0&&!NET.pl)for(const c of [...NET.pub])if(Date.now()-c.vi>40000)tiraPl(c);};
+const entraPl=c=>{c.vi=Date.now();c.on('open',()=>{c.vi=Date.now();limpaPl();if(!NET||NET.pub.length>=MAXPL){c.send({t:'lota'});setTimeout(()=>c.close(),800);return;}NET.pub.push(c);let ult=0;quantos();sitPl(c);contaV();if(NET.tb?.length)try{c.send({t:'pla',l:NET.tb});}catch(e){}if(NET.tc)try{c.send({t:'tc',v:NET.tc});}catch(e){}
+  c.on('data',m=>{if(!NET||!m)return;c.vi=Date.now();if(m.t==='pt'&&m.k)for(const o of [...NET.pub])if(o!==c&&o.pk===m.k&&Date.now()-o.vi>8000)tiraPl(o);if(m.t==='pv'){const v=m.lt===NET.lt?m.v:0;for(const x of NET.jr)if(x.q>v)c.send(x);}
    if(m.t==='nm'){const x=limpo(m.n,'');if(x!==c.nm){c.nm=x;quantos();}return;}
    if(m.t==='vo'&&(m.i===0||m.i===1)){c.vo=m.i;contaV();}
    if(m.t==='em'&&EMO[m.e]&&Date.now()-ult>700){ult=Date.now();const i=m.i===0||m.i===1?m.i:-1;torce(m.e,i);manda1({t:'em',e:m.e,i});for(const o of NET.pub)if(o!==c)try{o.send({t:'em',e:m.e,i});}catch(e){}
     if(i>=0){NET.tc=NET.tc||[0,0];NET.tc[i]++;const z={t:'tc',v:NET.tc};torcida(NET.tc);manda1(z);paraPl(z);}}
-   if(m.t==='pt'&&m.p>=0&&m.p<999){const P=NET.pts=NET.pts||new Map(),k=String(m.k||'').slice(0,12)||'c'+NET.pub.indexOf(c);if(!P.has(k)&&P.size>=60)return;c.pk=k;const v=P.get(k)||{q:P.size+1};v.p=Math.max(v.p||0,m.p|0);v.n=limpo(m.n,'Plateia '+v.q);P.set(k,v);const l=[...P.values()].sort((a,b)=>b.p-a.p||a.q-b.q);
+   if(m.t==='pt'&&m.p>=0&&m.p<999){const P=NET.pts=NET.pts||new Map(),k=String(m.k||'').slice(0,12)||'c'+NET.pub.indexOf(c);c.pk=k;if(!P.has(k)&&P.size>=60)return;const v=P.get(k)||{q:P.size+1};v.p=Math.max(v.p||0,m.p|0);v.n=limpo(m.n,'Plateia '+v.q);P.set(k,v);const l=[...P.values()].sort((a,b)=>b.p-a.p||a.q-b.q);
     somaPla();for(const o of NET.pub)if(P.has(o.pk))try{const a=P.get(o.pk);o.send({t:'rk',r:1+l.filter(x=>x.p>a.p).length,n:l.length,q:a.q,p:a.p});}catch(e){}}});});
  const some=()=>{if(!NET)return;const i=NET.pub.indexOf(c);if(i>=0){NET.pub.splice(i,1);quantos();contaV();}};c.on('close',some);c.on('error',some);};
 // placar da plateia: acertos do quiz e o voto em quem vence, com nome, pra todo mundo ver (quem assiste e os dois jogadores)
