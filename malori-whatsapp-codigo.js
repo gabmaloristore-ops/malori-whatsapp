@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         malori TCG · WhatsApp (tudo num script só)
 // @namespace    malori-tcg
-// @version      4.65
+// @version      4.66
 // @description  Todos os scripts do WhatsApp da malori TCG num arquivo só: Núcleo (um por vez, /pausa, /status, /cmd), spoiler + Pix/envio + dados de envio, ajuste Pix/frete, lista de clientes, status na planilha, leilão automático, oferta do dia no grupo (19h), Caça Pokémon.
 // @match        https://web.whatsapp.com/*
 // @grant        GM_xmlhttpRequest
@@ -25,6 +25,7 @@
 // v2.76 (09/12/2026): abrir conversa — se a busca pelo nome inteiro não acha (emoji, "/" no nome, ex.: "🌊 Mar de Cartas/Grifo Geek", "VIT STORE TCG 💎🔥"), busca pelo pedaço de texto do nome e confere pelo título.
 // v2.75 (09/12/2026): atualização sem o Tampermonkey checar — o script instalado vira um carregador (v3.0) que puxa este arquivo (malori-whatsapp-codigo.js) por @require; com "Recursos externos → Intervalo de atualizações: Sempre" no Tampermonkey, a versão nova entra na próxima recarga.
 // v2.74 (09/12/2026): divulgação — no dia da live, a live passa na frente do leilão; VIT, PJ (2 posts/dia) e Biludo (até 5) recebem live E o outro tema no mesmo dia.
+// v4.66 (01/01/2027): o aviso do extra por movimento não espera mais os 25 min depois do último Pokémon (ficava calado mesmo com o grupo animado); só 5 min. O extra continua esperando os 25.
 // v4.65 (01/01/2027): no limite de batalhas do dia contam pessoas diferentes: lutar de novo com a mesma não dá doce e não gasta vaga (pedido dele). Entre duas pessoas, quem derrubou o Pokémon do outro pode trocar antes do próximo entrar, sem saber quem vem. Item do chefão sorteado e explicado na tela.
 // v4.64 (01/01/2027): contra o computador, derrubou o inimigo, a pessoa pode trocar de Pokémon também no Difícil e no teste do chefão (pedido dele).
 // v4.63 (01/01/2027): Novidades na Pokédex, dentro do Jornal (pedido dele), só com o que vale pra todo mundo. Mudança que o grupo percebe: pôr em NOV, em dex/index.html. A versão aparece no rodapé da Pokédex e abre as novidades. O dono entra nos rankings de medalhas e ginásio (pedido dele). O doce do dia também vai pra cópia na planilha, pra análise semanal.
@@ -293,7 +294,7 @@ const __corpo=function(){
 
 const U=typeof unsafeWindow!=='undefined'?unsafeWindow:window;
 if(U.__maloriTudo)return;
-const TUDO=U.__maloriTudo={versao:((U.__maloriCarregador||{}).codigo)||'4.65',partes:{}};
+const TUDO=U.__maloriTudo={versao:((U.__maloriCarregador||{}).codigo)||'4.66',partes:{}};
 const KD_LIGADO=false; // v3.65: jogo /kdpkm desligado a pedido do Gabriel; true traz tudo de volta (jogo, menu, comandos e textos)
 const parte=(nome,fn)=>{try{fn();TUDO.partes[nome]='ok';}catch(e){TUDO.partes[nome]='ERRO: '+e;try{console.error('[malori] parte '+nome+' falhou',e);}catch(x){}}};
 // v2.13: nome que aparece no GRUPO = só o primeiro nome ("Bruna trubby 0770 Ramos" → "Bruna"; "~ João" → "João"; só número → reserva)
@@ -6538,7 +6539,7 @@ quandoPronto(()=>parte('Atualização',()=>{
 const W=U,RAW='https://raw.githubusercontent.com/gabmaloristore-ops/malori-whatsapp/main/malori-whatsapp-codigo.js',K='malori_atualiza';
 // v2.90: a versão "rodando" vem do próprio cabeçalho (@version) que o carregador 4.0 leu; o número fixo abaixo é só reserva.
 // (10/12: a v2.89 subiu o @version mas esqueceu este número → achava que estava velha e recarregava sem parar.)
-let AQUI='4.65';{const cc=(U.__maloriCarregador||{}).codigo;if(cc&&cc!=='?')AQUI=cc;}
+let AQUI='4.66';{const cc=(U.__maloriCarregador||{}).codigo;if(cc&&cc!=='?')AQUI=cc;}
 const sleep=x=>new Promise(r=>setTimeout(r,x));
 const jg=()=>{try{return JSON.parse(localStorage[K]||'{}')}catch(e){return {}}},js=o=>{try{localStorage[K]=JSON.stringify(o)}catch(e){}};
 const num=v=>String(v||'0').split('.').map(x=>parseInt(x)||0),maior=(a,b)=>{const x=num(a),y=num(b);for(let i=0;i<Math.max(x.length,y.length);i++){if((x[i]||0)!==(y[i]||0))return (x[i]||0)>(y[i]||0);}return false;};
@@ -6935,7 +6936,7 @@ const lojaMuda=x=>{const a=loja(),o={...a,...x};o.dia=Math.max(1,Math.min(LJ.MAX
 const temLeilao=()=>{try{const l=W.__leilao;return !!l&&!l.log().cancelado&&l.bloqueiaCaca();}catch(e){return false;}};
 // v4.22: extra por movimento. Cada pessoa vale 1 ponto a cada PASSO min (e no máximo TETO), nos últimos JANELA min; precisa de PESSOAS diferentes. A meta é sorteada, então ninguém sabe quando vem.
 // zero = daqui pra frente é que conta (muda quando sai um extra) · sai = hora sorteada pra aparecer
-const KMV='malori_caca_movimento',MV={JANELA:90,PASSO:2,TETO:10,TCMD:5,PESSOAS:3,DE:12,ATE:20,MAIS:4,ESPERA:6,R:3,AVISA:.7,DIST:25};
+const KMV='malori_caca_movimento',MV={JANELA:90,PASSO:2,TETO:10,TCMD:5,PESSOAS:3,DE:12,ATE:20,MAIS:4,ESPERA:6,R:3,AVISA:.7,AVDIST:5,DIST:25};
 const MOVTXT='🌿 *A grama tá se mexendo...*\n\nO grupo tá animado e tem um Pokémon extra chegando perto! 👀';
 const metaMov=n=>Math.round(MV.DE+Math.random()*(MV.ATE-MV.DE))+n*MV.MAIS;
 const movEst=()=>{const o={zero:0,meta:0,sai:0,...(jget(KMV)||{})},n=(o.hist||[]).length;o.hist=(o.hist||[]).filter(t=>t>=horaDia(0));if(!o.meta||o.hist.length<n){o.meta=metaMov(o.hist.length);o.r=MV.R;jset(KMV,o);}else if(o.r!==MV.R){o.meta=Math.min(o.meta,metaMov(o.hist.length));o.r=MV.R;jset(KMV,o);}return o;};
@@ -6952,8 +6953,10 @@ const movimento=()=>{const o=movEst(),q={};const de=Math.max(o.zero,Date.now()-M
 // só com o automático ligado, longe do anterior e sem atrapalhar o horário já avisado do próximo
 let movUlt=0;
 const movNaHora=()=>{const o=loja(),t=Date.now();if(!o.auto||!o.mov||t-movUlt<15000)return false;movUlt=t;movMsgs();const m=movEst();
- if(m.hist.length>=o.movdia||t-(o.ult||0)<MV.DIST*60000||(o.prox>t&&o.prox-t<(MV.DIST+o.fmax+3)*60000)||t>=o.prox||evDesvia(t)!==t||temLeilao())return false;
- if(!m.sai){const x=movimento();if(x.pts<m.meta||x.gente<MV.PESSOAS){if(o.avisaex&&!m.av&&x.gente>=2&&x.pts>=m.meta*MV.AVISA&&!NU().pausado()){m.av=1;jset(KMV,m);W.__hidetag.mandar(NU().chatPor(LOJA),W.__hidetag.fim(CAB+MOVTXT)).then(()=>ev('avisei que o extra está perto ('+x.pts+' de '+m.meta+')'),e=>ev('aviso do extra não saiu: '+e));}return false;}m.sai=t+Math.random()*MV.ESPERA*60000;jset(KMV,m);ev('grupo animado ('+x.pts+' pontos, '+x.gente+' pessoas): vai aparecer um extra');return false;}
+ if(m.hist.length>=o.movdia||(o.prox>t&&o.prox-t<(MV.DIST+o.fmax+3)*60000)||t>=o.prox||evDesvia(t)!==t||temLeilao())return false;
+ const x=m.sai?null:movimento();if(x&&o.avisaex&&!m.av&&t-(o.ult||0)>=MV.AVDIST*60000&&x.gente>=2&&x.pts>=m.meta*MV.AVISA&&!NU().pausado()){m.av=1;jset(KMV,m);W.__hidetag.mandar(NU().chatPor(LOJA),W.__hidetag.fim(CAB+MOVTXT)).then(()=>ev('avisei que o extra está perto ('+x.pts+' de '+m.meta+')'),e=>ev('aviso do extra não saiu: '+e));}
+ if(t-(o.ult||0)<MV.DIST*60000)return false; // o extra, sim, espera o anterior
+ if(x){if(x.pts<m.meta||x.gente<MV.PESSOAS)return false;m.sai=t+Math.random()*MV.ESPERA*60000;jset(KMV,m);ev('grupo animado ('+x.pts+' pontos, '+x.gente+' pessoas): vai aparecer um extra');return false;}
  if(t<m.sai)return false;if(t-m.sai>LJ.ATRASO*60000){m.sai=0;jset(KMV,m);return false;}return true;};
 const movFecha=saiu=>{const m=movEst();m.sai=saiu?0:Date.now()+CFG.ADIA_MIN*60000;if(saiu){m.av=0;m.hist.push(Date.now());m.zero=Date.now();m.meta=metaMov(m.hist.length);}jset(KMV,m);};
 // está na hora? (PC desligado ou pausa na hora: sorteia outro horário em vez de soltar atrasado)
