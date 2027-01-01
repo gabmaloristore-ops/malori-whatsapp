@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
 <meta name="robots" content="noindex">
-<meta name="versao" content="4.38">
+<meta name="versao" content="4.39">
 <title>Pokédex do grupo</title>
 <meta name="theme-color" content="#1c3557">
 <meta name="mobile-web-app-capable" content="yes">
@@ -80,6 +80,7 @@ dialog{border:0;padding:0;margin:auto;width:min(94vw,460px);max-height:92vh;back
 #ap button{min-height:48px;padding:0 12px;background:none;color:inherit;text-align:left}#ap #apx{text-align:center;padding:0;background:#0003}
 #rod button{display:block;margin:6px auto 0;min-height:44px;padding:0 14px;background:none;text-decoration:underline}
 .pas{margin:0 0 12px;padding-left:26px}.pas li{margin:0 0 9px}
+#ev{margin-top:9px;padding:10px;border-radius:9px;background:#fff8dc;text-align:center}#ev p{margin:0 0 7px}#pr canvas{display:block;width:min(62vw,250px);margin:0 auto 8px;image-rendering:pixelated}#pr .seg{height:12px;border-radius:6px;background:#d8d2b4;overflow:hidden;margin:0 0 10px}#pr .seg i{display:block;height:100%;width:100%;background:#2c7c4c}#pr .seg.pouco i{background:#c8433c}#pr p{text-align:center}#pr form .b{margin-top:8px}
 #lk{margin-top:9px;padding:10px;border-radius:9px;background:#fff8dc}#lk p{margin:0 0 7px}
 #cm{margin-top:8px}#cm p{margin:0 0 8px}#cm .cs{margin:8px 0 0}.cms{display:grid;grid-template-columns:repeat(auto-fit,minmax(68px,1fr));gap:6px}.cms>*{display:grid;justify-items:center;padding:4px 2px 7px;border-radius:9px;background:#fff;box-shadow:inset 0 0 0 2px #d9d1b0;color:inherit;font-size:19px;line-height:1;text-decoration:none;text-align:center}.cms img{image-rendering:pixelated;width:68px;height:68px}
 #gi{margin-top:8px}#gi p{margin:0}#gi .b{margin-top:8px}#dd{margin-top:8px}#dd p{margin:0}#dd .dz{display:flex;gap:5px;margin:8px 0}#dd .dz i{flex:1;height:10px;border-radius:3px;background:#0002}#dd .dz i.on{background:#f0a92e}#dd .dz i:last-child{flex:1.8;border:2px solid #f0a92e;box-sizing:border-box}
@@ -92,6 +93,7 @@ dialog{border:0;padding:0;margin:auto;width:min(94vw,460px);max-height:92vh;back
  <button id="me" class="cx" hidden></button>
  <div id="mn_" class="cx" role="status" hidden></div>
  <div id="abas" role="tablist" hidden><button role="tab" data-a="dex">Pokédex</button><button role="tab" data-a="com">Com você</button><button role="tab" data-a="loja">Loja</button><button role="tab" data-a="rank">Treinadores</button></div>
+ <div id="ev" class="cx" hidden></div>
  <div id="tq" hidden></div>
  <div id="cm" class="cx" hidden></div>
  <div id="dd" class="cx" hidden></div>
@@ -105,6 +107,7 @@ dialog{border:0;padding:0;margin:auto;width:min(94vw,460px);max-height:92vh;back
 </div>
 <button id="vt" aria-label="Voltar pro topo" hidden><svg width="26" height="26" viewBox="0 0 13 13" shape-rendering="crispEdges" fill="currentColor" aria-hidden="true"><path d="M6 1h1v1h1v1h1v1h1v1h1v1h1v1H8v5H5V7H1V6h1V5h1V4h1V3h1V2h1z"/></svg></button>
 <dialog id="fi" aria-labelledby="fn"></dialog>
+<dialog id="pr" aria-labelledby="prt"></dialog>
 <dialog id="ai" aria-labelledby="an"></dialog>
 <script src="dados.js"></script>
 <script>for(const e of ['gesturestart','gesturechange'])document.addEventListener(e,x=>x.preventDefault(),{passive:false});document.addEventListener('touchmove',e=>{if(e.touches.length>1&&e.cancelable)e.preventDefault();},{passive:false}); // o iPhone ignora o user-scalable
@@ -141,7 +144,7 @@ const diario=()=>{const b=$('dd'),j=D?.p?.[eu],c=D?.dc;b.hidden=!j||!c||!!ver;if
 let GM='';const gin=()=>{const b=$('gi'),j=D?.p?.[eu],g=D?.gn;b.hidden=!j||!g||!!ver;if(b.hidden)return;const h=hoje(),[d,nv]=j.gi||[0,1],ja=d>=h,q=new Set((j.m||[]).map(x=>x[0])).size;
  b.innerHTML=`<p>🏟️ Ginásio de hoje: ${seg(g[1][h%8])}, nível ${nv}</p>${q<3?`<p class="leg" style="margin:0">Precisa de 3 Pokémon diferentes. Você tem ${q}.</p>`:mem('dex_k_'+eu)?`<button class="b gin${ja?' c':''}">${ja?'Lutar de novo':'Enfrentar o líder'}</button><p class="leg" style="margin-top:6px">${ja?'Você já venceu o de hoje ✔ Amanhã tem outro.':`Vencendo, você ganha ${pl(g[0],'doce','doces')} e sobe de nível.`}</p>`:libera}<p class="gs" role="status" ${GM?'':'hidden'}>${seg(GM)}</p>`;
  const x=b.querySelector('.gin');if(x)x.onclick=()=>{GM='';pede({a:'gin',n:0});};if(PED)mostraPed();};
-const abreCif=async(k,r,t)=>{let z='';for(let j=0;j<t.length;j+=64){const h=await assina(k,'gin|'+r+'|'+j/64);z+=t.slice(j,j+64).match(/../g).map((c,q)=>String.fromCharCode(parseInt(c,16)^parseInt(h.slice(q*2,q*2+2),16))).join('');}return z;};
+const abreCif=async(k,r,t,rot='gin')=>{let z='';for(let j=0;j<t.length;j+=64){const h=await assina(k,rot+'|'+r+'|'+j/64);z+=t.slice(j,j+64).match(/../g).map((c,q)=>String.fromCharCode(parseInt(c,16)^parseInt(h.slice(q*2,q*2+2),16))).join('');}return z;};
 // Pokémon de começo: D.cm = [os que qualquer um escolhe, iniciais de Kanto]; j.co = 1 já escolheu, 2 já tem o inicial. O inicial é pra quem abre pelo ícone na tela do celular
 let CM='';const IOS=/iPhone|iPad|iPod/.test(navigator.userAgent)||/Macintosh/.test(navigator.userAgent)&&navigator.maxTouchPoints>1,CEL=IOS||/Android/.test(navigator.userAgent),noApp=()=>navigator.standalone===true||matchMedia('(display-mode: standalone)').matches;
 const comeco=()=>{const b=$('cm'),c=D?.cm,i=eu||mem('dex_eu')||'',ch=i&&mem('dex_k_'+i),j=D?.p?.[i],co=j?.co||0,L=c?.[0]?.length&&!(co&1),K=!L&&c?.[1]?.length&&!(co&2)&&(j||ch),pk=(l,a)=>`<div class="cms">${l.map(n=>P.get(n)).map(p=>a==='zap'?`<a href="https://wa.me/5511952977978?text=${encodeURIComponent('/comecar '+p.nome.toLowerCase())}" target="_blank" rel="noopener"><img src="${img(p.n)}" alt="">${p.nome}</a>`:`<button class="cmb" data-a="${a}" data-n="${p.n}"><img src="${img(p.n)}" alt="">${p.nome}</button>`).join('')}</div>`;b.hidden=!!ver||!L&&!K&&!CM;if(b.hidden){b.innerHTML='';return;}
@@ -160,7 +163,7 @@ const medalhas=j=>{const L=lisM(j),g=L.filter(x=>x.v<0),b=$('med');b.hidden=!L.l
  // medalha nova desde a última visita, só na própria Pokédex
  const n=$('mn_');if(ver||!j.md){n.hidden=true;return;}const k='dex_md_'+eu,nm=g.map(x=>x.i),an=mem(k),ja=an?an.split(',').map(Number):[],nv=g.filter(x=>!ja.includes(x.i));if(nv.length){MN=`Medalha nova: ${nv.map(x=>x.m[0]).join(', ')}! ${pl(nv.reduce((s,x)=>s+x.m[2],0),'doce já é seu','doces já são seus')}.`;MI=eu;mem(k,nm.join(',')||'-1');}n.hidden=!MN||MI!==eu;n.textContent='🏅 '+MN;};
 let MN='',MI='';
-const topo=()=>{if(D?.e)D.e.forEach((x,i)=>{CUSTO[i]=x;});const j=D&&cur();faixaT();trocasT();comeco();diario();gin();if(!j){$('topo').innerHTML='<h1>Pokédex do grupo</h1>';$('med').hidden=$('me').hidden=$('mn_').hidden=$('abas').hidden=true;return;}
+const topo=()=>{if(D?.e)D.e.forEach((x,i)=>{CUSTO[i]=x;});const j=D&&cur();faixaT();trocasT();comeco();diario();gin();premio();if(!j){$('topo').innerHTML='<h1>Pokédex do grupo</h1>';$('med').hidden=$('me').hidden=$('mn_').hidden=$('abas').hidden=true;return;}
  const v=visto(j),t=lib().length,pos=(D.r||[]).findIndex(r=>r[0]===(ver||eu)),nv=[...v].length;
  $('topo').innerHTML=`<h1>${seg(j.n)}</h1><button class="tr">${minha()?'Trocar de treinador':'Voltar pra minha Pokédex'}</button><div class="nu"><div><b>${nv}</b><small>espécies</small></div><div><b>${(j.m||[]).length}</b><small>com ${minha()?'você':'a pessoa'}</small></div><div><b>${j.c||0}</b><small>doces</small></div><div><b>${pos>=0?pos+1+'º':'-'}</b><small>na semana</small></div></div><div class="bar" role="img" aria-label="${nv} de ${t} espécies"><i style="width:${Math.min(100,nv/t*100)}%"></i></div>`;
  $('topo').querySelector('.tr').onclick=()=>{if(minha()){eu='';ver='';mem('dex_eu','');history.replaceState(null,'',location.pathname);}else ver='';tudo();};
@@ -231,6 +234,26 @@ const pede=async q=>{if(PED&&!PED.fim)return;const id=eu,r=[...crypto.getRandomV
   if(m.gin){PED=null;GM=o[0]?'':o[1];tudo();rod();if(o[0]){GM='Abrindo…';gin();const u=await abreCif(mem('dex_k_'+id),r,o[1]);GM='';location.href='../batalha/?'+Date.now().toString(36)+'#'+u;}return;}
   m.tx=o[0]?o[1].split('\n')[0]:o[1];m.fim=true;const lj=['item','ovo','choca','tor','pk'].includes(q.a);if(q.a==='tor')TT=null;if(q.a==='dia'){DM=m.tx;PED=null;}if(m.com){CM=m.tx;PED=null;if(D.p[id]){eu=id;mem('dex_eu',id);}}if(lj){LM=m.tx;PED=null;}tudo();rod();if(m.com){CM='';if(o[0]&&!$('fi').open){ficha(o[0]);$('fi').querySelector('.pal').classList.add('ovn');}return;}if(lj){if((aba==='loja'||aba==='tor')&&!ver)scrollTo({top:0,behavior:'smooth'});if((q.a==='choca'||q.a==='pk')&&o[0]&&!$('fi').open){ficha(o[0]);$('fi').querySelector('.pal').classList.add('ovn');}return;}if(q.a==='troca'&&$('fi').open){PED=m;ficha(q.v);mostraPed();PED=null;return;}if(q.a==='sim'||q.a==='nao'){const e=$('tq');e.hidden=false;e.insertAdjacentHTML('beforeend',`<p class="cx" role="status">${seg(m.tx)}</p>`);PED=null;return;}if($('fi').open){ficha(o[0]||q.n);if(o[0]&&(q.a==='evo'||q.a==='risco'))$('fi').querySelector('.pal').classList.add('nov');}PED=null;return;}
  if(PED===m)PED=null;};
+// v4.39: prêmio do evento. j.ev = [1 liberado, 2 aberto, 3 capturou (nº), 4 fugiu ; 1 = lendário]. A silhueta vem cifrada e a resposta certa nunca vem: quem confere é o script
+const premio=()=>{const b=$('ev'),j=D?.p?.[eu],e=j?.ev;b.hidden=!e||!!ver;if(b.hidden)return;const q=e[1]?'lendário':'raro',ch=mem('dex_k_'+eu);
+ b.innerHTML=e[0]===3?`<p style="margin:0">🎁 Prêmio do evento: ${P.get(e[2])?.nome||''} é seu ✔</p>`:e[0]===4?'<p style="margin:0">🎁 O Pokémon do evento fugiu desta vez.</p>':`<p>🎁 O seu ${q} do evento está te esperando!</p>${ch?`<button class="b">${e[0]===2?'Voltar pro meu prêmio':'Abrir meu prêmio'}</button>`:libera}`;const a=ch&&b.querySelector('button');if(a)a.onclick=()=>prAbre(q,e[0]===2);};
+const prManda=async(a,tx)=>{const r=[...crypto.getRandomValues(new Uint8Array(12))].map(x=>x.toString(16).padStart(2,'0')).join(''),x={i:eu,a,n:0,v:'',x:tx||'',t:Date.now(),r};x.h=await assina(mem('dex_k_'+eu),[x.i,x.a,x.n,x.v,x.x,x.t,x.r].join('|'));const z=await fetch(ACAO+'.json',{method:'POST',body:JSON.stringify(JSON.stringify(x))});if(!z.ok)throw z.status;return r;};
+// espera a resposta do pedido r por até s segundos
+const prEspera=async(r,s)=>{const f=Date.now()+s*1000;let u=0;while(Date.now()<f&&$('pr').open){try{const t=await pega(FB+'/t.json');if(t>u){u=t;const y=await pega(FB+'.json');D={...JSON.parse(y.d),t:y.t};if(D.o?.[r])return D.o[r];}}catch(e){}await new Promise(z=>setTimeout(z,1000));}return null;};
+const prAbre=(q,ja)=>{const d=$('pr'),poe=h=>{d.innerHTML=`<div class="fx"><h2 id="prt">O seu ${q} do evento</h2>${h}</div>`;},sai=(tx,n)=>{poe(`${n?`<div class="pal ovn"><figure><img src="${img(n)}" alt=""></figure></div>`:''}<p role="status">${seg(tx)}</p><button class="b">Fechar</button>`);d.querySelector('button').onclick=()=>d.close();};
+ d.onclose=()=>{tudo();rod();};
+ const vai=async()=>{poe('<p role="status">Ele está chegando… Deixa esta tela aberta.</p>');let r,o;try{r=await prManda('pre');o=await prEspera(r,90);}catch(e){return sai('Não consegui mandar. Confere a internet e tenta de novo.');}if(!d.open)return;
+  if(!o)return sai('Está demorando. O computador da loja pode estar desligado. Tenta de novo daqui a pouco.');if(!o[0])return sai(o[1]);
+  const t=await abreCif(mem('dex_k_'+eu),r,o[1],'pre'),[,ms,sh,s]=t.match(/^(\d+)\|(\d)\|([^]*)$/),fim=Date.now()+ +ms;
+  poe(`<canvas width="96" height="96" role="img" aria-label="Silhueta do Pokémon"></canvas>${sh==='1'?'<p>✨ Ele está brilhando! ✨</p>':''}<div class="seg"><i></i></div><p class="leg" id="prs" aria-live="off"></p><form><input class="sel" id="prn" aria-label="Nome do Pokémon" placeholder="Quem é esse Pokémon?" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" maxlength="30"><button class="b">Capturar</button></form><p id="prr" role="status" style="margin:8px 0 0"></p>`);
+  const g=d.querySelector('canvas').getContext('2d'),im=g.createImageData(96,96);for(let i=0;i<9216;i++)if(s.charCodeAt(i>>3)&(128>>(i&7))){im.data[i*4]=20;im.data[i*4+1]=32;im.data[i*4+2]=51;im.data[i*4+3]=255;}g.putImageData(im,0,0);
+  let acabou=false,pend=0;const diz=x=>{const e=$('prr');if(e)e.textContent=x;};const fecha=()=>{if(!acabou&&Date.now()>=fim&&!pend){acabou=true;sai('O tempo acabou e ele fugiu. Valeu por jogar!');}};
+  const re=setInterval(()=>{if(!d.open||acabou)return clearInterval(re);const f=Math.max(0,fim-Date.now()),e=d.querySelector('.seg');if(!e)return;e.firstChild.style.width=f/300+'%';e.classList.toggle('pouco',f<10000);$('prs').textContent=f?`${Math.ceil(f/1000)} segundos`:'Tempo!';if(!f){$('prn').disabled=true;d.querySelector('form button').disabled=true;if(pend)diz('Conferindo o seu palpite…');fecha();}},200);
+  d.querySelector('form').onsubmit=async e=>{e.preventDefault();const x=$('prn').value.trim();if(!x||Date.now()>=fim||acabou)return;$('prn').value='';$('prn').focus();pend++;diz(`Mandei “${x}”. Conferindo…`);let o=null;try{o=await prEspera(await prManda('chuta',x),100);}catch(z){o=[0,'Não consegui mandar. Tenta de novo!'];}pend--;if(acabou||!d.open)return;
+   if(o&&o[0]){acabou=true;return sai('🎉 '+o[1],o[0]);}if(!o){acabou=true;return sai('Ainda não recebi a resposta. Se você acertou, ele aparece na sua Pokédex assim que o computador da loja responder.');}diz(`${x}: ${o[1]}`);if(Date.now()>=fim)fecha();};
+  $('prn').focus();};
+ if(ja){poe('');d.showModal();return vai();}
+ poe(`<p>Um Pokémon ${q} vai aparecer escondido. Você tem <b>30 segundos</b> pra escrever o nome dele.</p><p>Pode tentar mais de um nome, mas ele aparece uma vez só. O tempo corre mesmo se você fechar.</p><button class="b">Pode aparecer!</button><button class="b c">Agora não</button>`);const [a,b]=d.querySelectorAll('button');a.onclick=vai;b.onclick=()=>d.close();d.showModal();};
 const familia=p=>{let r=p;while(r.de)r=P.get(r.de);const l=[];let n=[r];while(n.length){l.push(n);n=n.flatMap(x=>x.ev.map(e=>P.get(e)));}return l;};
 const ficha=n=>{const p=P.get(n),j=cur(),c=conta(j),e=c.get(n),v=visto(j).has(n),m=eu&&D.p[eu],mc=m&&conta(m),me=mc?.get(n),fi=$('fi');
  const donos=Object.entries(D.p).filter(([id,x])=>id!==eu&&(x.m||[]).some(z=>z[0]===n)).map(([id,x])=>[id,x.n,x.m.filter(z=>z[0]===n).length]).sort((a,b)=>b[2]-a[2]);
