@@ -72,6 +72,8 @@ dialog{border:0;padding:0;margin:auto;width:min(94vw,460px);max-height:92vh;back
 #rod{padding:8px 4px 2px;font-size:17px;color:#33455f;text-align:center}
 @media(max-width:400px){.nu b{font-size:24px}.gr{grid-template-columns:repeat(4,1fr)}}
 @media(prefers-reduced-motion:no-preference){dialog[open]{animation:s .16s ease-out}@keyframes s{from{transform:translateY(14px);opacity:0}}}
+/* voltar pro topo */
+#vt{position:fixed;right:max(14px,calc(50vw - 366px));bottom:calc(14px + env(safe-area-inset-bottom));z-index:4;width:54px;height:54px;padding:0;border-radius:50%;background:#1c3557;color:#ffd95c;box-shadow:0 0 0 3px #ffd95c,0 4px 12px #0007}#vt svg{display:block;margin:auto}
 /* instalar como app */
 #ap{display:grid;grid-template-columns:1fr 48px;margin-top:8px;border-radius:9px;overflow:hidden;background:#24405f;color:#fff}
 #ap button{min-height:48px;padding:0 12px;background:none;color:inherit;text-align:left}#ap #apx{text-align:center;padding:0;background:#0003}
@@ -100,6 +102,7 @@ dialog{border:0;padding:0;margin:auto;width:min(94vw,460px);max-height:92vh;back
  <div class="tela" style="margin-top:9px"><div id="pn"></div></div>
  <div id="rod"><span id="rot" role="status"></span><button id="apr" hidden>Instalar como app</button></div>
 </div>
+<button id="vt" aria-label="Voltar pro topo" hidden><svg width="26" height="26" viewBox="0 0 13 13" shape-rendering="crispEdges" fill="currentColor" aria-hidden="true"><path d="M6 1h1v1h1v1h1v1h1v1h1v1h1v1H8v5H5V7H1V6h1V5h1V4h1V3h1V2h1z"/></svg></button>
 <dialog id="fi" aria-labelledby="fn"></dialog>
 <dialog id="ai" aria-labelledby="an"></dialog>
 <script src="dados.js"></script>
@@ -250,6 +253,7 @@ const rod=()=>{if(!D?.t)return;const m=Math.round((Date.now()-D.t)/60000);$('rot
 let SEM=false; // SEM = mostrando a última Pokédex guardada
 const pega=async u=>{let r;try{r=await fetch(u,{cache:'no-store'});}catch(e){SEM=true;throw e;}SEM=!!r.headers.get('x-guardado');if(!r.ok)throw r.status;return r.json();};
 const abre=async()=>{try{const x=await pega(FB+'.json');if(!x||!x.d){if(!D)pn.innerHTML='<p class="vz">A Pokédex abre em breve. Volta daqui a pouco!</p>';return;}D={...JSON.parse(x.d),t:x.t};D.p=D.p||{};{const s=mem('dex_eu');if(eu&&s&&s!==eu&&D.p[s]){if(!ver)ver=eu;eu=s;}else if(!eu)eu=s||'';else if(D.p[eu])mem('dex_eu',eu);}const ed=document.activeElement?.matches?.('#pn input');if(!ed&&!$('fi').open)tudo();rod();}catch(e){if(!D){pn.innerHTML='<p class="vz">Não consegui carregar. Confere a internet e tenta de novo.</p><button class="b" id="dn">Tentar de novo</button>';$('dn').onclick=abre;}}};
+{const v=$('vt');addEventListener('scroll',()=>{v.hidden=scrollY<innerHeight*1.2;},{passive:true});v.onclick=()=>scrollTo({top:0,behavior:matchMedia('(prefers-reduced-motion:reduce)').matches?'auto':'smooth'});}
 topo();pn.innerHTML='<p class="vz">Abrindo a Pokédex…</p>';abre();
 const olha=async()=>{rod();if(document.hidden||!D)return;try{if(await pega(FB+'/t.json')>D.t)abre();}catch(e){}rod();};
 setInterval(olha,60000);document.addEventListener('visibilitychange',olha);addEventListener('online',()=>D?olha():abre());addEventListener('offline',()=>{SEM=true;rod();});
