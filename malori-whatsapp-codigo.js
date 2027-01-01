@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         malori TCG · WhatsApp (tudo num script só)
 // @namespace    malori-tcg
-// @version      4.73
+// @version      4.74
 // @description  Todos os scripts do WhatsApp da malori TCG num arquivo só: Núcleo (um por vez, /pausa, /status, /cmd), spoiler + Pix/envio + dados de envio, ajuste Pix/frete, lista de clientes, status na planilha, leilão automático, oferta do dia no grupo (19h), Caça Pokémon.
 // @match        https://web.whatsapp.com/*
 // @grant        GM_xmlhttpRequest
@@ -25,6 +25,7 @@
 // v2.76 (09/12/2026): abrir conversa — se a busca pelo nome inteiro não acha (emoji, "/" no nome, ex.: "🌊 Mar de Cartas/Grifo Geek", "VIT STORE TCG 💎🔥"), busca pelo pedaço de texto do nome e confere pelo título.
 // v2.75 (09/12/2026): atualização sem o Tampermonkey checar — o script instalado vira um carregador (v3.0) que puxa este arquivo (malori-whatsapp-codigo.js) por @require; com "Recursos externos → Intervalo de atualizações: Sempre" no Tampermonkey, a versão nova entra na próxima recarga.
 // v2.74 (09/12/2026): divulgação — no dia da live, a live passa na frente do leilão; VIT, PJ (2 posts/dia) e Biludo (até 5) recebem live E o outro tema no mesmo dia.
+// v4.74 (01/01/2027): comandos de brincadeira (pedido do dono), só pra ele, pros adms do MALORI TCG e pra quem ele liberou com /adm: /ping (pingue-pongue com placar), /bola, /booster, /vicio, /ataque, /culpa, /desculpa, /cafe. /zoeira mostra a lista. Chave no menu e /pausa zoeira.
 // v4.73 (01/01/2027): JOGADORES NA POKÉDEX DO DONO (pedido dele): botão Jogadores em Treinadores, com quem veio por indicação e de quem, e o mesmo ao abrir a Pokédex de alguém. Só no aparelho dele, cifrado com a chave dele.
 // v4.72 (01/01/2027): lendário é um só: se mais de um acerta junto, sorteio com mais chance pra quem acertou antes (pedido dele). Troca de Pokémon iguais na Pokédex, escolhendo qual dos seus vai (shiny, apelido, conjunto de golpes). Capturas no quadro de doces de hoje em doces. Lembrete da graminha: quem responde "parar" não recebe mais, e às 20h o dono sabe quem está há 3 dias sem jogar. O grupo também fica sabendo quem ficou em 1º na plateia, logo depois do resultado da batalha (pedido dele). Página da batalha: a plateia vota uma vez em quem vence, até cair o 1º Pokémon, e acertar dobra os pontos (antes era um palpite por turno, que quase sempre aparecia travado).
 // v4.71 (01/01/2027): INDICAÇÃO (ideia do dono): convite por link (/convite CÓDIGO no privado da loja), prêmio em 3 etapas pros dois, 7 dias jogados dentro de 10, raro à escolha entre 3 depois que o dono libera (/indicacao), no máximo 2 raros por mês, medalha Recrutador. Chave no menu. E /evento no grupo mostra as metas do evento (pedido dele).
@@ -301,7 +302,7 @@ const __corpo=function(){
 
 const U=typeof unsafeWindow!=='undefined'?unsafeWindow:window;
 if(U.__maloriTudo)return;
-const TUDO=U.__maloriTudo={versao:((U.__maloriCarregador||{}).codigo)||'4.73',partes:{}};
+const TUDO=U.__maloriTudo={versao:((U.__maloriCarregador||{}).codigo)||'4.74',partes:{}};
 const KD_LIGADO=false; // v3.65: jogo /kdpkm desligado a pedido do Gabriel; true traz tudo de volta (jogo, menu, comandos e textos)
 const parte=(nome,fn)=>{try{fn();TUDO.partes[nome]='ok';}catch(e){TUDO.partes[nome]='ERRO: '+e;try{console.error('[malori] parte '+nome+' falhou',e);}catch(x){}}};
 // v2.13: nome que aparece no GRUPO = só o primeiro nome ("Bruna trubby 0770 Ramos" → "Bruna"; "~ João" → "João"; só número → reserva)
@@ -486,7 +487,7 @@ const ms=W.__ms=W.__ms||{};
 ms.__nucleo=true;
 const PRIO={nucleo:0,leilao:1,spoiler:2,pix:3,kdpkm:4,caca:4};
 const MAXMIN={nucleo:15,leilao:90,spoiler:10,pix:5,kdpkm:8,caca:12};
-const NOME={nucleo:'núcleo',leilao:'leilão',sorteio:'sorteio automático do leilão',spoiler:'spoiler',pix:'Pix/envio',kdpkm:'jogo /kdpkm',liga:'/liga nos grupos',caca:'Caça Pokémon',divulga:'divulgação nos parceiros',oferta:'ofertas do grupo',boasvindas:'boas-vindas',avaliacao:'pedido de avaliação',avisos:'avisos da apostila (Krav Maga)',guarda:'avisos de moderação do grupo',lembrete:'lembretes do grupo',atualiza:'aviso de atualização'};
+const NOME={nucleo:'núcleo',leilao:'leilão',sorteio:'sorteio automático do leilão',spoiler:'spoiler',pix:'Pix/envio',kdpkm:'jogo /kdpkm',liga:'/liga nos grupos',caca:'Caça Pokémon',divulga:'divulgação nos parceiros',oferta:'ofertas do grupo',boasvindas:'boas-vindas',avaliacao:'pedido de avaliação',avisos:'avisos da apostila (Krav Maga)',guarda:'avisos de moderação do grupo',lembrete:'lembretes do grupo',zoeira:'comandos de brincadeira',atualiza:'aviso de atualização'};
 const DESEJO_MS=45000; // quem pediu a tela e não conseguiu fica na fila por 45 s (renova a cada tentativa)
 const agora=()=>Date.now();
 const sleep=x=>new Promise(r=>setTimeout(r,x));
@@ -509,8 +510,8 @@ const naFrente=(dono,prio)=>{const t=agora();for(const d of Object.keys(N.desejo
 N.pausa=()=>{const p=jget('malori_nucleo_pausa',null);if(p&&p.ate>agora())return p;if(p)localStorage.removeItem('malori_nucleo_pausa');return null;};
 N.pausado=()=>!!N.pausa()||!!(W.__menu&&W.__menu.segura&&W.__menu.segura()); // v3.50: menu aberto também segura
 // v1.2: pausa por parte. {dono:{desde,ate(null = até /volta),via}}
-const ALIAS={lembrete:'lembrete',lembretes:'lembrete',guarda:'guarda',moderacao:'guarda',alerta:'guarda',lacrado:'guarda',lacrados:'guarda',avaliacao:'avaliacao',avaliacoes:'avaliacao',avaliar:'avaliacao',avisos:'avisos',apostila:'avisos',krav:'avisos',kravmaga:'avisos',boasvindas:'boasvindas',liga:'liga',leilao:'leilao',leiloes:'leilao',divulga:'divulga',divulgacao:'divulga',parceiros:'divulga',oferta:'oferta',ofertas:'oferta',spoiler:'spoiler',pix:'pix',envio:'pix',auto:'sorteio',sorteio:'sorteio',sorteioauto:'sorteio',leilaoauto:'sorteio',automatico:'sorteio',caca:'caca',cacapokemon:'caca',kdpkm:'kdpkm',jogo:'kdpkm',quemeessepokemon:'kdpkm'};
-N.PARTES=['leilao','sorteio','divulga','oferta','spoiler','pix','caca','kdpkm','liga','boasvindas','avaliacao','avisos','guarda','lembrete'].filter(d=>d!=='kdpkm'||KD_LIGADO);
+const ALIAS={zoeira:'zoeira',zoeiras:'zoeira',brincadeira:'zoeira',ping:'zoeira',lembrete:'lembrete',lembretes:'lembrete',guarda:'guarda',moderacao:'guarda',alerta:'guarda',lacrado:'guarda',lacrados:'guarda',avaliacao:'avaliacao',avaliacoes:'avaliacao',avaliar:'avaliacao',avisos:'avisos',apostila:'avisos',krav:'avisos',kravmaga:'avisos',boasvindas:'boasvindas',liga:'liga',leilao:'leilao',leiloes:'leilao',divulga:'divulga',divulgacao:'divulga',parceiros:'divulga',oferta:'oferta',ofertas:'oferta',spoiler:'spoiler',pix:'pix',envio:'pix',auto:'sorteio',sorteio:'sorteio',sorteioauto:'sorteio',leilaoauto:'sorteio',automatico:'sorteio',caca:'caca',cacapokemon:'caca',kdpkm:'kdpkm',jogo:'kdpkm',quemeessepokemon:'kdpkm'};
+N.PARTES=['leilao','sorteio','divulga','oferta','spoiler','pix','caca','kdpkm','liga','boasvindas','avaliacao','avisos','guarda','lembrete','zoeira'].filter(d=>d!=='kdpkm'||KD_LIGADO);
 N.parteDe=t=>{const d=ALIAS[String(t||'').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g,'').replace(/[^a-z]/g,'')];return N.PARTES.includes(d)?d:null;};
 N.pausas=()=>{const p=jget('malori_nucleo_pausas',{}),o={};let mudou=false;for(const d in p){if(p[d]&&(d!=='kdpkm'||KD_LIGADO)&&(p[d].ate==null||p[d].ate>agora()))o[d]=p[d];else mudou=true;}if(mudou)jset('malori_nucleo_pausas',o);return o;};
 N.parado=d=>!!N.pausas()[d];
@@ -693,6 +694,7 @@ N.scripts=()=>{const st=jget('malori_status',null),cz=jget('malori_clientes_zap'
   ['Boas-vindas',W.__boasvindas?(()=>{try{const o=W.__boasvindas.estado(),u=o.ult;return 'ativa'+(u&&u.ts?' · última: '+hora(u.ts)+(u.nomes&&u.nomes.length?' ('+u.nomes.join(', ')+')':''):'')+(o.fila&&o.fila.length?' · na fila: '+o.fila.length:'');}catch(e){return 'ativa';}})():null],
   ['Guarda do grupo',W.__guarda?'v'+W.__guarda.v+(W.__guarda.erro?' ⚠️ '+W.__guarda.erro:W.__guarda.ultimo?' · conferiu às '+hm(W.__guarda.ultimo):''):null],
   ['Lembretes do grupo',W.__lembrete?'v'+W.__lembrete.v+W.__lembrete.resumo():null],
+  ['Zoeira',W.__zoeira?'v'+W.__zoeira.v+' · usada '+W.__zoeira.usos+'x'+(W.__zoeira.erro?' ⚠️ '+W.__zoeira.erro:''):null],
   ['Leilão no grupo 3x/dia',W.__leilao3x?'v'+W.__leilao3x.v+(W.__leilao3x.promo()?' · divulgando leilão':' · sem leilão pra divulgar'):null],
   ['Atualização',W.__atualiza?'v'+W.__atualiza.v+(W.__atualiza.ultima&&W.__atualiza.ultima.v!==W.__atualiza.v?' · GitHub tem v'+W.__atualiza.ultima.v:''):null],
   ['Caça Pokémon',W.__caca?'v'+W.__caca.v:null],
@@ -719,7 +721,7 @@ N.textoCmds=()=>['🤖 *Comandos dos scripts*','',
  '• /status · como estão os scripts',
  '• /pausa · /pausa 30min · /pausa 2h · pausa tudo (padrão 1 h)',
  '• /pausa caca · /pausa leilao 2h · para só uma parte (sem tempo = até /volta dela)',
- '   partes: leilao, sorteio (só o leilão automático: não sorteia leilão novo), divulga, oferta, spoiler, pix, caca, '+(KD_LIGADO?'kdpkm, ':'')+'liga, boasvindas, avaliacao, avisos (Krav Maga), guarda (moderação do grupo), lembrete (site e Pokédex no grupo)',
+ '   partes: leilao, sorteio (só o leilão automático: não sorteia leilão novo), divulga, oferta, spoiler, pix, caca, '+(KD_LIGADO?'kdpkm, ':'')+'liga, boasvindas, avaliacao, avisos (Krav Maga), guarda (moderação do grupo), lembrete (site e Pokédex no grupo), zoeira (brincadeiras)',
  '   no PC dá pra clicar: botão 🎴 na tela do WhatsApp Web',
  '• /volta caca · religa só essa parte',
  '• /volta · religa tudo',
@@ -787,6 +789,7 @@ N.textoCmds=()=>['🤖 *Comandos dos scripts*','',
  '• /banidos · quem saiu por /rocket ou /jenny fora, com o motivo (também na aba Banidos) · /desban 1234 · libera a pessoa (nome ou final)',
  '• /ban 11 91234-5678 motivo · bane quem nunca entrou (ou responde aqui um cartão de contato com /ban motivo); se pedir pra entrar, eu recuso sozinho e te aviso',
  '   /motivo 1234 texto · anota por que saiu (ou responde a mensagem do /rocket aqui no seu chat)',
+ '• /zoeira · os comandos de brincadeira: /ping, /bola, /booster, /vicio, /ataque, /culpa, /desculpa, /cafe (aqui ou no MALORI TCG; só você, os adms do grupo e quem você liberou com /adm)',
  '• /boasvindas Victor · manda as boas-vindas já (vários: /boasvindas Victor, Ana)','',
  '🔥 *Oferta do dia no grupo* (19h com @todos, da aba Oferta do dia · em dia de leilão: leilão ~12h, ~17h com @todos, ~21h)',
  '• /oferta · prévia da próxima',
@@ -5966,6 +5969,12 @@ G.multar=async(g,out,erros,cit)=>{let apg=0;const n=U.__nucleo,foi=[],perm=await
 // quem ele respondeu ou marcou na mensagem do /rocket dentro do grupo
 const alvoMsg=(g,m)=>{let w=m.quotedParticipant;if(m.quotedStanzaID){const q=g.msgs.getModelsArray().find(x=>idDe(x)===String(m.quotedStanzaID));if(q&&q.id.fromMe)w=null;else if(q&&(q.author||q.id.participant))w=q.author||q.id.participant;}
  return w?[w]:(m.mentionedJidList||[]).slice();};
+// v4.74: quem pode usar os comandos de brincadeira: o dono, os adms do grupo e quem ele liberou com /adm. Devolve {k,nome,dono} ou null
+G.cuida=m=>{if(m.id.fromMe)return String(m.body||'').includes('🤖')?null:{k:'dono',nome:TUDO.pNome(localStorage.malori_caca_eu||'Gabriel','Gabriel'),dono:true};
+ const w=m.author||m.id.participant,q=quem(w),i=w&&String(w._serialized||w),g=grupo(),P=g&&g.groupMetadata&&g.groupMetadata.participants,p=P&&P.getModelsArray?P.getModelsArray().find(x=>String(x.id&&x.id._serialized)===i||(q.k&&quem(x.id).k===q.k)):null,a=q.k&&G.adms()[q.k];
+ return p&&(p.isAdmin||p.isSuperAdmin||(a&&m.t*1000>=a.ts))?{k:q.k||i,nome:TUDO.pNome(q.nome,'Treinador')}:null;};
+G.alvoNome=(ch,m)=>{const q=m.quotedStanzaID&&ch.msgs.getModelsArray().find(x=>idDe(x)===String(m.quotedStanzaID));if(q&&q.id.fromMe)return String(q.body||q.caption||'').includes('🤖')?'Robô':TUDO.pNome(localStorage.malori_caca_eu||'Gabriel','Gabriel');
+ const w=alvoMsg(ch,m)[0];return w?TUDO.pNome(quem(w).nome,'Alguém'):'';};
 const rocketsNoGrupo=()=>{const g=grupo();if(!g||!g.msgs)return [];const de=Date.now()-10*60000,ad=G.adms(),tem=Object.keys(ad).length>0,ms=g.msgs.getModelsArray(),out=[];
  for(const m of ms){if(!m.id||m.type!=='chat'||m.t*1000<de)continue;const txt=String(m.body||'').replace(/\s+/g,' ').trim();let por=null;
   if(m.id.fromMe){if(!/^\/(rocket|vaza|jenny|adms?)\b/i.test(txt))continue;}
@@ -6125,6 +6134,61 @@ G.cmdTick=async()=>{const n=U.__nucleo,H=U.__hidetag;if(ocupC||!n||!n.selfMsgs||
  }catch(e){G.erro=String(e);}finally{ocupC=false;}};
 if(!U.__guardaNoAuto){setTimeout(()=>{setInterval(G.tick,30000);G.tick();},45000);setInterval(G.cmdTick,5000);setInterval(G.motTick,10000);}
 });
+// ======== PARTE: Zoeira (v1.0, 01/01/2027) ========
+// Comandos só de brincadeira (pedido do dono): /zoeira mostra a lista. Só valem pra ele, pros adms do MALORI TCG e pra quem ele liberou com /adm. Dos outros, fica calado.
+// Funciona no MALORI TCG e no chat dele, sempre respondendo a mensagem. Não mexe na tela, não marca ninguém e não grava nada na planilha.
+// Com Pokémon no grupo ou leilão rodando não responde (pra não atrapalhar). /pausa zoeira ou a chavinha do menu desligam.
+parte('Zoeira',()=>{
+if(U.__zoeira)return;const GRUPO='MALORI TCG',KV='malori_zoeira_vistos',KP='malori_zoeira_placar',JANELA=3*60000,VAI=7;
+const Z=U.__zoeira={v:'1.0',MAX:8,MIN:10,erro:'',usos:0}; // adm: até MAX comandos a cada MIN minutos. O dono não tem limite
+const jget=(k,d)=>{try{return JSON.parse(localStorage[k]||'null')||d;}catch(e){return d;}},jset=(k,v)=>{localStorage[k]=JSON.stringify(v);};
+const sem=t=>String(t||'').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/\s+/g,' ').trim();
+const ult={};const sorteia=(k,l)=>{let i;do i=Math.floor(Math.random()*l.length);while(l.length>1&&i===ult[k]);ult[k]=i;return l[i];}; // nunca repete a frase duas vezes seguidas
+const num=(a,b)=>a+Math.floor(Math.random()*(b-a+1));
+// o mesmo número pra mesma pessoa no mesmo dia, senão ela manda de novo até gostar
+const doDia=t=>{let h=7;for(const c of t+new Date().toDateString())h=(h*31+c.charCodeAt(0))>>>0;return h%101;};
+const PING={eu:['Devolvi de costas e sem olhar. 😎','Saque cruzado, na quina da mesa. Nem eu acreditei. 😳','Você foi buscar a bolinha embaixo do sofá. 🛋️','Cortei tão forte que a bolinha virou carta NM- . 💥'],
+ voce:['Passou por mim. A culpa é do Wi-Fi. 📶','Bati na rede. Vou fingir que não vi. 🙈','Ponto seu. Eu estava contando o estoque. 🧮','Escorreguei num toploader. Ponto seu. 🫠']};
+const T={
+ pong:['Ei, quem fala pong aqui sou eu. 😤 Manda */ping*.','Você roubou a minha fala. 🏓','Ping. Pronto, agora ficou tudo ao contrário. 🙃'],
+ bola:['Sim. Pode confiar, eu sou um robô.','Não. E nem insiste.','Os sinais dizem que sim, mas a sua carteira diz que não. 💸','Pergunta de novo depois do café. ☕','Com certeza! Ou não.','Tão garantido quanto carta boa no último booster da box. 😬','A resposta está dentro de um booster lacrado. Abre aí. 📦','Melhor eu não falar nada agora. 🤐','Sim, mas vai dar trabalho.','Até o Slowpoke já entendeu que não. 🦥'],
+ booster:['9 comuns e uma energia que nem brilha. ⚡','A mesma carta que você já tem. 7 vezes. 🫠','Uma Illustration Rare linda! …torta, com o centro lá na borda. 😭','SECRET RARE! 🌟 Pena que é imaginária.','Só o código do jogo online. 📄','Um Magikarp. Ele te olha. Você olha pra ele. 🐟','Carta boa de verdade, e você amassou de emoção. 💔','Reverse holo de uma carta de Treinador. Guarda pra contar pros netos. 👴'],
+ ataque:['usou *Splash* em {n}. Não aconteceu nada. 💦','usou *Lábia de Vendedor* em {n}. Foi supereficaz: comprou 3 boxes! 📦','jogou uma Poké Ball em {n}. Balançou uma… duas… e escapou! 🔴','usou *Olhar de Quem Quer Trocar*. {n} escondeu a pasta. 👀','usou *Frete Grátis* em {n}. {n} ficou apaixonado pela loja! 💘','usou *Sono*. {n} dormiu no meio da live. 😴','tentou atacar {n}, mas tropeçou no próprio playmat. 🤕','usou *Textão no Grupo*. {n} silenciou por 8 horas. 🔕'],
+ culpa:['do Magikarp. Sempre foi. 🐟','dos Correios. Nem precisa investigar. 📮','do estagiário. A gente não tem estagiário, e mesmo assim é dele. 🧑‍💻','da Equipe Rocket, decolando de novo. 🚀','de quem falou "só mais um booster". 📦','de Mercúrio retrógrado e da Liga fora do ar. 🪐','minha. Brincadeira, robô não erra. 🤖','de quem está lendo isso agora. 🫵'],
+ desculpa:['"Não é gasto, é investimento." 📈','"Estava na promoção, eu praticamente ganhei dinheiro." 💸','"É pra coleção do meu filho." (não tem filho) 👶','"Comprei pra revender." (nunca vai vender) 🃏','"Essa é a última, juro." 🤞','"Já estava pago, só faltava chegar." 📦','"Cartinha não ocupa espaço." (a pasta 14 discorda) 📚'],
+ cafe:['☕ Saindo um café. Como sou um robô, só consigo mandar o emoji.','☕ Café passado. Açúcar é por sua conta.','☕ Acabou o pó. Entra em pânico com calma.','☕ Esse é o quinto hoje. Os seus olhos já estão igual aos do Hoothoot.']};
+const VICIO=p=>p<15?'Está aqui só pelo café. ☕':p<40?'Ainda dá tempo de parar. Mas não vai. 😏':p<70?'Já cheira booster antes de abrir. 👃':p<90?'O cartão de crédito mandou lembranças. 💳':'Caso perdido. A família já foi avisada. 🚨';
+const TXT=Z.TXT={PING,...T};
+Z.lista=()=>['🎉 *Zoeira liberada pra você*','_Só o dono e os adms podem usar_','','• /ping · joga pingue-pongue comigo (até '+VAI+')','• /bola vou tirar carta boa hoje? · a bola de cristal responde','• /booster · abre um booster imaginário','• /vicio · mede o vício em cartinha (o seu ou o de quem você responder)','• /ataque · respondendo a mensagem de alguém','• /culpa · descobre de quem é a culpa','• /desculpa · desculpa pronta pra comprar mais uma carta','• /cafe · serve um café'].join('\n');
+const RE=/^\/(zoeira|ping ?pong|ping|pong|bola|booster|vicio|ataque|culpa|desculpa|cafe)(?=\s|$)/;
+Z.ler=t=>{const m=sem(t).match(RE);return m?m[1].replace(/^ping ?pong$/,'ping'):null;};
+// resposta de um comando. q = quem mandou {k,nome}; alvo = nome de quem foi respondido ou marcado (''= ninguém)
+Z.resposta=(c,txt,q,alvo)=>{const n=q.nome;
+ if(c==='zoeira')return Z.lista();
+ if(c==='ping'){const p=jget(KP,{}),x=p[q.k]||{e:0,r:0,ve:0,vr:0},dele=Math.random()<.5;dele?x.e++:x.r++;let f=`🏓 *Pong!* ${sorteia('ping',dele?PING.voce:PING.eu)}\n\n${n} *${x.e}* x *${x.r}* Robô`;
+  if(x.e>=VAI||x.r>=VAI){x.e>x.r?x.ve++:x.vr++;f+=x.e>x.r?`\n\n🏆 *${n} ganhou a partida!* Eu deixei, tá?`:'\n\n🏆 *Ganhei!* Treina mais e volta. 😎';f+=`\nPartidas: ${n} ${x.ve} x ${x.vr} Robô`;x.e=x.r=0;}
+  p[q.k]=x;jset(KP,p);return f;}
+ if(c==='bola')return sem(txt).replace(RE,'').trim()?'🔮 '+sorteia(c,T.bola):'🔮 Faltou a pergunta. Ex.: */bola vou tirar carta boa hoje?*';
+ if(c==='booster')return `📦 *${n}* abriu um booster imaginário e tirou…\n\n`+sorteia(c,T.booster);
+ if(c==='vicio'){const a=alvo||n,p=doDia(a);return `🌡️ Vício em cartinha de *${a}* hoje: *${p}%*\n${'🟩'.repeat(Math.round(p/10))}${'⬜'.repeat(10-Math.round(p/10))}\n${VICIO(p)}`;}
+ if(c==='ataque')return alvo?`⚔️ *${n}* `+sorteia(c,T.ataque).replace(/\{n\}/g,`*${alvo}*`):'⚔️ Atacar quem? Responde a mensagem da pessoa com */ataque*.';
+ if(c==='culpa')return '🕵️ Investiguei, e a culpa é '+sorteia(c,T.culpa);
+ if(c==='desculpa')return '🧾 A sua desculpa de hoje:\n'+sorteia(c,T.desculpa);
+ return sorteia(c,T[c]);};
+const uso={};let ocup=false;
+Z.tick=async()=>{const n=U.__nucleo,H=U.__hidetag,G=U.__guarda;if(ocup||!n||!H||!H.ok()||!G||!G.cuida||!n.selfChat||n.captura||n.parado('zoeira')||n.pausado())return;
+ const jogo=U.__caca&&U.__caca.on,leilao=n.leilaoRodando();ocup=true;
+ try{const vi=jget(KV,{}),de=Date.now()-JANELA,eu=n.selfChat(),novos=[];let g=null;try{g=H.chat(GRUPO);}catch(e){}
+  for(const ch of [eu,jogo||leilao?null:g]){if(!ch||!ch.msgs)continue;for(const m of ch.msgs.getModelsArray()){if(!m.id||m.type!=='chat'||m.t*1000<de)continue;const c=Z.ler(m.body),id=String(m.id.id||m.id._serialized||'');if(!c||!id||vi[id])continue;const q=G.cuida(m);if(q)novos.push({ch,m,c,id,q});}}
+  if(!novos.length)return;
+  for(const k in vi)if(Date.now()-vi[k]>864e5)delete vi[k];for(const x of novos)vi[x.id]=Date.now();jset(KV,vi); // marca antes: se falhar, não repete
+  for(const x of novos.sort((a,b)=>a.m.t-b.m.t).slice(-5)){const u=uso[x.q.k]=(uso[x.q.k]||[]).filter(t=>Date.now()-t<Z.MIN*60000);if(!x.q.dono&&u.length>=Z.MAX)continue;u.push(Date.now());
+   let fim='';if(!x.q.dono&&u.length===Z.MAX)fim='\n\n_Chega de zoeira por uns minutos. 😅_';
+   const r=await H.mandar(x.ch,'🤖 '+Z.resposta(x.c,x.m.body,x.q,x.ch===eu?'':G.alvoNome(x.ch,x.m))+fim,{quotedMsg:x.m});if(!r||r.messageSendResult!=='OK')throw 'o WhatsApp não confirmou';Z.usos++;n.ev('ZOEIRA /'+x.c+' respondido');}
+ }catch(e){Z.erro=String(e&&e.message||e);if(n.ev)n.ev('ZOEIRA falhou: '+Z.erro);}finally{ocup=false;}};
+setInterval(()=>{Z.tick();},3000);
+});
+
 // ======== PARTE: Menu na tela (v2.0, 22/12/2026) ========
 // Botão 🎴 no WhatsApp Web (dá pra arrastar) com: chavinhas de liga/desliga, pausar tudo, divulgação do dia, ofertas, cobrança, live,
 // ficha do cliente da conversa aberta e cadastro. Passar o mouse mostra o comando que faz a mesma coisa pelo chat.
@@ -6138,7 +6202,7 @@ const ITENS=[
  ['Grupo da loja',[['oferta','Oferta do dia no grupo','1x por dia, às 19h, da aba Oferta do dia. Junto vai a divulgação do leilão no grupo.'],['boasvindas','Boas-vindas','Mensagem pra quem entra no grupo.'],['lembrete','Lembretes do grupo','De vez em quando: link do site e como funciona a Pokédex.'],['guarda','Avisos de moderação','Recusa o pedido de entrada de banidos e avisa só você: banido, gente da lista de alerta e lacrado sem permissão.']]],
  ['Parceiros',[['divulga','Divulgação nos parceiros','Posts do dia nos grupos parceiros.']]],
  ['Clientes no privado',[['pix','Pix e envio automático','Responde quem pede a chave ou o envio.'],['avaliacao','Pedido de avaliação','Quando os Correios entregam. Desligado, quem receber nesse tempo não ganha a mensagem.']]],
- ['Jogos e consultas',[['caca','Caça Pokémon','Pokémon que aparece no grupo.'],...(KD_LIGADO?[['kdpkm','Quem é esse Pokémon','O jogo do /kdpkm.']]:[]),['liga','/liga nos grupos','Preço da Liga pra quem pedir.']]],
+ ['Jogos e consultas',[['caca','Caça Pokémon','Pokémon que aparece no grupo.'],...(KD_LIGADO?[['kdpkm','Quem é esse Pokémon','O jogo do /kdpkm.']]:[]),['liga','/liga nos grupos','Preço da Liga pra quem pedir.'],['zoeira','Comandos de brincadeira','/zoeira, /ping e outros. Só você e os adms podem usar.']]],
  ['Krav Maga',[['avisos','Avisos da apostila','Mensagens pros alunos. Desligado, elas esperam e saem quando você religar.']]]];
 const N=()=>W.__nucleo,L=()=>W.__leilao,O=()=>W.__ofertas,sleep=x=>new Promise(r=>setTimeout(r,x));
 const jg=(k,d)=>{try{const v=JSON.parse(localStorage[k]||'null');return v==null?d:v;}catch(e){return d;}};
@@ -6552,7 +6616,7 @@ quandoPronto(()=>parte('Atualização',()=>{
 const W=U,RAW='https://raw.githubusercontent.com/gabmaloristore-ops/malori-whatsapp/main/malori-whatsapp-codigo.js',K='malori_atualiza';
 // v2.90: a versão "rodando" vem do próprio cabeçalho (@version) que o carregador 4.0 leu; o número fixo abaixo é só reserva.
 // (10/12: a v2.89 subiu o @version mas esqueceu este número → achava que estava velha e recarregava sem parar.)
-let AQUI='4.73';{const cc=(U.__maloriCarregador||{}).codigo;if(cc&&cc!=='?')AQUI=cc;}
+let AQUI='4.74';{const cc=(U.__maloriCarregador||{}).codigo;if(cc&&cc!=='?')AQUI=cc;}
 const sleep=x=>new Promise(r=>setTimeout(r,x));
 const jg=()=>{try{return JSON.parse(localStorage[K]||'{}')}catch(e){return {}}},js=o=>{try{localStorage[K]=JSON.stringify(o)}catch(e){}};
 const num=v=>String(v||'0').split('.').map(x=>parseInt(x)||0),maior=(a,b)=>{const x=num(a),y=num(b);for(let i=0;i<Math.max(x.length,y.length);i++){if((x[i]||0)!==(y[i]||0))return (x[i]||0)>(y[i]||0);}return false;};
