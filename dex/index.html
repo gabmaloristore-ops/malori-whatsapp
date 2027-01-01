@@ -4,6 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
 <meta name="robots" content="noindex">
+<meta name="versao" content="4.36">
 <title>Pokédex do grupo</title>
 <meta name="theme-color" content="#1c3557">
 <meta name="mobile-web-app-capable" content="yes">
@@ -257,6 +258,9 @@ const abre=async()=>{try{const x=await pega(FB+'.json');if(!x||!x.d){if(!D)pn.in
 topo();pn.innerHTML='<p class="vz">Abrindo a Pokédex…</p>';abre();
 const olha=async()=>{rod();if(document.hidden||!D)return;try{if(await pega(FB+'/t.json')>D.t)abre();}catch(e){}rod();};
 setInterval(olha,60000);document.addEventListener('visibilitychange',olha);addEventListener('online',()=>D?olha():abre());addEventListener('offline',()=>{SEM=true;rod();});
+// versão nova: o app fica aberto por dias e o navegador guarda a página por 10 min. Ao voltar pra tela, confere se mudou e recarrega (uma vez por versão, e nunca no meio de um pedido ou com uma ficha aberta)
+let vV=Date.now();const versao=async()=>{if(document.hidden||Date.now()-vV<6e4||PED||document.querySelector('dialog[open]')||document.activeElement?.matches?.('input'))return;vV=Date.now();try{const r=await fetch('./',{cache:'no-cache'}),v=r.headers.get('x-guardado')?'':((await r.text()).match(/name="versao" content="([\d.]+)"/)||[])[1],at=document.querySelector('meta[name=versao]').content;if(v&&v!==at&&sessionStorage.dex_ver!==v&&!PED&&!document.querySelector('dialog[open]')){sessionStorage.dex_ver=v;location.reload();}}catch(e){}};
+document.addEventListener('visibilitychange',versao);setInterval(versao,3e5);
 // ---- instalar como app ----
 // No iPhone o app instalado NÃO enxerga o que o Safari guardou. Por isso lá não vai manifesto (ele fixaria o endereço inicial):
 // enquanto o passo a passo está aberto o endereço leva a chave da pessoa, e o ícone nasce já liberado. Se faltar, dá pra colar o link.
