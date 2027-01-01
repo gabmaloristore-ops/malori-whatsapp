@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         malori TCG · WhatsApp (tudo num script só)
 // @namespace    malori-tcg
-// @version      4.58
+// @version      4.59
 // @description  Todos os scripts do WhatsApp da malori TCG num arquivo só: Núcleo (um por vez, /pausa, /status, /cmd), spoiler + Pix/envio + dados de envio, ajuste Pix/frete, lista de clientes, status na planilha, leilão automático, oferta do dia no grupo (19h), Caça Pokémon.
 // @match        https://web.whatsapp.com/*
 // @grant        GM_xmlhttpRequest
@@ -25,6 +25,7 @@
 // v2.76 (09/12/2026): abrir conversa — se a busca pelo nome inteiro não acha (emoji, "/" no nome, ex.: "🌊 Mar de Cartas/Grifo Geek", "VIT STORE TCG 💎🔥"), busca pelo pedaço de texto do nome e confere pelo título.
 // v2.75 (09/12/2026): atualização sem o Tampermonkey checar — o script instalado vira um carregador (v3.0) que puxa este arquivo (malori-whatsapp-codigo.js) por @require; com "Recursos externos → Intervalo de atualizações: Sempre" no Tampermonkey, a versão nova entra na próxima recarga.
 // v2.74 (09/12/2026): divulgação — no dia da live, a live passa na frente do leilão; VIT, PJ (2 posts/dia) e Biludo (até 5) recebem live E o outro tema no mesmo dia.
+// v4.59 (01/01/2027): /spawnpkm solta direto no MALORI TCG (pedido dele). No Trubby, só escrevendo lá dentro ou com "trubby" no comando. Uma letra errada passa a valer também em nome de 4 ou 5 letras (Junx = Jynx). Aparições automáticas 24 horas por dia (no evento, 18 por dia, pra o dia continuar com o dobro). O movimento não perde mais pontos quando o script recarrega. Na Pokédex, "Oferecer em troca" na ficha do seu Pokémon. Aviso de extra perto, desligado até ele aprovar o texto.
 // v4.58 (01/01/2027): meta do extra por movimento de 12 a 20, +4 a cada extra (no real, o grupo fazia 18 pontos com 5 pessoas).
 // v4.57 (01/01/2027): extra por movimento mais fácil (pedido dele): meta de 18 a 28, +5 a cada extra do dia, 3 pessoas e até 10 pontos por pessoa. A meta já sorteada baixa também. Distância entre o extra e as outras aparições: 25 min, era 40 (com 12 por dia no evento quase não sobrava espaço).
 // v4.56 (01/01/2027): descanso na evolução (pedido dele): quem acabou de evoluir espera 3 dias pra evoluir de novo, e cada pessoa tem 1 passe livre pra pular essa espera uma vez.
@@ -286,7 +287,7 @@ const __corpo=function(){
 
 const U=typeof unsafeWindow!=='undefined'?unsafeWindow:window;
 if(U.__maloriTudo)return;
-const TUDO=U.__maloriTudo={versao:((U.__maloriCarregador||{}).codigo)||'4.58',partes:{}};
+const TUDO=U.__maloriTudo={versao:((U.__maloriCarregador||{}).codigo)||'4.59',partes:{}};
 const KD_LIGADO=false; // v3.65: jogo /kdpkm desligado a pedido do Gabriel; true traz tudo de volta (jogo, menu, comandos e textos)
 const parte=(nome,fn)=>{try{fn();TUDO.partes[nome]='ok';}catch(e){TUDO.partes[nome]='ERRO: '+e;try{console.error('[malori] parte '+nome+' falhou',e);}catch(x){}}};
 // v2.13: nome que aparece no GRUPO = só o primeiro nome ("Bruna trubby 0770 Ramos" → "Bruna"; "~ João" → "João"; só número → reserva)
@@ -742,10 +743,10 @@ N.textoCmds=()=>['🤖 *Comandos dos scripts*','',
  '• /live hoje 20h · /live sexta 19h30 · /live 05/12 20h · marca live (divulga 1 a 2 h antes)',
  '• /live cancela · desmarca a live','',
  '_Caça Pokémon_',
- '• /spawnpkm · solta um Pokémon no grupo (pode pôr nome, shiny, comum/incomum/raro/lendario)',
+ '• /spawnpkm · solta um Pokémon no MALORI TCG (pode pôr nome, shiny, comum/incomum/raro/lendario; com "teste" no fim não conta)',
  '• /saiu charizard · saiu na live: aquele Pokémon aparece no MALORI TCG com o link da live, até 3 por live (também no menu 🎴 > Live)',
  '• /senha · a senha da próxima live, só você vê · /senha liberar · avisa o grupo e vale por 10 minutos na Pokédex de cada um',
- '• /spawnpkm malori · solta no MALORI TCG (dá pra juntar: /spawnpkm malori pikachu shiny; com "teste" no fim não conta)',
+ '• /spawnpkm trubby · solta no Trubby (dá pra juntar: /spawnpkm trubby pikachu shiny)',
  '• /darpkm charizard pra ricardo · dá um Pokémon de presente (pode pôr shiny; sem o nome do Pokémon, sorteia; com "valendo" no fim, conta pro ranking)',
  '   (no grupo: responde a mensagem da pessoa com /darpkm charizard, ou marca ela)',
  '• /ivpkm · os melhores IVs guardados · /ivpkm ricardo · os IVs de alguém · /ivpkm charizard · de um Pokémon · /ivpkm charizard ricardo (só você vê)',
@@ -6194,7 +6195,7 @@ const bVolta=botao('▶️ Voltar a rodar',()=>{const n=N();if(n)n.voltar('menu'
 const bPausa=[[30,'⏸️ 30 min','30min'],[60,'⏸️ 1 hora','1h'],[180,'⏸️ 3 horas','3h']].map(([m,t,c])=>botao(t,()=>{const n=N();if(n)n.pausar(m,'menu');M.pinta();},{cmd:'/pausa '+c}));
 pausas.append(...bPausa,bVolta);
 const grade=el('div','display:grid;grid-template-columns:1fr 1fr 1fr;gap:6px;margin-top:10px');
-for(const [id,ic,t,c] of [['venda','🛒','Lançar venda',''],['pix','💳','Mandar Pix ou site','/pix · /site · /pix site (escreve na própria conversa)'],['cliente','👤','Cliente','/guardado fulano · /frete fulano'],['cadastro','📝','Cadastrar',''],['divulga','📣','Divulgação','/divulga ok · /parceiros'],['oferta','🔥','Ofertas','/oferta'],['cobranca','💰','Cobrança','/cobranca · /cobrar'],['live','🔴','Live','/live hoje 20h'],['pokemon','🌿','Pokémon no grupo','/spawnpkm malori · /cacainfo'],['lembrete','💡','Lembretes do grupo','/pausa lembrete · /volta lembrete'],['adms','🎖️','Quem pode usar comandos','/adm ok nome · /adm tira nome · /adm lista']]){
+for(const [id,ic,t,c] of [['venda','🛒','Lançar venda',''],['pix','💳','Mandar Pix ou site','/pix · /site · /pix site (escreve na própria conversa)'],['cliente','👤','Cliente','/guardado fulano · /frete fulano'],['cadastro','📝','Cadastrar',''],['divulga','📣','Divulgação','/divulga ok · /parceiros'],['oferta','🔥','Ofertas','/oferta'],['cobranca','💰','Cobrança','/cobranca · /cobrar'],['live','🔴','Live','/live hoje 20h'],['pokemon','🌿','Pokémon no grupo','/spawnpkm · /cacainfo'],['lembrete','💡','Lembretes do grupo','/pausa lembrete · /volta lembrete'],['adms','🎖️','Quem pode usar comandos','/adm ok nome · /adm tira nome · /adm lista']]){
  const b=el('button',BTN+'display:flex;flex-direction:column;align-items:center;gap:3px;padding:9px 4px');b.append(el('span','font-size:18px;line-height:1.1',ic),el('span','font-size:12px',t));b.dataset.ir=id;if(id==='venda'||id==='pix'||id==='pokemon'||id==='lembrete'||id==='adms')b.style.gridColumn='1/-1';if(c)b.dataset.cmd=c;b.onclick=()=>M.ir(id);grade.append(b);}
 ini.append(agora,pausas,el('div',FRACO,'Pausar tudo: o que estiver no meio termina, nada novo começa.'),grade);
 // os avisos da apostila também param sozinhos (WhatsApp pedindo login ou bloqueio)
@@ -6290,13 +6291,14 @@ TELAS.pokemon=['Pokémon no MALORI TCG',()=>{const k=W.__caca;if(!k||!k.loja){co
   l.setAttribute('role','switch');l.setAttribute('aria-label',nome);l.setAttribute('aria-checked',String(on));l.dataset.spawn=id;t.append(el('span','display:block;font-size:14px',nome),el('span','display:block;'+FRACO,exp));tr.append(el('span','position:absolute;top:3px;width:16px;height:16px;border-radius:50%;background:#fff;left:'+(on?'19px':'3px')));l.append(t,tr);l.onclick=fn;return l;};
  c.append(chave('Meu spawn','Você solta na hora.',o.meu,()=>muda({meu:!o.meu}),'meu'));
  if(o.meu)c.append(chave('Meu spawn conta','Captura vale na Pokédex e no ranking.',o.conta,()=>muda({conta:!o.conta}),'conta'));
- if(o.meu)c.append(linha(botao('Soltar um agora',()=>confirma(c,'Soltar um Pokémon no MALORI TCG agora?','Soltar',()=>{const e=k.lojaSolta();if(e)return diz('⚠️ '+e,'erro');M.abrir(false);}),{cmd:'/spawnpkm malori · /spawnpkm malori pikachu shiny'})));
- c.append(chave('Automático',`Aparece sozinho, das ${de}h às ${at}h, com o PC ligado. Conta na Pokédex.`,o.auto,()=>muda({auto:!o.auto}),'auto'));
+ if(o.meu)c.append(linha(botao('Soltar um agora',()=>confirma(c,'Soltar um Pokémon no MALORI TCG agora?','Soltar',()=>{const e=k.lojaSolta();if(e)return diz('⚠️ '+e,'erro');M.abrir(false);}),{cmd:'/spawnpkm · /spawnpkm pikachu shiny'})));
+ c.append(chave('Automático',`Aparece sozinho, 24 horas por dia, com o PC ligado. Conta na Pokédex.`,o.auto,()=>muda({auto:!o.auto}),'auto'));
  const q=el('div','display:flex;align-items:center;gap:8px;margin:6px 0'),b=(t,x,r)=>{const e=botao(t,()=>muda({dia:o.dia+x}),{css:'flex:none;width:40px;font-size:16px'});e.setAttribute('aria-label',r);e.disabled=x<0?o.dia<=1:o.dia>=k.LOJA.MAX;if(e.disabled)e.style.opacity='.4';return e;};
  const nq=el('strong','min-width:26px;text-align:center;font-size:16px',String(o.dia));nq.dataset.dia='1';q.append(el('span','flex:1;font-size:14px','Quantos por dia'),b('−',-1,'Menos um por dia'),nq,b('+',1,'Mais um por dia'));c.append(q);
  if(o.auto)c.append(el('div',FRACO,`Hoje: ${o.hist.length} de ${o.dia+(k.evento?k.evento.mais():0)}`+(desl?'':` · próximo ${d.toDateString()===hoje?'hoje':'amanhã'} por volta das ${hm(o.prox)}`)));
  if(o.auto){c.append(chave('Extra por movimento','Quando várias pessoas conversam ou jogam, aparece mais um de surpresa, a qualquer hora. Divulgação, link e as suas mensagens não contam.',o.mov,()=>muda({mov:!o.mov}),'mov'));
   if(o.mov){const l=el('div','display:flex;align-items:center;gap:8px;margin:6px 0'),bm=(t,x,r)=>{const e=botao(t,()=>muda({movdia:o.movdia+x}),{css:'flex:none;width:40px;font-size:16px'});e.setAttribute('aria-label',r);e.disabled=x<0?o.movdia<=1:o.movdia>=6;if(e.disabled)e.style.opacity='.4';return e;},nm=el('strong','min-width:26px;text-align:center;font-size:16px',String(o.movdia)),mv=k.movimento();nm.dataset.movdia='1';l.append(el('span','flex:1;font-size:14px','Máximo de extras por dia'),bm('−',-1,'Menos um extra por dia'),nm,bm('+',1,'Mais um extra por dia'));
+   c.append(chave('Avisar quando o extra está perto','Uma mensagem no grupo por extra, quando falta pouco. Não diz quantos pontos faltam.',o.movav,()=>muda({movav:!o.movav}),'movav'));
    c.append(l,el('div',FRACO,`Hoje: ${mv.hist.length} de ${o.movdia}`+(mv.hist.length>=o.movdia?'':mv.sai?' · tem um chegando':` · movimento agora: ${mv.pts} de ${mv.meta}, com ${mv.gente} ${mv.gente===1?'pessoa':'pessoas'}`)));}}
  c.append(chave('Avisar o próximo',o.auto?'Quando captura ou foge, diz a faixa de horário do próximo.':'Quando captura ou foge, diz a faixa de horário do próximo. Só funciona com o Automático ligado.',o.aviso,()=>muda({aviso:!o.aviso}),'aviso'));
  if(o.aviso){const fx=k.FAIXAS,i=fx.indexOf(o.faixa),l=el('div','display:flex;align-items:center;gap:8px;margin:6px 0'),bf=(t,x,r)=>{const e=botao(t,()=>muda({faixa:fx[i+x]}),{css:'flex:none;width:40px;font-size:16px'});e.setAttribute('aria-label',r);e.disabled=!fx[i+x];if(e.disabled)e.style.opacity='.4';return e;},nf=el('strong','min-width:52px;text-align:center;font-size:16px',o.faixa+' min');nf.dataset.faixa='1';
@@ -6521,7 +6523,7 @@ quandoPronto(()=>parte('Atualização',()=>{
 const W=U,RAW='https://raw.githubusercontent.com/gabmaloristore-ops/malori-whatsapp/main/malori-whatsapp-codigo.js',K='malori_atualiza';
 // v2.90: a versão "rodando" vem do próprio cabeçalho (@version) que o carregador 4.0 leu; o número fixo abaixo é só reserva.
 // (10/12: a v2.89 subiu o @version mas esqueceu este número → achava que estava velha e recarregava sem parar.)
-let AQUI='4.58';{const cc=(U.__maloriCarregador||{}).codigo;if(cc&&cc!=='?')AQUI=cc;}
+let AQUI='4.59';{const cc=(U.__maloriCarregador||{}).codigo;if(cc&&cc!=='?')AQUI=cc;}
 const sleep=x=>new Promise(r=>setTimeout(r,x));
 const jg=()=>{try{return JSON.parse(localStorage[K]||'{}')}catch(e){return {}}},js=o=>{try{localStorage[K]=JSON.stringify(o)}catch(e){}};
 const num=v=>String(v||'0').split('.').map(x=>parseInt(x)||0),maior=(a,b)=>{const x=num(a),y=num(b);for(let i=0;i<Math.max(x.length,y.length);i++){if((x[i]||0)!==(y[i]||0))return (x[i]||0)>(y[i]||0);}return false;};
@@ -6767,6 +6769,8 @@ const nomesPk=()=>{const l=localStorage[LISTA]||'';if(nomesDe!==l){nomesDe=l;nom
 const acertou=(txt,pk)=>{const tk=norm(txt).split(/[^a-z0-9]+/).filter(Boolean).map(t=>t.replace(/([a-z])\1{2,}/g,'$1')),nomes=nomesPk(),meus=pk.aceita||[],usado=[];
  for(let i=0;i<tk.length;i++)for(let k=Math.min(3,tk.length-i);k>=1;k--){const t=tk.slice(i,i+k).join('');if(!nomes.has(t)&&!meus.includes(t))continue;if(meus.includes(t))return true;for(let j=0;j<k;j++)usado[i+j]=true;i+=k-1;break;}
  const cand=[];for(let i=0;i<tk.length;i++)for(let k=1;k<=3&&i+k<=tk.length&&!usado[i+k-1];k++)cand.push(tk.slice(i,i+k).join(''));
+ // v4.59: nome de 4 ou 5 letras também aceita uma letra errada, se a mensagem for só o palpite (numa frase, palavra comum viraria acerto)
+ const so=tk.length<=3&&!usado.some(Boolean)?tk.join(''):'';if(so.length>=3&&meus.some(a=>a&&(a.length===4||a.length===5)&&lev(so,a)<=1))return true;
  return meus.some(a=>a&&a.length>=6&&cand.some(t=>Math.abs(t.length-a.length)<=1&&lev(t,a)<=1));};
 
 // v3.67: alguém tentou? Mensagem curta com o nome de um Pokémon, mesmo escrito meio errado
@@ -6882,15 +6886,15 @@ const textoTop=()=>{const top=rankSemana().slice(0,10);
 // ---------- v3.60: MALORI TCG (grupo da loja), controlado pelo menu ----------
 // meu = aceita /spawnpkm malori · auto = aparece sozinho, até "dia" vezes por dia, em horários sorteados dentro da janela.
 // conta = o seu spawn também vale na Pokédex e no ranking · dica = pista no meio do tempo se alguém tentou e ninguém acertou (vale nos dois grupos). O automático não usa o contador de mensagens nem mexe no horário do Trubby x Malori.
-const LOJA='MALORI TCG',TRUBBY=CFG.GRUPO,KL='malori_caca_loja',LJ={DE:8,ATE:23,MAX:10,MIN_ENTRE:40,ATRASO:30};
+const LOJA='MALORI TCG',TRUBBY=CFG.GRUPO,KL='malori_caca_loja',LJ={DE:0,ATE:24,MAX:10,MIN_ENTRE:40,ATRASO:30};
 const FICA=15; // v3.91: máximo de minutos que o Pokémon pode ficar no grupo (fmin e fmax, no menu; vale nos dois grupos)
 const horaDia=(h,mais=0)=>{const d=new Date();d.setDate(d.getDate()+mais);d.setHours(h,0,0,0);return d.getTime();};
-const loja=()=>{const o={meu:true,conta:true,dica:true,compra:true,campeao:true,sorteio:true,batalha:false,simul:1,bdia:3,trdias:7,trdia:2,trdoce:1,evdias:3,comeco:false,ovo:true,vit:true,suico:true,raid:false,rdia:0,rhora:20,rch:25,gens:[],aviso:true,mov:true,movdia:3,faixa:30,fmin:CFG.FUGA_MIN/60,fmax:CFG.FUGA_MAX/60,auto:false,dia:3,prox:0,ult:0,...(jget(KL)||{})};o.hist=(o.hist||[]).filter(t=>t>=horaDia(0));o.gens=[...new Set(o.gens||[])].filter(g=>g>=1&&g<=9).sort((a,b)=>a-b);if(!o.gens.length)o.gens=[1,2,3,4,5,6,7,8,9];o.fmin=Math.max(1,Math.min(FICA,Math.round(+o.fmin)||2));o.fmax=Math.max(o.fmin,Math.min(FICA,Math.round(+o.fmax)||4));return o;};
+const loja=()=>{const o={meu:true,conta:true,dica:true,compra:true,campeao:true,sorteio:true,batalha:false,simul:1,bdia:3,trdias:7,trdia:2,trdoce:1,movav:false,evdias:3,comeco:false,ovo:true,vit:true,suico:true,raid:false,rdia:0,rhora:20,rch:25,gens:[],aviso:true,mov:true,movdia:3,faixa:30,fmin:CFG.FUGA_MIN/60,fmax:CFG.FUGA_MAX/60,auto:false,dia:3,prox:0,ult:0,...(jget(KL)||{})};o.hist=(o.hist||[]).filter(t=>t>=horaDia(0));o.gens=[...new Set(o.gens||[])].filter(g=>g>=1&&g<=9).sort((a,b)=>a-b);if(!o.gens.length)o.gens=[1,2,3,4,5,6,7,8,9];o.fmin=Math.max(1,Math.min(FICA,Math.round(+o.fmin)||2));o.fmax=Math.max(o.fmin,Math.min(FICA,Math.round(+o.fmax)||4));return o;};
 // v4.37: Fim de Semana de Lançamento. Nada vale nem é avisado sem o ok do dono (KEV.on). Horários fixos de São Paulo.
 // KEV: {on, av: avisou o grupo, falhou, raro: soltou o das 20h, ch: chamou pra ele, d0, d1, raro_, abre, fim: avisos que já saíram}
-const KEV='malori_caca_evento',KEP='malori_caca_evento_pago',KEQ='malori_caca_evento_quem',KEX='malori_caca_evento_premio',EVT={INI:Date.parse('2027-01-02T08:00:00-03:00'),RARO:Date.parse('2027-01-03T20:00:00-03:00'),FIM:Date.parse('2027-01-03T22:00:00-03:00'),ATE:Date.parse('2027-01-04T22:00:00-03:00'),DEG:[[8,3],[14,7]],RAR:18,LEND:20,VEZES:2,CHAMA:30*60000,SOBRA:5*60000,SEG:30,FOLGA:15000};
+const KEV='malori_caca_evento',KEP='malori_caca_evento_pago',KEQ='malori_caca_evento_quem',KEX='malori_caca_evento_premio',EVT={INI:Date.parse('2027-01-02T08:00:00-03:00'),RARO:Date.parse('2027-01-03T20:00:00-03:00'),FIM:Date.parse('2027-01-03T22:00:00-03:00'),ATE:Date.parse('2027-01-04T22:00:00-03:00'),DEG:[[8,3],[14,7]],RAR:18,LEND:20,VEZES:3,CHAMA:30*60000,SOBRA:5*60000,SEG:30,FOLGA:15000};
 const evEst=()=>jget(KEV)||{},evPoe=x=>jset(KEV,{...evEst(),...x}),evOn=(t=Date.now())=>!!evEst().on&&t>=EVT.INI&&t<EVT.FIM;
-const diaQ=(o,t=Date.now())=>evOn(t)?Math.min(14,o.dia*EVT.VEZES):o.dia;
+const diaQ=(o,t=Date.now())=>evOn(t)?Math.min(18,o.dia*EVT.VEZES):o.dia;
 // perto do encerramento não sai outro: o automático vai pra depois dele
 const evDesvia=t=>{const e=evEst();return e.on&&!e.raro&&t>EVT.RARO-25*60000&&t<EVT.RARO+LJ.MIN_ENTRE*60000?EVT.RARO+LJ.MIN_ENTRE*60000:t;};
 let evRet=0;const evRaro=()=>{const e=evEst(),t=Date.now();if(!e.on||e.raro||t<EVT.RARO||t>=EVT.FIM||t<evRet||temLeilao())return false;evRet=t+120000;return true;};
@@ -6916,20 +6920,26 @@ const lojaMuda=x=>{const a=loja(),o={...a,...x};o.dia=Math.max(1,Math.min(LJ.MAX
 const temLeilao=()=>{try{const l=W.__leilao;return !!l&&!l.log().cancelado&&l.bloqueiaCaca();}catch(e){return false;}};
 // v4.22: extra por movimento. Cada pessoa vale 1 ponto a cada PASSO min (e no máximo TETO), nos últimos JANELA min; precisa de PESSOAS diferentes. A meta é sorteada, então ninguém sabe quando vem.
 // zero = daqui pra frente é que conta (muda quando sai um extra) · sai = hora sorteada pra aparecer
-const KMV='malori_caca_movimento',MV={JANELA:90,PASSO:2,TETO:10,PESSOAS:3,DE:12,ATE:20,MAIS:4,ESPERA:6,R:3,DIST:25};
+const KMV='malori_caca_movimento',MV={JANELA:90,PASSO:2,TETO:10,PESSOAS:3,DE:12,ATE:20,MAIS:4,ESPERA:6,R:3,AVISA:.7,DIST:25};
+const MOVTXT='🌿 *A grama tá se mexendo...*\n\nO grupo tá animado e tem um Pokémon extra chegando perto! Continuem conversando 👀';
 const metaMov=n=>Math.round(MV.DE+Math.random()*(MV.ATE-MV.DE))+n*MV.MAIS;
 const movEst=()=>{const o={zero:0,meta:0,sai:0,...(jget(KMV)||{})},n=(o.hist||[]).length;o.hist=(o.hist||[]).filter(t=>t>=horaDia(0));if(!o.meta||o.hist.length<n){o.meta=metaMov(o.hist.length);o.r=MV.R;jset(KMV,o);}else if(o.r!==MV.R){o.meta=Math.min(o.meta,metaMov(o.hist.length));o.r=MV.R;jset(KMV,o);}return o;};
 const contaMov=m=>{if(!m||!m.id||m.id.fromMe||m.isForwarded)return false;if(['sticker','ptt'].includes(m.type))return true;if(m.type!=='chat')return false;const t=String(m.body||'').trim(),G=W.__guarda;if(!t||t.includes('🤖')||/https?:\/\/|www\.|chat\.whatsapp|wa\.me/i.test(t))return false;return !(G&&(G.anuncio&&G.anuncio(t)||G.venda&&G.venda(t)));};
-const movimento=()=>{const o=movEst(),q={};let ch=null;try{ch=dados()&&NU().chatPor(LOJA);}catch(e){}if(!ch||!ch.msgs)return {pts:0,gente:0,...o};const de=Math.max(o.zero,Date.now()-MV.JANELA*60000);
- for(const m of ch.msgs.getModelsArray().filter(m=>m.t*1000>de&&contaMov(m)).sort((a,b)=>a.t-b.t)){const k=String((m.author&&m.author.user)||(m.senderObj&&m.senderObj.id&&m.senderObj.id.user)||'?'),x=q[k]||(q[k]={u:0,n:0});if(m.t*1000-x.u<MV.PASSO*60000)continue;x.u=m.t*1000;x.n=Math.min(MV.TETO,x.n+1);}
+// v4.59: o que já foi contado fica guardado ([pessoa, hora]), porque o WhatsApp recarregado só traz as últimas mensagens de cada conversa e os pontos sumiam
+const KMG='malori_caca_movimento_msgs';
+const movMsgs=()=>{const fim=Date.now()-MV.JANELA*60000,l=(jget(KMG)||[]).filter(x=>x[1]*1000>fim),ja=new Set(l.map(x=>x.join('|')));let ch=null,novo=false;try{ch=dados()&&NU().chatPor(LOJA);}catch(e){}
+ if(ch&&ch.msgs)for(const m of ch.msgs.getModelsArray()){if(!(m.t*1000>fim)||!contaMov(m))continue;const x=[String((m.author&&m.author.user)||(m.senderObj&&m.senderObj.id&&m.senderObj.id.user)||'?'),m.t],k=x.join('|');if(ja.has(k))continue;ja.add(k);l.push(x);novo=true;}
+ if(novo)jset(KMG,l);return l.sort((a,b)=>a[1]-b[1]);};
+const movimento=()=>{const o=movEst(),q={};const de=Math.max(o.zero,Date.now()-MV.JANELA*60000);
+ for(const [k,t_] of movMsgs().filter(x=>x[1]*1000>de)){const x=q[k]||(q[k]={u:0,n:0});if(t_*1000-x.u<MV.PASSO*60000)continue;x.u=t_*1000;x.n=Math.min(MV.TETO,x.n+1);}
  const l=Object.values(q);return {pts:l.reduce((a,x)=>a+x.n,0),gente:l.length,...o};};
 // só com o automático ligado, longe do anterior e sem atrapalhar o horário já avisado do próximo
 let movUlt=0;
-const movNaHora=()=>{const o=loja(),t=Date.now();if(!o.auto||!o.mov||t-movUlt<15000)return false;movUlt=t;const m=movEst();
+const movNaHora=()=>{const o=loja(),t=Date.now();if(!o.auto||!o.mov||t-movUlt<15000)return false;movUlt=t;movMsgs();const m=movEst();
  if(m.hist.length>=o.movdia||t-(o.ult||0)<MV.DIST*60000||(o.prox>t&&o.prox-t<(MV.DIST+o.fmax+3)*60000)||t>=o.prox||evDesvia(t)!==t||temLeilao())return false;
- if(!m.sai){const x=movimento();if(x.pts<m.meta||x.gente<MV.PESSOAS)return false;m.sai=t+Math.random()*MV.ESPERA*60000;jset(KMV,m);ev('grupo animado ('+x.pts+' pontos, '+x.gente+' pessoas): vai aparecer um extra');return false;}
+ if(!m.sai){const x=movimento();if(x.pts<m.meta||x.gente<MV.PESSOAS){if(o.movav&&!m.av&&x.gente>=2&&x.pts>=m.meta*MV.AVISA&&!NU().pausado()){m.av=1;jset(KMV,m);W.__hidetag.mandar(NU().chatPor(LOJA),W.__hidetag.fim(CAB+MOVTXT)).then(()=>ev('avisei que o extra está perto ('+x.pts+' de '+m.meta+')'),e=>ev('aviso do extra não saiu: '+e));}return false;}m.sai=t+Math.random()*MV.ESPERA*60000;jset(KMV,m);ev('grupo animado ('+x.pts+' pontos, '+x.gente+' pessoas): vai aparecer um extra');return false;}
  if(t<m.sai)return false;if(t-m.sai>LJ.ATRASO*60000){m.sai=0;jset(KMV,m);return false;}return true;};
-const movFecha=saiu=>{const m=movEst();m.sai=saiu?0:Date.now()+CFG.ADIA_MIN*60000;if(saiu){m.hist.push(Date.now());m.zero=Date.now();m.meta=metaMov(m.hist.length);}jset(KMV,m);};
+const movFecha=saiu=>{const m=movEst();m.sai=saiu?0:Date.now()+CFG.ADIA_MIN*60000;if(saiu){m.av=0;m.hist.push(Date.now());m.zero=Date.now();m.meta=metaMov(m.hist.length);}jset(KMV,m);};
 // está na hora? (PC desligado ou pausa na hora: sorteia outro horário em vez de soltar atrasado)
 const lojaNaHora=()=>{const o=loja(),t=Date.now();if(!o.auto)return false;
  if(!o.prox||t-o.prox>LJ.ATRASO*60000||(t>=o.prox&&(o.hist.length>=diaQ(o)||t<horaDia(LJ.DE)||t>=horaDia(LJ.ATE)))){o.prox=lojaHora(o);jset(KL,o);return false;}
@@ -7186,7 +7196,7 @@ const evPrem=(n=evCaps().length)=>n>=EVT.LEND?'lendario':n>=EVT.RAR?'raro':'';
 const evAberto=()=>{const t=Date.now(),n=evCaps().length;return !!evEst().on&&t>=EVT.INI&&t<EVT.ATE&&(n>=EVT.LEND||n>=EVT.RAR&&t>=EVT.FIM+EVT.SOBRA);};
 const evLinha=()=>{const t=Date.now();if(!evEst().on||t<EVT.INI||t>EVT.FIM+EVT.SOBRA)return '';const n=evCaps().length,p=[...EVT.DEG.map(x=>x[0]),EVT.RAR,EVT.LEND].find(x=>x>n);return p?`\n🎯 Evento: ${n} ${n===1?'captura':'capturas'} do grupo. ${p-n===1?'Falta 1':'Faltam '+(p-n)} pro próximo prêmio!`:'';};
 const evLista=()=>EVT.DEG.map(([q,d],i)=>`• ${q} capturas: ${i?'mais ':''}${nDoces(d)} 🍬`).concat([`• ${EVT.RAR} capturas: um Pokémon *raro* pra cada um 🔵`,`• ${EVT.LEND} capturas: o raro vira *lendário* 🟣`]).join('\n');
-const evTextos={aviso:()=>`🎉 *FIM DE SEMANA DE LANÇAMENTO DA CAÇA POKÉMON!*\n\nNeste sábado e domingo aparece o *dobro de Pokémon* aqui no grupo, a partir das ${LJ.DE}h. Pra capturar, é só escrever o nome dele.\n\n🎯 *Quanto mais o grupo capturar junto, maior o prêmio:*\n${evLista()}\n\n🙌 Todo mundo que *tentar acertar* pelo menos uma vez participa, mesmo sem capturar.\n\n🎁 O raro ou lendário é surpresa e é só seu: você abre na sua Pokédex e tem ${EVT.SEG} segundos pra escrever o nome dele. Libera domingo às 22h, ou antes, se a gente chegar em ${EVT.LEND}. Vale até segunda às 22h.\n\n⏰ E domingo, às 20h, aparece um raro aqui no grupo. Já deixa marcado!`+(loja().comeco?'\n\n🌱 Ainda não joga? Manda */comecar* e escolhe o seu primeiro, de graça.':''),
+const evTextos={aviso:()=>`🎉 *FIM DE SEMANA DE LANÇAMENTO DA CAÇA POKÉMON!*\n\nNeste sábado e domingo aparece o *dobro de Pokémon* aqui no grupo, a partir das 8h. Pra capturar, é só escrever o nome dele.\n\n🎯 *Quanto mais o grupo capturar junto, maior o prêmio:*\n${evLista()}\n\n🙌 Todo mundo que *tentar acertar* pelo menos uma vez participa, mesmo sem capturar.\n\n🎁 O raro ou lendário é surpresa e é só seu: você abre na sua Pokédex e tem ${EVT.SEG} segundos pra escrever o nome dele. Libera domingo às 22h, ou antes, se a gente chegar em ${EVT.LEND}. Vale até segunda às 22h.\n\n⏰ E domingo, às 20h, aparece um raro aqui no grupo. Já deixa marcado!`+(loja().comeco?'\n\n🌱 Ainda não joga? Manda */comecar* e escolhe o seu primeiro, de graça.':''),
  chama:()=>`⏰ *É às 20h!* Daqui a pouco aparece um Pokémon raro aqui no grupo.`+evLinha().replace(/^\n/,'\n\n'),
  deg:i=>{const [q,d]=EVT.DEG[i],p=EVT.DEG[i+1],u=Date.now()<EVT.FIM;return `🎯 *${q} CAPTURAS! ${nDoces(d).toUpperCase()} PRA CADA UM!*\n\n🍬 Já caíram pra todo mundo que tentou acertar.`+(u?' Ainda não tentou? Tenta uma vez até domingo às 22h e ganha também.\n\n':'')+(u?p?`Próximo: ${p[0]} capturas, mais ${nDoces(p[1])}.`:`Próximo: ${EVT.RAR} capturas, um Pokémon raro pra cada um.`:'');},
  raro:()=>`🔵 *${EVT.RAR} CAPTURAS! TEM UM RARO PRA CADA UM!*\n\nEle libera domingo às 22h, na sua Pokédex. Se a gente chegar em ${EVT.LEND}, vira *lendário* e libera na hora!`,
@@ -7195,7 +7205,7 @@ const evTextos={aviso:()=>`🎉 *FIM DE SEMANA DE LANÇAMENTO DA CAÇA POKÉMON!
 let evVez=0;const evTick=async()=>{const e=evEst(),t=Date.now();if(!e.on||t>EVT.ATE||t-evVez<15000||C.on||respondendo||!dados())return;evVez=t;const n=evCaps().length;
  if(t>=EVT.INI)for(const [q,d] of EVT.DEG)if(n>=q)for(const j of evQuem())if(!dele(KEP,j).some(x=>x.d===q)){jset(KEP,[...(jget(KEP)||[]),{a:j.nome,u:j.ids,d:q,t}]);darDoces(j,d);jor(j,'E',q,d);ev('EVENTO · '+j.nome+' · '+q+' capturas · +'+d);anotar('evento',j.nome,q+' capturas','doces '+d);}
  {const l=jget(KEX)||[],v=l.filter(x=>!x.fim&&x.t0&&t>x.t0+EVT.SEG*1000+EVT.FOLGA+120000);if(v.length){for(const x of v)x.fim=t;jset(KEX,l);}}
- const h=new Date().getHours(),N_=NU(),x=evEst();if(h<LJ.DE||h>=LJ.ATE||N_.pausado()||N_.parado('caca')||N_.leilaoRodando())return;
+ const h=new Date().getHours(),N_=NU(),x=evEst();if(h<8||h>=23||N_.pausado()||N_.parado('caca')||N_.leilaoRodando())return;
  const ab=evAberto(),di=EVT.DEG.map((z,i)=>n>=z[0]?i:-1).reduce((a,b)=>Math.max(a,b),-1);
  // só o aviso do degrau mais alto: se passou de dois de uma vez, não enche o grupo
  const q=!x.av&&!x.falhou&&t<EVT.RARO?'av':ab&&!x.abre?'abre':n>=EVT.RAR&&!x.raro_&&!ab?'raro_':di>=0&&!x['d'+di]&&n<EVT.RAR?'d'+di:!x.ch&&!x.raro&&t>=EVT.RARO-EVT.CHAMA&&t<EVT.RARO-180000?'ch':n<EVT.RAR&&!x.fim&&t>EVT.FIM+EVT.SOBRA?'fim':'';if(!q)return;
@@ -7906,7 +7916,7 @@ C.desfazZerar=()=>{if(C.on)throw 'Tem um Pokémon solto agora. Espera a caçada 
 C.textoInicio=ja=>{const o=loja();if(ja===true)o.comeco=true;const ou=l=>l.map(p=>p.nome).join(', ').replace(/, ([^,]*)$/,' ou $1'),li=o.comeco?comecoPks('livre'):[],ki=o.comeco&&dexStatus().ok?comecoPks('ini'):[],p=[];
  if(li.length)p.push(`Ganha o seu primeiro Pokémon: manda aqui no grupo ${li.map(p=>'*/'+norm(p.nome)+'*').join(', ').replace(/, ([^,]*)$/,' ou $1')}.`);
  if(li.length&&ki.length)p.push(`Quer mais um? Coloca a Pokédex na tela do celular e escolhe ${ou(ki)}. Toca aqui e envia:\n${linkZap('/entrar dex')}`);
- p.push(`Quando um Pokémon aparecer aqui, é só *escrever o nome dele* no grupo pra capturar. Vale pra todo mundo, mesmo sem ter pego os de graça.`+(o.auto?` É todo dia, das ${LJ.DE}h às ${LJ.ATE}h.`:''));
+ p.push(`Quando um Pokémon aparecer aqui, é só *escrever o nome dele* no grupo pra capturar. Vale pra todo mundo, mesmo sem ter pego os de graça.`+(o.auto?` É todo dia, a qualquer hora.`:''));
  if(o.batalha)p.push('Com 3 Pokémon diferentes, você já pode mandar */batalhar*.');
  return CAB+`🎮 *A CAÇA POKÉMON COMEÇOU PRA VALER!*\n\nZeramos tudo, então todo mundo sai do mesmo ponto.`+(o.gens.length<9?` Por enquanto só tem Pokémon de ${o.gens.map(g=>GENS[g-1][0]).join(', ').replace(/, ([^,]*)$/,' e $1')}.`:'')+
  `\n\n*Faz assim:*\n\n`+p.map((x,i)=>`*${i+1}.* ${x}`).join('\n\n')+`\n\n🍬 Cada captura dá pontos e doces. Com os doces você evolui os seus Pokémon.\n`+(o.campeao?`🏆 Toda segunda, o campeão da semana ganha um Pokémon raro.\n`:'')+`\n❓ Ficou com dúvida? Manda */explica* aqui. Boa caçada!`;};
@@ -7952,13 +7962,13 @@ const admin=async m=>{const t=norm(m.txt).trim();const arg=t.split(/\s+/).slice(
  if(t.startsWith(CFG.CMD_SENHA)){await sendSelf('🤖 '+await snCmd(norm(arg.join(' ')).trim()));return;}
  if(t.startsWith(CFG.CMD_SAIU)){let r;try{r='🔴 '+liveSolta(arg.join(' '));}catch(e){r='⚠️ '+e;}await sendSelf('🤖 '+r);return;}
  if(t.startsWith(CFG.CMD_FORCAR)){
-  const f={};const resto=[];
-  for(const a of arg){if(a==='shiny'||a==='brilhante')f.shiny=true;else if(RARS[a])f.r=RARS[a];else if(a==='malori')f.teste=LOJA;else if(a==='teste')f.semContar=true;else resto.push(a);} // v2.70: 'malori' = teste no MALORI TCG
-  if(m.grupo===LOJA)f.teste=LOJA; // v3.66: escrito por você dentro do próprio MALORI TCG
+  const f={};const resto=[];let trub=m.grupo===TRUBBY;
+  for(const a of arg){if(a==='shiny'||a==='brilhante')f.shiny=true;else if(RARS[a])f.r=RARS[a];else if(a==='malori')trub=false;else if(a==='trubby')trub=true;else if(a==='teste')f.semContar=true;else resto.push(a);}
+  if(!trub)f.teste=LOJA; // v4.59: o padrão é o MALORI TCG
   if(f.teste&&!loja().meu){await sendSelf('🤖 O seu spawn no MALORI TCG está desligado no menu (🎴 > Pokémon no grupo).');return;}
   if(resto.length){f.pk=achaPk(resto.join(' '));if(!f.pk){await sendSelf('🤖 Não achei o Pokémon "'+resto.join(' ')+'" na lista.');return;}}
   if(C.on||W.__kdpkm?.on){await sendSelf('🤖 Já tem um jogo rodando no grupo. Manda de novo daqui a pouco.');return;}
-  await sendSelf('🤖 Soltando no '+(f.teste?LOJA+(loja().conta&&!f.semContar?'':' (teste, não conta pontos)'):'grupo')+': '+(f.pk?f.pk.nome:(f.r?'um '+NOME_RAR[f.r]:'um aleatório'))+(f.shiny?' ✨shiny':''));
+  await sendSelf('🤖 Soltando no '+(f.teste?LOJA+(loja().conta&&!f.semContar?'':' (teste, não conta pontos)'):'Trubby')+': '+(f.pk?f.pk.nome:(f.r?'um '+NOME_RAR[f.r]:'um aleatório'))+(f.shiny?' ✨shiny':''));
   ev('dono pediu spawn: '+m.txt);cacar('dono',f);return;}
  if(t.startsWith(CFG.CMD_RESETDEX)){
   const q=arg.join(' ');const caps=capturas();
@@ -8065,7 +8075,7 @@ const RX=/^\/(explica|explicar|explicacao)(\s|$)/;
 const EXPLICA=()=>{const o=loja(),P=CFG.PTS,G=GANHA,on=dexStatus().ok,T=CFG.CMD_TOP2,L=[],nm=c=>comecoPks(c).map(p=>p.nome).join(', ').replace(/, ([^,]*)$/,' ou $1'),ki=on&&comecoPks('ini').length;const add=(k,ic,tit,pal,txt)=>L.push({k,ic,tit,pal:[k,...pal],txt:txt.filter(x=>x!=null).join('\n')});
  if(evEst().on&&Date.now()<EVT.ATE)add('evento','🎉','FIM DE SEMANA DE LANÇAMENTO',['lancamento','fim de semana','premio do evento'],['Sábado e domingo aparece o dobro de Pokémon. Quanto mais o grupo capturar junto, maior o prêmio:','',evLista(),'','🙌 Participa quem tentar acertar pelo menos uma vez, mesmo sem capturar.',`🎁 O raro ou lendário abre na sua Pokédex, com ${EVT.SEG} segundos pra escrever o nome. É uma chance só, até segunda às 22h.`,Date.now()>=EVT.INI?`\nAté agora: ${evCaps().length} ${evCaps().length===1?'captura':'capturas'}.`:null]);
  if(o.comeco)add('comecar','🌱','COMO COMEÇAR',['comeco','comecando','inicial','iniciais','inicio','iniciar','primeiro','aventura','novo','ajuda','regras','bulbasaur','charmander','squirtle'],[`1. Manda no grupo ${comecoPks('livre').map(p=>'*/'+norm(p.nome)+'*').join(', ').replace(/, ([^,]*)$/,' ou $1')}. É de graça, um por pessoa.`,ki?`2. Quer mais um? Manda */entrar dex* no privado da loja e abre o link. Toca em *Colocar na tela do celular*, abre pelo ícone e escolhe ${nm('ini')}.`:null,`${ki?3:2}. Quando um Pokémon aparecer, é só escrever o nome dele no grupo. Vale mesmo sem ter pego os de graça.`,'',o.batalha?'Com 3 Pokémon diferentes, você já pode batalhar.':null,'Esses Pokémon são presente, então não dão ponto nem doce.']);
- add('captura','🌿','COMO CAPTURAR',['capturar','capturo','caca','cacar','spawn','pegar','pego','pokemon','pkm','aparecer','jogo','jogar','horario','horarios','hora','horas','fugir','fuga','sorteio','dica'],['Quando um Pokémon aparecer no grupo, é só escrever o *nome dele*. Se demorar, ele foge.','',o.auto?`⏰ Eles aparecem todo dia, das ${LJ.DE}h às ${LJ.ATE}h.`+(o.mov?' Com o grupo animado, vem mais, a qualquer hora.':''):null,o.sorteio?`🤝 Se alguém acertar nos primeiros ${CFG.SORTEIO_SEG} segundos, quem acertar até ${CFG.SORTEIO_JUNTO} segundos depois também captura. Depois disso, só o primeiro leva.`:'O primeiro que acertar leva.',o.dica?'💡 Se tentarem e ninguém acertar, sai uma dica.':null,'🎁 Quem captura ganha pontos e doces.']);
+ add('captura','🌿','COMO CAPTURAR',['capturar','capturo','caca','cacar','spawn','pegar','pego','pokemon','pkm','aparecer','jogo','jogar','horario','horarios','hora','horas','fugir','fuga','sorteio','dica'],['Quando um Pokémon aparecer no grupo, é só escrever o *nome dele*. Se demorar, ele foge.','',o.auto?`⏰ Eles aparecem todo dia, a qualquer hora.`+(o.mov?' Com o grupo animado, vem mais.':''):null,o.sorteio?`🤝 Se alguém acertar nos primeiros ${CFG.SORTEIO_SEG} segundos, quem acertar até ${CFG.SORTEIO_JUNTO} segundos depois também captura. Depois disso, só o primeiro leva.`:'O primeiro que acertar leva.',o.dica?'💡 Se tentarem e ninguém acertar, sai uma dica.':null,'🎁 Quem captura ganha pontos e doces.']);
  add('dex','📘','POKÉDEX',['pokedex','meuspkm','colecao','lista','site','pagina','link'],['Guarda *tudo que você já teve*, mesmo o que evoluiu ou foi trocado.','','• */dex* mostra o resumo','• */dex completo* mostra a lista inteira','• */meuspkm* mostra os que estão com você agora',on?`\n📱 Na página dá pra ver os desenhos, evoluir, trocar e usar a lojinha. Na aba *Jornal* fica tudo que aconteceu com você: Pokémon, batalhas, doces e itens. Manda */entrar dex* no privado da loja e abre o link.`:null]);
  if(on)add('app','📲','POKÉDEX NA TELA DO CELULAR',['aplicativo','instalar','instalo','baixar','icone','tela','celular','iphone','android'],['1. Manda */entrar dex* no privado da loja e abre o link que chegar.','2. Na página, toca em *Colocar na tela do celular* ou em *Instalar*.','3. Segue os passos que aparecem e abre pelo ícone novo.','',o.comeco&&ki?`🎁 Quem abre pelo ícone ganha um inicial de Kanto: ${nm('ini')}.`:null,'Se o app pedir pra liberar, toca em *Liberar pelo WhatsApp*, envia a mensagem pronta e volta pra ele.']);
  add('doces','🍬','DOCES',['doce','bala','ganhar','checkin','check','diario','diaria','sequencia','gratis'],[`• Captura: ${G.comum} (comum), ${G.incomum} (incomum), ${G.raro} (raro) ou ${G.lendario} (lendário)`,`• Primeira captura do dia: mais ${DIA.PRI}`,on?`• Doce do dia: abre a página da Pokédex e toca em *Pegar*. É ${DIA.Q} por dia, e mais ${DIA.MAIS} a cada ${DIA.CADA} dias seguidos`:null,o.batalha?`• Batalha: ${BAT.GANHA} pra quem vence e ${BAT.PERDE} pra quem perde`:null,o.batalha?`• Ginásio vencido: ${BAT.GIN} por dia`:null,'',`Servem pra */evoluir*, */nomear*${on?' e comprar na lojinha (*/explica loja*)':''}. O seu total aparece no */dex*.`]);
