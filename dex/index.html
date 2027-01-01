@@ -2,7 +2,7 @@
 <html lang="pt-BR">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
 <meta name="robots" content="noindex">
 <title>Pokédex do grupo</title>
 <meta name="theme-color" content="#1c3557">
@@ -15,9 +15,10 @@
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Jersey+15&display=swap">
 <style>
+*{touch-action:pan-x pan-y} /* sem zoom (pedido do dono): só rolar e tocar */
 *{box-sizing:border-box;min-width:0}
 body{margin:0;color-scheme:light;background:#1c3557;color:#1d2636;font:400 20px/1.2 'Jersey 15','Trebuchet MS',sans-serif;font-synthesis:none;-webkit-tap-highlight-color:transparent}
-button,input,select{font:inherit;color:inherit;border:0;touch-action:manipulation}button{cursor:pointer}
+button,input,select{font:inherit;color:inherit;border:0}button{cursor:pointer}
 :focus-visible{outline:3px solid #ffcf3f;outline-offset:2px}
 [hidden]{display:none!important}
 #ds{max-width:760px;min-height:100vh;margin:auto;padding:10px;background:linear-gradient(100deg,#dfe6ee,#b9c6d6 55%,#9fb0c5);box-shadow:inset 0 0 0 2px #f6f9fc,inset 0 0 0 4px #8696ad}
@@ -102,6 +103,8 @@ dialog{border:0;padding:0;margin:auto;width:min(94vw,460px);max-height:92vh;back
 <dialog id="fi" aria-labelledby="fn"></dialog>
 <dialog id="ai" aria-labelledby="an"></dialog>
 <script src="dados.js"></script>
+<script>for(const e of ['gesturestart','gesturechange'])document.addEventListener(e,x=>x.preventDefault(),{passive:false});document.addEventListener('touchmove',e=>{if(e.touches.length>1&&e.cancelable)e.preventDefault();},{passive:false}); // o iPhone ignora o user-scalable
+</script>
 <script>
 {
 const FB=window.__dexfb||'https://malori-batalha-default-rtdb.firebaseio.com/dex/pub',GENS=[['Kanto',151],['Johto',251],['Hoenn',386],['Sinnoh',493],['Unova',649],['Kalos',721],['Alola',809],['Galar',905],['Paldea',1025]],RAR=['Comum','Incomum','Raro','Lendário'],CUSTO=[6,15,25,25];
