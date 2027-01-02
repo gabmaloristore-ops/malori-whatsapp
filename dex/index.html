@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
 <meta name="robots" content="noindex">
-<meta name="versao" content="4.97">
+<meta name="versao" content="4.98">
 <title>Pokédex do grupo</title>
 <meta name="theme-color" content="#1c3557">
 <meta name="mobile-web-app-capable" content="yes">
@@ -240,7 +240,7 @@ const NOV=[
  {v:'4.97',d:'01/01',h:'22:34',t:[['⏰','O /proximo agora é 1 vez por dia pra cada um. Escolhe bem a hora!']]},
  {v:'4.95',d:'01/01',h:'22:30',t:[['👆','Com um Pokémon aberto aqui na Pokédex, arrasta o dedo pro lado e já vai pro próximo, sem fechar. As setas embaixo fazem o mesmo.']]},
  {v:'4.94',d:'01/01',h:'22:27',t:[['⏰','Quer saber quando vem o próximo Pokémon? Manda /proximo no grupo e eu digo mais ou menos o horário.']]},
- {v:'4.90',d:'01/01',h:'22:14',t:[['🤝','Chamar um amigo ficou mais fácil: o convite leva pro grupo, e seu amigo escolhe quem chamou numa lista, sem precisar escrever nome.']]},
+ {v:'4.90',d:'01/01',h:'22:14',t:[['🤝','Chamar um amigo ficou mais fácil: agora você tem um link de convite só seu. Ele mostra o passo a passo pro seu amigo e já sabe que foi você quem chamou.']]},
  {v:'4.89',d:'01/01',h:'22:02',t:[['🎁','Dá pra doar um Pokémon pra outra pessoa: abre ele aqui na Pokédex e toca em Doar. No grupo, responde a mensagem dela com /doarpkm e o nome. Conta como uma troca do dia, e quem ganha vê no topo da Pokédex.']]},
  {v:'4.86',d:'01/01',h:'21:54',t:[['📖','Comandos novos: /manual mostra como jogar, e /grupo dá o link de entrada do grupo pra você mandar pros amigos.']]},
  {v:'4.84',d:'01/01',h:'21:43',t:[['🤝','Agora são 15 segundos pra capturar junto: se o primeiro acertar nos 30 segundos iniciais, quem acertar até 15 segundos depois também leva o seu.'],['✏️','Nome comprido, de 8 letras ou mais, vale com até duas letras erradas. Manda só o nome, sem mais nada na mensagem.']]},
@@ -361,7 +361,7 @@ const graminha=()=>{const b=$('gm'),j=D?.p?.[eu],h=hoje(),y=j?.gm||[0,0,0,0,0,0,
  b.innerHTML=`<p>🌿 Graminha do dia${te===1?' (teste, só você vê)':''}</p>${ok?'':`<p class="leg" style="margin-top:4px">Não capturou no grupo hoje? Tem um Pokémon comum e ${pl(g[3],'doce','doces')} te esperando aqui.</p><ul>${l(a,'Pegar o doce do dia')}${l(p,'Participar: uma mensagem no grupo, ginásio, batalha ou plateia')}${l(t,`Abre às ${g[0]}h e vai até 00h`)}</ul>`}${!ch?(ok?libera:''):!noApp()&&!te?`<p class="leg" style="margin-top:6px">${CEL?'Pra entrar, abre a Pokédex pelo ícone na tela do celular.':'Pra entrar, abre a Pokédex no celular, pelo ícone na tela.'}</p>${CEL&&mem('dex_app')!=='1'?'<button class="b inst">Colocar na tela do celular</button>':''}`:ok?`<button class="b ent">${st===1?'Voltar pra graminha':'Entrar na graminha'}</button>${te?'':'<p class="leg" style="margin-top:6px">Vai até 00h.</p>'}`:''}${te?'':`<p class="leg" style="margin-top:6px">Nesta semana: ${sem}/${g[1]}</p>`}`;
  const q=b.querySelector('.inst'),e=b.querySelector('.ent');if(q)q.onclick=()=>$('apb').click();if(e)e.onclick=()=>prAbre('comum',st===1,g);};
 // v4.71: chamar um amigo. D.ic = [prêmios [[eu,ele],…], dias da 2ª etapa, dias, janela, dias com captura, raros por mês, doces depois disso]; j.am = meus amigos; j.ao = 3 raros pra escolher; j.aq = quem me chamou
-const amigo=()=>{const b=$('am'),j=D?.p?.[eu],c=D?.ic;b.hidden=!j||!c||!!ver;if(b.hidden)return;const ch=mem('dex_k_'+eu),l=j.am||[],q=j.aq,dd=n=>pl(n,'doce','doces'),tx=`Bora jogar Pokémon no WhatsApp com a gente? 🎮\n\nAparece um Pokémon no grupo, e quem escreve o nome dele captura.\n\n${c?.[7]?`1. Entra no grupo:\n${c[7]}\n\n2. Lá no grupo, manda:\n/comecar\n\nVocê já começa com um de graça.`:`Toca aqui e envia, que você já começa com um de graça:\nhttps://wa.me/5511952977978?text=${encodeURIComponent('/convite '+eu)}`}`;
+const amigo=()=>{const b=$('am'),j=D?.p?.[eu],c=D?.ic;b.hidden=!j||!c||!!ver;if(b.hidden)return;const ch=mem('dex_k_'+eu),l=j.am||[],q=j.aq,dd=n=>pl(n,'doce','doces'),tx=`Bora jogar Pokémon no WhatsApp com a gente? 🎮\n\nAparece um Pokémon no grupo, e quem escreve o nome dele captura.\n\nToca aqui, que você já começa com um de graça:\n${new URL('../convite/?c='+eu,location.href).href}`;
  const si=x=>x[4]===1?'completou! Seu raro está esperando a loja liberar':x[4]===2?'completou! Escolhe o seu raro':x[4]>2&&x[4]<6?['','','','completou ✔',`completou ✔ (+${c[6]} 🍬)`,'completou'][x[4]]:x[4]===6?'o convite venceu':`${x[2]} de ${c[2]} dias · captura em ${Math.min(x[3],c[4])} de ${c[4]}`;
  b.innerHTML=(j.ao?`<p>🎁 Seu amigo jogou ${c[2]} dias! Escolhe um raro, é seu:</p>${ch?`<div class="esc">${j.ao.map(n=>`<button data-n="${n}"><img src="${img(n)}" alt=""><span>${seg(P.get(n).nome)}</span></button>`).join('')}</div><p class="as leg" role="status" hidden></p>`:libera}`:'')
   +(q?`<p>🤝 ${seg(q[0])} te chamou</p><p class="leg" style="margin-top:4px">${q[1]<1?`Na sua primeira captura no grupo você ganha ${dd(c[0][0][1])} a mais.`:q[1]<2?`Com ${c[1]} dias jogando você ganha ${dd(c[0][1][1])}. Está em ${q[2]}.`:`Com ${c[2]} dias jogando você ganha ${dd(c[0][2][1])}. Está em ${q[2]} de ${c[2]}, com captura em ${Math.min(q[3],c[4])} de ${c[4]} dias.`}</p>`:'')
