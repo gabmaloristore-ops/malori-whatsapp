@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
 <meta name="robots" content="noindex">
-<meta name="versao" content="5.04">
+<meta name="versao" content="5.05">
 <title>Pokédex do grupo</title>
 <meta name="theme-color" content="#1c3557">
 <meta name="mobile-web-app-capable" content="yes">
@@ -237,6 +237,7 @@ const T={
 let JG='';
 // v4.63 (pedido do dono): novidades do jogo, só o que vale pra todo mundo. Nunca pôr aqui: IV, comandos e testes do dono, prêmio por compra. A mais nova em cima; v = versão e h = hora em que subiu (22:03 é trocado na publicação); versão nova acende a bolinha na aba
 const NOV=[
+ {v:'5.05',d:'02/01',h:'00:27',t:[['📣','Venceu o ginásio? Agora tem um botão na tela da vitória pra avisar no grupo. Só sai se você tocar.'],['📰','O Jornal do grupo agora também mostra quem venceu o ginásio, o 1º da plateia, a luta contra o lendário, quem participou da live e as metas do evento.']]},
  {v:'5.04',d:'02/01',h:'00:03',t:[['🌿','A lista da graminha também mostra se você já capturou no grupo hoje: ✅ ainda não, ❌ já capturou.']]},
  {v:'5.03',d:'01/01',h:'23:58',t:[['🌿','A graminha do dia agora tem um lugar fixo no topo daqui. Ela mostra se você já capturou hoje, o que falta pra entrar, e libera sozinha às 20h.']]},
  {v:'5.02',d:'01/01',h:'23:48',t:[['🤝','O botão de chamar um amigo agora copia o convite pronto. É só colar na conversa dele.']]},
@@ -282,18 +283,18 @@ const novT=()=>{const b=document.querySelector('#abas [data-a=jor]');if(b)b.clas
 const jBt=j=>`<div class="fil fj">${[['',minha()?'Meu jornal':'De '+seg(j.n)],['1','Do grupo'],['n','Novidades']].map(([c,t])=>`<button data-jg="${c}" aria-pressed="${JG===c}"${c==='n'&&+(mem('dex_nov')||0)<+NOV[0].v?' class="nv"':''}>${t}</button>`).join('')}</div>`;
 const jLig=()=>pn.querySelectorAll('[data-jg]').forEach(b=>b.onclick=()=>{JG=b.dataset.jg;jornal();});
 const novid=j=>{try{localStorage.dex_nov=NOV[0].v;}catch(e){}novT();pn.innerHTML=jBt(j)+NOV.map(x=>`<div class="jod"><h2>Versão ${x.v}</h2><small>${x.d} às ${x.h}</small></div><ul class="nvl">${x.t.map(([e,t])=>`<li><span aria-hidden="true">${e}</span><span>${t}</span></li>`).join('')}</ul>`).join('');jLig();};
-const JP='cgseolrtbmThIq';
+const JP='cgseolrtbmThIqGPRSE';
 const jNm=(n,s)=>(s?'✨':'')+(P.get(n)?.nome||'Pokémon');
 // devolve [desenho ou nº do Pokémon, texto, detalhe]. q = nome de quem fez, no do grupo
-const jLin=([,k,x],q)=>{const e=q?seg(q)+' ':'',v=(a,b)=>q?e+b:a,n=Array.isArray(x)&&jNm(x[0],x[1]),pk=(a,b,d)=>[[x[0],x[1]],v(a,b)+' '+n,d];
+const jLin=([,k,x],q)=>{const e=q?seg(q)+' ':'',v=(a,b)=>q?e+b:a,n=Array.isArray(x)&&jNm(x[0],x[1]),pk=(a,b,d)=>[[x[0],x[1]],v(a,b)+' '+n,d],[x0,mais]=[].concat(x),jt=(a,b,c)=>!q?a:mais?`${seg(q)} e mais ${mais} ${c}`:e+b;
  switch(k){case 'c':return pk('Capturou','capturou');case 'g':return pk('Ganhou','ganhou');case 'h':return pk('Achou na graminha:','achou na graminha:');case 'I':return pk('Ganhou por chamar um amigo:','chamou um amigo e ganhou');case 'A':return ['🤝',x[2]?`Convite de ${seg(x[0])}: ${['','primeira captura','3 dias jogando','7 dias jogando'][x[1]]}`:`${seg(x[0])}, que você chamou: ${['','primeira captura','3 dias jogando','7 dias jogando'][x[1]]}`];case 's':return pk('Começou com','começou a aventura com');case 'o':return pk('Nasceu do ovo:','chocou um ovo:');case 'v':return pk('Comprou na vitrine:','');case 'l':return pk('Capturou o lendário da semana:','capturou o lendário da semana:');
  case 'e':return [[x[0],x[1]],x[2]?v('Evoluiu ','evoluiu ')+jNm(x[2],x[1])+' pra '+n:v('Evoluiu pra ','evoluiu pra ')+n];case 'r':return [[x[0],x[1]],v('Arriscou ','arriscou ')+jNm(x[2])+', veio '+n];
  case 't':return [[x[2],x[3]],(x[0]?v('Trocou ','trocou ')+n+' por ':v('Recebeu ','recebeu '))+jNm(x[2],x[3]),x[4]?'Com '+seg(x[4]):''];
  case 'q':return [[x[0],x[1]],x[3]?v('Doou ','doou ')+n:v('Recebeu de doação: ','recebeu de doação: ')+n,(x[3]?'Pra ':'De ')+seg(x[2])];
  case 'b':return [x[1]?'🏆':'⚔️',q?`${e}venceu ${seg(x[0])}`:(x[1]?'Venceu ':'Perdeu pra ')+seg(x[0]),x[2]?'Luta de chefão':'Batalha'];
- case 'G':return ['🏟️',`Venceu o ginásio${D.gn?.[1]?.[x]?': '+seg(D.gn[1][x]):''}`];case 'T':return [['🥇','🥈','🥉'][x-1]||'🏆',v('Ficou','ficou')+` em ${x}º no torneio`];case 'm':return ['🏅',v('Medalha: ','ganhou a medalha ')+(D.md?.[x]?.[0]||'nova')];
- case 'E':return ['🎉',`O grupo chegou a ${x} capturas`,'Evento de lançamento'];case 'i':return ['🎒','Comprou: '+(ITS[x]?.[0]||'item'),'Item de batalha'];case 'p':{const z=pedra(x);return [z?.[2]||'🪨','Comprou: '+(z?.[1]||'pedra')];}case 'O':return ['🥚','Comprou um ovo '+(OV[x]||'de tipo')];case 'n':return [[x[0],0],`Deu o nome “${seg(x[1])}” pro ${jNm(x[0])}`];
- case 'f':return ['☀️','Primeira captura do dia'];case 'd':return ['🍬','Pegou o doce do dia'];case 'P':return ['👀','1º lugar na plateia'];case 'R':return ['🟣',x?'Ajudou a derrubar o lendário':'Lutou contra o lendário'];case 'S':return ['🔑','Acertou a senha da live'];case 'D':return ['🎁','Doces da malori TCG'];}return null;};
+ case 'G':return ['🏟️',v('Venceu','venceu')+` o ginásio${D.gn?.[1]?.[x]?': '+seg(D.gn[1][x]):''}`];case 'T':return [['🥇','🥈','🥉'][x-1]||'🏆',v('Ficou','ficou')+` em ${x}º no torneio`];case 'm':return ['🏅',v('Medalha: ','ganhou a medalha ')+(D.md?.[x]?.[0]||'nova')];
+ case 'E':return ['🎉',`O grupo chegou a ${x0} capturas`,'Evento de lançamento'];case 'i':return ['🎒','Comprou: '+(ITS[x]?.[0]||'item'),'Item de batalha'];case 'p':{const z=pedra(x);return [z?.[2]||'🪨','Comprou: '+(z?.[1]||'pedra')];}case 'O':return ['🥚','Comprou um ovo '+(OV[x]||'de tipo')];case 'n':return [[x[0],0],`Deu o nome “${seg(x[1])}” pro ${jNm(x[0])}`];
+ case 'f':return ['☀️','Primeira captura do dia'];case 'd':return ['🍬','Pegou o doce do dia'];case 'P':return ['👀',v('1º lugar na plateia','ficou em 1º lugar na plateia')];case 'R':return ['🟣',x0?jt('Ajudou a derrubar o lendário','ajudou a derrubar o lendário','ajudaram a derrubar o lendário'):jt('Lutou contra o lendário','lutou contra o lendário','lutaram contra o lendário')];case 'S':return ['🔑',jt('Acertou a senha da live','acertou a senha da live','acertaram a senha da live')];case 'D':return ['🎁','Doces da malori TCG'];}return null;};
 const jornal=()=>{if(JG==='n')return novid(cur());const j=cur(),tx=minha()&&!JG,l=(JG&&D.jg?D.jg.map(([i,...y])=>[y,(D.p[i]||{}).n||'Treinador']):JG?Object.values(D.p).flatMap(z=>(z.jo||[]).filter(y=>JP.includes(y[1])&&!(y[1]==='b'&&!y[2][1])&&!(y[1]==='t'&&!y[2][5]&&y[2][0])&&!(y[1]==='q'&&!y[2][3])).map(y=>[y,z.n])):(j.jo||[]).filter(y=>tx||JP.includes(y[1])).map(y=>[y,''])).map((z,i)=>[...z,i]).sort((a,b)=>b[0][0]-a[0][0]||b[2]-a[2]).slice(0,20);
  const dia=m=>Math.floor((m-180)/1440),h=hoje(),nd=d=>d===h?'Hoje':d===h-1?'Ontem':ddmm(d),hr=m=>{const z=(m-180)%1440;return String(Math.floor(z/60)).padStart(2,'0')+':'+String(z%60).padStart(2,'0');},G_=[];
  for(const [y,q] of l){const r=jLin(y,q);if(!r)continue;const d=dia(y[0]);let g=G_[G_.length-1];if(!g||g.d!==d)G_.push(g={d,h:[],k:[],a:0,b:0});const c=tx&&y[3]||0;c>0?g.a+=c:g.b-=c;g.k.push(y);g.h.push(`<div class="jo">${Array.isArray(r[0])?`<img src="${img(...r[0])}" alt="" loading="lazy">`:`<span aria-hidden="true">${r[0]}</span>`}<span>${r[1]}<small>${hr(y[0])}${r[2]?' · '+r[2]:''}</small></span>${c?`<b class="${c>0?'ma':'mn'}">${c>0?'+':'−'}${Math.abs(c)} 🍬</b>`:'<i></i>'}</div>`);}
