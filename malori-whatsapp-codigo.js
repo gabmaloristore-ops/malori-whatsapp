@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         malori TCG · WhatsApp (tudo num script só)
 // @namespace    malori-tcg
-// @version      4.87
+// @version      4.88
 // @description  Todos os scripts do WhatsApp da malori TCG num arquivo só: Núcleo (um por vez, /pausa, /status, /cmd), spoiler + Pix/envio + dados de envio, ajuste Pix/frete, lista de clientes, status na planilha, leilão automático, oferta do dia no grupo (19h), Caça Pokémon.
 // @match        https://web.whatsapp.com/*
 // @grant        GM_xmlhttpRequest
@@ -28,6 +28,7 @@
 // v4.84 (01/01/2027): mais folga na captura (pedido do dono): nome de 8 letras ou mais aceita duas letras erradas, se a mensagem for só o palpite e nenhum outro Pokémon tiver nome tão parecido; e capturar junto passou de 8 s pra 15 s.
 // v4.83 (01/01/2027): lembretes do MALORI TCG ganham o manual pra iniciantes (pedido do dono), uma vez sim, uma não, no lugar de alternar só Pokédex e site.
 // v4.82 (01/01/2027): manual pra iniciantes (página manual/) no /explica e na Pokédex (pedido do dono). Mudou regra em EXPLICA? Conferir manual/index.html também.
+// v4.88 (01/01/2027): a ordem dos três lembretes do grupo (manual, Pokédex e site) gira a cada dia (pedido do dono).
 // v4.87 (01/01/2027): o que o dono faz com o /sudo não entra no Jornal, nem o lado da outra pessoa na troca (pedido dele).
 // v4.86 (01/01/2027): lembretes do manual, da Pokédex e do site saem os três todo dia, cada um na sua faixa de horário. Comandos /manual e /grupo pra qualquer um; escritos pelo dono, valem em qualquer conversa (pedidos dele).
 // v4.85 (01/01/2027): /sudo, só do dono (pedido dele): por alguns minutos, ou num comando só, ele joga sem as travas da Caça (espera e limite da troca, descanso e custo da evolução, loja, ovo, nome, graminha, começo). Não mexe em captura, batalha, torneio nem nas outras partes do script. /darpkm com "escondido": entra na Pokédex da pessoa sem aviso no grupo nem no Jornal.
@@ -315,7 +316,7 @@ const __corpo=function(){
 
 const U=typeof unsafeWindow!=='undefined'?unsafeWindow:window;
 if(U.__maloriTudo)return;
-const TUDO=U.__maloriTudo={versao:((U.__maloriCarregador||{}).codigo)||'4.87',partes:{}};
+const TUDO=U.__maloriTudo={versao:((U.__maloriCarregador||{}).codigo)||'4.88',partes:{}};
 const KD_LIGADO=false; // v3.65: jogo /kdpkm desligado a pedido do Gabriel; true traz tudo de volta (jogo, menu, comandos e textos)
 const parte=(nome,fn)=>{try{fn();TUDO.partes[nome]='ok';}catch(e){TUDO.partes[nome]='ERRO: '+e;try{console.error('[malori] parte '+nome+' falhou',e);}catch(x){}}};
 // v2.13: nome que aparece no GRUPO = só o primeiro nome ("Bruna trubby 0770 Ramos" → "Bruna"; "~ João" → "João"; só número → reserva)
@@ -5762,10 +5763,10 @@ setInterval(P.up,2500);
 });
 // ======== PARTE: Lembretes do grupo (v1.2, 01/01/2027) ========
 // Três lembretes curtos no MALORI TCG, cada um com o próprio horário: manual do jogo, Pokédex e site. Padrão: os três todo dia (pedido do dono, v4.86).
-// Horário sorteado dentro da faixa de cada um (JAN). Vai pelos módulos do WhatsApp: não mexe na tela e não marca ninguém.
+// Horário sorteado dentro das três faixas do dia (JAN), e a ordem dos três gira a cada dia. Vai pelos módulos do WhatsApp: não mexe na tela e não marca ninguém.
 // Espera leilão, Pokémon no grupo, tudo pausado e mensagem recente do robô; sempre 1 h entre um lembrete e outro. Passou das 21h sem dar: fica pro dia seguinte.
 parte('Lembretes do grupo',()=>{
-if(U.__lembrete)return;const GRUPO='MALORI TCG',K='malori_lembretes',ORD=['manual','dex','site'],JAN={manual:[11,13],dex:[14,16],site:[16.5,18]},DE=11,ATE=21,ENTRE=60*60000,QUIETO=10*60000,MAX=14;
+if(U.__lembrete)return;const GRUPO='MALORI TCG',K='malori_lembretes',ORD=['manual','dex','site'],JAN=[[11,13],[14,16],[16.5,18]],DE=11,ATE=21,ENTRE=60*60000,QUIETO=10*60000,MAX=14;
 const AUTO='🤖 _Mensagem automática da malori TCG_';
 // A linha do evento só vai com ele ligado e até domingo 03/01, 20h
 const MAN_EV='\n\n🎉 Neste sábado e domingo aparece o dobro de Pokémon, e quem tentar acertar já participa dos prêmios do grupo.',evOn=()=>{try{return Date.now()<Date.parse('2027-01-03T20:00:00-03:00')&&!!JSON.parse(localStorage.malori_caca_evento||'{}').on;}catch(e){return false;}};
@@ -5780,8 +5781,10 @@ site:[
 const jget=()=>{try{return JSON.parse(localStorage[K]||'{}')||{};}catch(e){return {};}},jset=o=>{localStorage[K]=JSON.stringify(o);};
 const L=U.__lembrete={v:'1.2',ORD,MAX,NOME:{manual:'📖 Manual do jogo',dex:'📘 Pokédex da Caça',site:'🛒 Site da loja'},TEXTOS:[...T.manual,MAN_EV,...T.dex,...T.site],erro:''};
 const N=()=>U.__nucleo,ev=t=>{const n=N();if(n&&n.ev)n.ev('LEMBRETE '+t);};
-// horário sorteado na faixa do lembrete, "dias" dias depois de "base"
-const sorteia=(k,base,dias)=>{const d=new Date(base),[x,y]=JAN[k];d.setHours(0,0,0,0);d.setDate(d.getDate()+dias);return d.getTime()+Math.floor((x+Math.random()*(y-x))*3600000);};
+// a ordem gira (pedido do dono): manual, Pokédex, site num dia; site, manual, Pokédex no outro; Pokédex, site, manual no terceiro. 02/01/2027 é o primeiro
+const faixa=(k,d)=>{const n=Math.round((Date.UTC(d.getFullYear(),d.getMonth(),d.getDate())-Date.UTC(2027,0,2))/864e5);return ((ORD.indexOf(k)+Math.floor(n/Math.max(1,+jget().cada||1)))%3+3)%3;};
+// horário sorteado na faixa do lembrete naquele dia, "dias" dias depois de "base"
+const sorteia=(k,base,dias)=>{const d=new Date(base);d.setHours(0,0,0,0);d.setDate(d.getDate()+dias);const [x,y]=JAN[faixa(k,d)];return d.getTime()+Math.floor((x+Math.random()*(y-x))*3600000);};
 // o primeiro horário que ainda não passou
 const proximo=k=>{const h=sorteia(k,Date.now(),0);return h>Date.now()?h:sorteia(k,Date.now(),1);};
 // {cada: de quantos em quantos dias, px:{lembrete: próximo}, vez:{lembrete: quantos já foram}, ult, ultQual}. Estado de antes da v1.2 (um só horário, a cada 3 dias) recomeça com todos diários
@@ -6482,7 +6485,7 @@ TELAS.lembrete=['Lembretes do grupo',()=>{const l=W.__lembrete;if(!l){corpo.repl
  if(off)c.append(bloco('⏸️ Os lembretes estão desligados.'),linha(botao('Ligar',()=>{N().voltarParte('lembrete','menu');M.ir('lembrete',true);},{cor:'verde'})));
  else c.append(bloco(l.ORD.slice().sort((x,y)=>o.px[x]-o.px[y]).map(k=>`${l.NOME[k]}: ${l.quando(o.px[k])}`).join('\n')+(o.ult?`\nÚltimo: ${l.NOME[o.ultQual]}, ${new Date(o.ult).toLocaleString('pt-BR').slice(0,17)}`:'')));
  const q=el('div','display:flex;align-items:center;gap:8px;margin:6px 0'),b=(t,x,r)=>{const e=botao(t,()=>{l.cada(o.cada+x);diz('');M.ir('lembrete',true);},{css:'flex:none;width:40px;font-size:16px'});e.setAttribute('aria-label',r);e.disabled=o.cada+x<1||o.cada+x>l.MAX;if(e.disabled)e.style.opacity='.4';return e;},n=el('strong','min-width:52px;text-align:center;font-size:16px',o.cada+(o.cada===1?' dia':' dias'));n.dataset.cada='1';
- q.append(el('span','flex:1;font-size:14px','Cada um sai a cada'),b('−',-1,'Mais seguido'),n,b('+',1,'Mais espaçado'));c.append(q,el('div',FRACO+'margin-bottom:8px','Manual perto do meio-dia, Pokédex à tarde e site no fim da tarde. Se tiver leilão ou Pokémon no grupo, espera acabar. Sem marcar ninguém.'));
+ q.append(el('span','flex:1;font-size:14px','Cada um sai a cada'),b('−',-1,'Mais seguido'),n,b('+',1,'Mais espaçado'));c.append(q,el('div',FRACO+'margin-bottom:8px','Um entre 11h e 13h, um entre 14h e 16h e um entre 16h30 e 18h. A ordem dos três muda a cada dia. Se tiver leilão ou Pokémon no grupo, espera acabar. Sem marcar ninguém.'));
  for(const k of ['manual','dex','site']){const d=el('div',CARD),t=l.texto(k);d.dataset.lembrete=k;d.append(el('div','font-weight:600;margin-bottom:4px',l.NOME[k]),el('div','white-space:pre-wrap;font-size:12px',t));
   d.append(linha(botao('Mandar agora',()=>confirma(d,'Mandar esse lembrete no MALORI TCG agora?','Mandar',async()=>{diz('Mandando…','espera');try{await l.manda(k);M.ir('lembrete',true);diz('✅ Mandado no MALORI TCG.');}catch(e){diz('⚠️ '+erroTxt(e),'erro');}}))));c.append(d);}
  corpo.replaceChildren(c);}];
@@ -6642,7 +6645,7 @@ quandoPronto(()=>parte('Atualização',()=>{
 const W=U,RAW='https://raw.githubusercontent.com/gabmaloristore-ops/malori-whatsapp/main/malori-whatsapp-codigo.js',K='malori_atualiza';
 // v2.90: a versão "rodando" vem do próprio cabeçalho (@version) que o carregador 4.0 leu; o número fixo abaixo é só reserva.
 // (10/12: a v2.89 subiu o @version mas esqueceu este número → achava que estava velha e recarregava sem parar.)
-let AQUI='4.87';{const cc=(U.__maloriCarregador||{}).codigo;if(cc&&cc!=='?')AQUI=cc;}
+let AQUI='4.88';{const cc=(U.__maloriCarregador||{}).codigo;if(cc&&cc!=='?')AQUI=cc;}
 const sleep=x=>new Promise(r=>setTimeout(r,x));
 const jg=()=>{try{return JSON.parse(localStorage[K]||'{}')}catch(e){return {}}},js=o=>{try{localStorage[K]=JSON.stringify(o)}catch(e){}};
 const num=v=>String(v||'0').split('.').map(x=>parseInt(x)||0),maior=(a,b)=>{const x=num(a),y=num(b);for(let i=0;i<Math.max(x.length,y.length);i++){if((x[i]||0)!==(y[i]||0))return (x[i]||0)>(y[i]||0);}return false;};
