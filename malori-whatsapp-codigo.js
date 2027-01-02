@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         malori TCG · WhatsApp (tudo num script só)
 // @namespace    malori-tcg
-// @version      4.83
+// @version      4.84
 // @description  Todos os scripts do WhatsApp da malori TCG num arquivo só: Núcleo (um por vez, /pausa, /status, /cmd), spoiler + Pix/envio + dados de envio, ajuste Pix/frete, lista de clientes, status na planilha, leilão automático, oferta do dia no grupo (19h), Caça Pokémon.
 // @match        https://web.whatsapp.com/*
 // @grant        GM_xmlhttpRequest
@@ -25,6 +25,7 @@
 // v2.76 (09/12/2026): abrir conversa — se a busca pelo nome inteiro não acha (emoji, "/" no nome, ex.: "🌊 Mar de Cartas/Grifo Geek", "VIT STORE TCG 💎🔥"), busca pelo pedaço de texto do nome e confere pelo título.
 // v2.75 (09/12/2026): atualização sem o Tampermonkey checar — o script instalado vira um carregador (v3.0) que puxa este arquivo (malori-whatsapp-codigo.js) por @require; com "Recursos externos → Intervalo de atualizações: Sempre" no Tampermonkey, a versão nova entra na próxima recarga.
 // v2.74 (09/12/2026): divulgação — no dia da live, a live passa na frente do leilão; VIT, PJ (2 posts/dia) e Biludo (até 5) recebem live E o outro tema no mesmo dia.
+// v4.84 (01/01/2027): mais folga na captura (pedido do dono): nome de 8 letras ou mais aceita duas letras erradas, se a mensagem for só o palpite e nenhum outro Pokémon tiver nome tão parecido; e capturar junto passou de 8 s pra 15 s.
 // v4.83 (01/01/2027): lembretes do MALORI TCG ganham o manual pra iniciantes (pedido do dono), uma vez sim, uma não, no lugar de alternar só Pokédex e site.
 // v4.82 (01/01/2027): manual pra iniciantes (página manual/) no /explica e na Pokédex (pedido do dono). Mudou regra em EXPLICA? Conferir manual/index.html também.
 // v4.81 (01/01/2027): os comandos de troca no grupo voltam a valer (pedido do dono): /trocar, /aceito e /recuso, com a resposta no grupo e 30 min de prazo. A troca pedida na Pokédex continua só nela, 24 h (campo pg).
@@ -311,7 +312,7 @@ const __corpo=function(){
 
 const U=typeof unsafeWindow!=='undefined'?unsafeWindow:window;
 if(U.__maloriTudo)return;
-const TUDO=U.__maloriTudo={versao:((U.__maloriCarregador||{}).codigo)||'4.83',partes:{}};
+const TUDO=U.__maloriTudo={versao:((U.__maloriCarregador||{}).codigo)||'4.84',partes:{}};
 const KD_LIGADO=false; // v3.65: jogo /kdpkm desligado a pedido do Gabriel; true traz tudo de volta (jogo, menu, comandos e textos)
 const parte=(nome,fn)=>{try{fn();TUDO.partes[nome]='ok';}catch(e){TUDO.partes[nome]='ERRO: '+e;try{console.error('[malori] parte '+nome+' falhou',e);}catch(x){}}};
 // v2.13: nome que aparece no GRUPO = só o primeiro nome ("Bruna trubby 0770 Ramos" → "Bruna"; "~ João" → "João"; só número → reserva)
@@ -6625,7 +6626,7 @@ quandoPronto(()=>parte('Atualização',()=>{
 const W=U,RAW='https://raw.githubusercontent.com/gabmaloristore-ops/malori-whatsapp/main/malori-whatsapp-codigo.js',K='malori_atualiza';
 // v2.90: a versão "rodando" vem do próprio cabeçalho (@version) que o carregador 4.0 leu; o número fixo abaixo é só reserva.
 // (10/12: a v2.89 subiu o @version mas esqueceu este número → achava que estava velha e recarregava sem parar.)
-let AQUI='4.83';{const cc=(U.__maloriCarregador||{}).codigo;if(cc&&cc!=='?')AQUI=cc;}
+let AQUI='4.84';{const cc=(U.__maloriCarregador||{}).codigo;if(cc&&cc!=='?')AQUI=cc;}
 const sleep=x=>new Promise(r=>setTimeout(r,x));
 const jg=()=>{try{return JSON.parse(localStorage[K]||'{}')}catch(e){return {}}},js=o=>{try{localStorage[K]=JSON.stringify(o)}catch(e){}};
 const num=v=>String(v||'0').split('.').map(x=>parseInt(x)||0),maior=(a,b)=>{const x=num(a),y=num(b);for(let i=0;i<Math.max(x.length,y.length);i++){if((x[i]||0)!==(y[i]||0))return (x[i]||0)>(y[i]||0);}return false;};
@@ -6710,7 +6711,7 @@ const CFG={
   PTS:{comum:1,incomum:2,raro:4,lendario:10},      // pontos por captura
   MULT_SHINY:3,                // shiny vale 3x
   LEND_SEG:90, LEND_JUNTO:20, // v4.72: as mesmas duas janelas, no lendário (pedido do dono)
-  SORTEIO_SEG:30, SORTEIO_JUNTO:8, // v4.39: se o primeiro acerta nesses 30 s, quem acertar até 8 s (v4.69, eram 5) depois dele também captura (chave no menu). Vale igual pro dono
+  SORTEIO_SEG:30, SORTEIO_JUNTO:15, // v4.39: se o primeiro acerta nesses 30 s, quem acertar até 15 s (v4.84; eram 8 na v4.69 e 5 antes) depois dele também captura (chave no menu). Vale igual pro dono
   ADIA_MIN:10,                 // v0.6: tela ocupada/pausa na hora de aparecer → tenta de novo em 10 min
 };
 const NOME_RAR={comum:'Comum',incomum:'Incomum',raro:'Raro',lendario:'Lendário'};
@@ -6874,6 +6875,8 @@ const acertou=(txt,pk)=>{const tk=norm(txt).split(/[^a-z0-9]+/).filter(Boolean).
  const cand=[];for(let i=0;i<tk.length;i++)for(let k=1;k<=3&&i+k<=tk.length&&!usado[i+k-1];k++)cand.push(tk.slice(i,i+k).join(''));
  // v4.59: nome de 4 ou 5 letras também aceita uma letra errada, se a mensagem for só o palpite (numa frase, palavra comum viraria acerto)
  const so=tk.length<=3&&!usado.some(Boolean)?tk.join(''):'';if(so.length>=3&&meus.some(a=>a&&(a.length===4||a.length===5)&&lev(so,a)<=1))return true;
+ // v4.84: nome de 8 letras ou mais aceita duas letras erradas ("elektrabuzz"), só quando a mensagem é o palpite e nenhum outro Pokémon tem nome tão perto do que a pessoa escreveu
+ if(so.length>=7){const d=Math.min(9,...meus.filter(a=>a&&a.length>=8&&Math.abs(a.length-so.length)<=2).map(a=>lev(so,a)));if(d<=2&&![...nomes].some(x=>!meus.includes(x)&&Math.abs(x.length-so.length)<=d&&lev(so,x)<=d))return true;}
  return meus.some(a=>a&&a.length>=6&&cand.some(t=>Math.abs(t.length-a.length)<=1&&lev(t,a)<=1));};
 
 // v3.67: alguém tentou? Mensagem curta com o nome de um Pokémon, mesmo escrito meio errado
