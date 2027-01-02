@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         malori TCG · WhatsApp (tudo num script só)
 // @namespace    malori-tcg
-// @version      4.85
+// @version      4.86
 // @description  Todos os scripts do WhatsApp da malori TCG num arquivo só: Núcleo (um por vez, /pausa, /status, /cmd), spoiler + Pix/envio + dados de envio, ajuste Pix/frete, lista de clientes, status na planilha, leilão automático, oferta do dia no grupo (19h), Caça Pokémon.
 // @match        https://web.whatsapp.com/*
 // @grant        GM_xmlhttpRequest
@@ -28,6 +28,7 @@
 // v4.84 (01/01/2027): mais folga na captura (pedido do dono): nome de 8 letras ou mais aceita duas letras erradas, se a mensagem for só o palpite e nenhum outro Pokémon tiver nome tão parecido; e capturar junto passou de 8 s pra 15 s.
 // v4.83 (01/01/2027): lembretes do MALORI TCG ganham o manual pra iniciantes (pedido do dono), uma vez sim, uma não, no lugar de alternar só Pokédex e site.
 // v4.82 (01/01/2027): manual pra iniciantes (página manual/) no /explica e na Pokédex (pedido do dono). Mudou regra em EXPLICA? Conferir manual/index.html também.
+// v4.86 (01/01/2027): lembretes do manual, da Pokédex e do site saem os três todo dia, cada um na sua faixa de horário. Comandos /manual e /grupo pra qualquer um; escritos pelo dono, valem em qualquer conversa (pedidos dele).
 // v4.85 (01/01/2027): /sudo, só do dono (pedido dele): por alguns minutos, ou num comando só, ele joga sem as travas da Caça (espera e limite da troca, descanso e custo da evolução, loja, ovo, nome, graminha, começo). Não mexe em captura, batalha, torneio nem nas outras partes do script. /darpkm com "escondido": entra na Pokédex da pessoa sem aviso no grupo nem no Jornal.
 // v4.81 (01/01/2027): os comandos de troca no grupo voltam a valer (pedido do dono): /trocar, /aceito e /recuso, com a resposta no grupo e 30 min de prazo. A troca pedida na Pokédex continua só nela, 24 h (campo pg).
 // v4.80 (01/01/2027): TROCA TODA NA POKÉDEX (pedido do dono): pedir, aceitar, recusar e cancelar só pela página, e nada da troca sai no grupo. O pedido vale 24 h (eram 30 min) e quem pediu vê a resposta na Pokédex. /trocar, /aceito e /recuso só mostram o caminho. Com a Pokédex online desligada, volta a ser pelo grupo.
@@ -313,7 +314,7 @@ const __corpo=function(){
 
 const U=typeof unsafeWindow!=='undefined'?unsafeWindow:window;
 if(U.__maloriTudo)return;
-const TUDO=U.__maloriTudo={versao:((U.__maloriCarregador||{}).codigo)||'4.85',partes:{}};
+const TUDO=U.__maloriTudo={versao:((U.__maloriCarregador||{}).codigo)||'4.86',partes:{}};
 const KD_LIGADO=false; // v3.65: jogo /kdpkm desligado a pedido do Gabriel; true traz tudo de volta (jogo, menu, comandos e textos)
 const parte=(nome,fn)=>{try{fn();TUDO.partes[nome]='ok';}catch(e){TUDO.partes[nome]='ERRO: '+e;try{console.error('[malori] parte '+nome+' falhou',e);}catch(x){}}};
 // v2.13: nome que aparece no GRUPO = só o primeiro nome ("Bruna trubby 0770 Ramos" → "Bruna"; "~ João" → "João"; só número → reserva)
@@ -816,6 +817,7 @@ N.textoCmds=()=>['🤖 *Comandos dos scripts*','',
  '👥 *No grupo* (Trubby x Malori e MALORI TCG)',
  ...(KD_LIGADO?['• /kdpkm · Quem é esse Pokémon (só no Trubby x Malori)','• /resetpkm · zera o ranking dele (só vale se for você)']:[]),
  '• /cmd · no MALORI TCG, qualquer um manda e vê só os comandos que todo mundo pode usar (/cmd troca filtra)',
+ '• /manual · o link do manual do jogo · /grupo · o link de entrada do grupo (qualquer um usa no grupo e no privado; escrito por você, vale em qualquer conversa)',
  '• /explica dex · explica cada parte do jogo: captura, dex, doces, evoluir, troca, batalha... (/explica mostra os assuntos; qualquer um usa)',
  '• /rankpkm · ranking da caça da semana'+(KD_LIGADO?' e do Quem é esse Pokémon':' (/topcaca faz o mesmo)'),
  '• /dex · Pokédex de quem mandou: tudo que já teve (/dex completo = lista todos)',
@@ -5716,22 +5718,26 @@ P.PIX='💳 A chave *Pix (CNPJ)* da malori TCG vai na mensagem de baixo, sozinha
 P.SITE='🛒 Site da malori TCG: https://tinyurl.com/maloritcg\n\nLá tem tudo que está disponível: lacrados, cartas avulsas e acessórios. É só montar o carrinho e finalizar pelo WhatsApp 😉';
 P.BAT='⚔️ Bora uma batalha Pokémon? Nós dois abrimos este mesmo link, cada um no seu celular, e montamos o time na hora:';
 P.linkBat=()=>'https://gabmaloristore-ops.github.io/malori-whatsapp/batalha/?'+Date.now().toString(36)+'#livre='+[...crypto.getRandomValues(new Uint8Array(6))].map(n=>'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'[n%32]).join('');
-P.TEXTOS=[P.PIX,P.SITE,P.BAT];
-P.NOME={pix:'a chave Pix',site:'o link do site',pixsite:'o link do site e a chave Pix',batalha:'um link de batalha aberto'};
+P.MAN='📖 Manual do jogo de Pokémon do grupo, com um treino pra testar: https://gabmaloristore-ops.github.io/malori-whatsapp/manual/';
+P.GRU='👥 Grupo da malori TCG no WhatsApp. Entra por aqui: https://chat.whatsapp.com/G8LPWU0n7kE1zrQeWkbdkf';
+P.TEXTOS=[P.PIX,P.SITE,P.BAT,P.MAN,P.GRU];
+P.NOME={pix:'a chave Pix',site:'o link do site',pixsite:'o link do site e a chave Pix',batalha:'um link de batalha aberto',manual:'o link do manual',grupo:'o link do grupo'};
 // o comando tem que ser a mensagem inteira: "/pix", "/site", "/pix site", "/site pix"
-P.ler=t=>{if(/^\s*\/\s?link\s?batalha\s*$/i.test(String(t||'')))return 'batalha';const m=String(t||'').trim().toLowerCase().match(/^\/\s?(pix|site|pix\s*(?:e\s+)?site|site\s*(?:e\s+)?pix)$/);return !m?null:m[1]==='pix'||m[1]==='site'?m[1]:'pixsite';};
+P.ler=t=>{if(/^\s*\/\s?link\s?batalha\s*$/i.test(String(t||'')))return 'batalha';const g=String(t||'').trim().toLowerCase().match(/^\/(manual|grupo)$/);if(g)return g[1];const m=String(t||'').trim().toLowerCase().match(/^\/\s?(pix|site|pix\s*(?:e\s+)?site|site\s*(?:e\s+)?pix)$/);return !m?null:m[1]==='pix'||m[1]==='site'?m[1]:'pixsite';};
 P.chave=()=>(U.__auto&&U.__auto.PIX_KEY)||'';
-P.msgs=tipo=>tipo==='batalha'?(l=>[P.BAT+'\n\n'+l+'\n\n🔑 Sala *'+l.split('=').pop()+'*'])(P.linkBat()):[...(tipo!=='pix'?[P.SITE]:[]),...(tipo!=='site'?[P.PIX,P.chave()]:[])];
-P.mandar=async(chat,tipo)=>{const H=U.__hidetag;if(!H||!H.ok())throw 'o WhatsApp Web não deixou mandar agora';if(tipo!=='site'&&tipo!=='batalha'&&!P.chave())throw 'a chave Pix ainda não carregou';
+P.msgs=tipo=>tipo==='manual'?[P.MAN]:tipo==='grupo'?[P.GRU]:tipo==='batalha'?(l=>[P.BAT+'\n\n'+l+'\n\n🔑 Sala *'+l.split('=').pop()+'*'])(P.linkBat()):[...(tipo!=='pix'?[P.SITE]:[]),...(tipo!=='site'?[P.PIX,P.chave()]:[])];
+P.mandar=async(chat,tipo)=>{const H=U.__hidetag;if(!H||!H.ok())throw 'o WhatsApp Web não deixou mandar agora';if(/pix/.test(tipo)&&!P.chave())throw 'a chave Pix ainda não carregou';
  for(const t of P.msgs(tipo)){const r=await H.mandar(chat,t);if(!r||r.messageSendResult!=='OK')throw 'o WhatsApp não confirmou o envio';}
  P.enviados++;return true;};
 const evento=t=>{const n=U.__nucleo;if(n&&n.ev)n.ev(t);};
+// /manual e /grupo: nos grupos do jogo e no seu chat quem responde é a Caça
+P.daCaca=(tipo,ch,n)=>{if(!/^(manual|grupo)$/.test(tipo)||n.parado('caca'))return false;const eu=n.selfChat&&n.selfChat();return ['MALORI TCG','Trubby x Malori 🧬'].includes(String(ch.formattedTitle||ch.name||'').trim())||!!(eu&&eu.id&&eu.id._serialized===ch.id._serialized);};
 let ocup=false;
 P.tick=async()=>{if(ocup)return;const H=U.__hidetag,n=U.__nucleo;if(!H||!H.ok()||!n||!P.chave())return;ocup=true;
  try{const C=U.require('WAWebCollections'),de=Date.now()-JANELA,novos=[];
   let vistos={};try{vistos=JSON.parse(localStorage[KV]||'{}')||{};}catch(e){}
   for(const ch of C.Chat.getModelsArray()){if(!ch.id||!ch.msgs||(ch.t||0)*1000<de||/@(newsletter|broadcast)$/.test(ch.id._serialized||''))continue;
-   for(const m of ch.msgs.getModelsArray()){if(!m.id||!m.id.fromMe||m.type!=='chat'||m.t*1000<de)continue;const tipo=P.ler(m.body);if(!tipo)continue;
+   for(const m of ch.msgs.getModelsArray()){if(!m.id||!m.id.fromMe||m.type!=='chat'||m.t*1000<de)continue;const tipo=P.ler(m.body);if(!tipo||P.daCaca(tipo,ch,n))continue;
     const id=String(m.id.id||m.id._serialized||'');if(id&&!vistos[id])novos.push({ch,tipo,id,t:m.t});}}
   if(!novos.length)return;
   // marca antes de mandar: se algo falhar no meio, avisa você em vez de repetir a chave pro cliente
@@ -5753,17 +5759,17 @@ P.up=async()=>{if(upOc)return;const H=U.__hidetag,n=U.__nucleo;if(!H||!H.ok()||!
   const r=await H.mandar(n.selfChat(),c.raw.trim());if(!r||r.messageSendResult!=='OK')throw 'não confirmado';evento('UP repetiu '+c.raw.trim().slice(0,40));}catch(e){evento('UP falhou: '+(e&&e.message||e));}finally{upOc=false;}};
 setInterval(P.up,2500);
 });
-// ======== PARTE: Lembretes do grupo (v1.0, 30/12/2026) ========
-// De vez em quando manda no MALORI TCG um lembrete curto, alternando: a Pokédex da Caça (o que dá pra fazer com quem foi capturado) e o link do site.
-// Padrão: 1 a cada 3 dias, em horário sorteado entre 11h e 18h (longe da oferta das 19h). Vai pelos módulos do WhatsApp: não mexe na tela e não marca ninguém.
-// Não sai com leilão rodando, Pokémon no grupo, tudo pausado ou /pausa lembrete. PC desligado na hora: sorteia outro horário, nunca solta atrasado.
-// Batalha entre jogadores ainda não existe: quando existir, trocar a frase da batalha nos textos.
+// ======== PARTE: Lembretes do grupo (v1.2, 01/01/2027) ========
+// Três lembretes curtos no MALORI TCG, cada um com o próprio horário: manual do jogo, Pokédex e site. Padrão: os três todo dia (pedido do dono, v4.86).
+// Horário sorteado dentro da faixa de cada um (JAN). Vai pelos módulos do WhatsApp: não mexe na tela e não marca ninguém.
+// Espera leilão, Pokémon no grupo, tudo pausado e mensagem recente do robô; sempre 1 h entre um lembrete e outro. Passou das 21h sem dar: fica pro dia seguinte.
 parte('Lembretes do grupo',()=>{
-if(U.__lembrete)return;const GRUPO='MALORI TCG',K='malori_lembretes',DE=11,ATE=18,ATRASO=60*60000,ADIA=30*60000,MAX=14,INICIO=new Date(2027,0,2,DE).getTime(); // começa no dia 2: no dia 1 a Caça é zerada e já tem o aviso dela
+if(U.__lembrete)return;const GRUPO='MALORI TCG',K='malori_lembretes',ORD=['manual','dex','site'],JAN={manual:[11,13],dex:[14,16],site:[16.5,18]},DE=11,ATE=21,ENTRE=60*60000,QUIETO=10*60000,MAX=14;
 const AUTO='🤖 _Mensagem automática da malori TCG_';
-// v1.1: o manual pra iniciantes sai uma vez sim, uma não, entre os outros dois (manual, Pokédex, manual, site). A linha do evento só vai com ele ligado e até domingo 03/01, 20h
+// A linha do evento só vai com ele ligado e até domingo 03/01, 20h
 const MAN_EV='\n\n🎉 Neste sábado e domingo aparece o dobro de Pokémon, e quem tentar acertar já participa dos prêmios do grupo.',evOn=()=>{try{return Date.now()<Date.parse('2027-01-03T20:00:00-03:00')&&!!JSON.parse(localStorage.malori_caca_evento||'{}').on;}catch(e){return false;}};
-const T={manual:['🌿 *Ainda não entrou no jogo do grupo?*\n\nAparece um Pokémon aqui, você escreve o nome dele e ele é seu. É de graça.\n\nTem um manual bem simples, com um treino pra testar antes:\nhttps://gabmaloristore-ops.github.io/malori-whatsapp/manual/'],
+const T={manual:['🌿 *Ainda não entrou no jogo do grupo?*\n\nAparece um Pokémon aqui, você escreve o nome dele e ele é seu. É de graça.\n\nTem um manual bem simples, com um treino pra testar antes:\nhttps://gabmaloristore-ops.github.io/malori-whatsapp/manual/',
+ '📖 *Quer jogar e não sabe por onde começar?*\n\nO manual mostra em 3 passos como pegar o seu primeiro Pokémon, de graça, e tem um treino de captura:\nhttps://gabmaloristore-ops.github.io/malori-whatsapp/manual/\n\nPra ver o link de novo, manda */manual*.'],
 dex:[
  '🌿 *Quer jogar com a gente? É só escrever!*\n\nQuando um Pokémon aparecer aqui, escreve o *nome dele* no grupo. Quem acerta, captura.\n🌱 Ainda não tem nenhum? Manda */comecar* aqui e ganha o primeiro, de graça.\n🎁 E tem mais um pra quem coloca a Pokédex na tela do celular: */explica comecar*\n\n❓ */explica* mostra como tudo funciona.',
  '🌿 *Apareceu um Pokémon no grupo? Captura, que ele é seu!*\n\nEle fica salvo na sua Pokédex (*/dex*). Cada captura dá doces 🍬, que servem pra evoluir na Pokédex ou com */evoluir*.\n🌱 Ainda não tem nenhum? Manda */comecar* e ganha o primeiro, de graça.\n🔁 Os repetidos você troca na sua Pokédex.\n\n⚔️ Com 3 Pokémon diferentes, você já pode mandar */batalhar*.\n\n❓ */explica* mostra como tudo funciona.'],
@@ -5771,35 +5777,40 @@ site:[
  '🛒 *Já deu uma olhada no site da malori TCG?*\n\nLá fica tudo que está disponível: lacrados, cartas avulsas e acessórios.\nÉ só montar o carrinho e finalizar pelo WhatsApp 😉\n\nhttps://tinyurl.com/maloritcg',
  '🃏 *Procurando alguma carta?*\n\nAs cartas avulsas da loja estão no site, com preço e estado de cada uma. Também tem lacrados e acessórios.\n\nhttps://tinyurl.com/maloritcg\n\nFicou com dúvida? Chama no privado 😉']};
 const jget=()=>{try{return JSON.parse(localStorage[K]||'{}')||{};}catch(e){return {};}},jset=o=>{localStorage[K]=JSON.stringify(o);};
-const L=U.__lembrete={v:'1.1',MAX,NOME:{manual:'📖 Manual do jogo',dex:'📘 Pokédex da Caça',site:'🛒 Site da loja'},TEXTOS:[...T.manual,MAN_EV,...T.dex,...T.site],erro:''};
+const L=U.__lembrete={v:'1.2',ORD,MAX,NOME:{manual:'📖 Manual do jogo',dex:'📘 Pokédex da Caça',site:'🛒 Site da loja'},TEXTOS:[...T.manual,MAN_EV,...T.dex,...T.site],erro:''};
 const N=()=>U.__nucleo,ev=t=>{const n=N();if(n&&n.ev)n.ev('LEMBRETE '+t);};
-// horário sorteado, "dias" dias depois de "base"
-const sorteia=(base,dias)=>{const d=new Date(base);d.setHours(DE,0,0,0);d.setDate(d.getDate()+dias);return d.getTime()+Math.floor(Math.random()*(ATE-DE)*3600000);};
-const amanha=()=>sorteia(Date.now(),1);
-L.estado=()=>{const o={cada:3,qual:'dex',vez:{},...jget()};o.cada=Math.max(1,Math.min(MAX,Math.round(+o.cada)||3));if(!T[o.qual])o.qual='dex';if(!o.man){o.man=1;o.qual='manual';if(o.prox)jset(o);}if(!o.prox){o.prox=Date.now()<INICIO?sorteia(INICIO,0):amanha();jset(o);}return o;};
+// horário sorteado na faixa do lembrete, "dias" dias depois de "base"
+const sorteia=(k,base,dias)=>{const d=new Date(base),[x,y]=JAN[k];d.setHours(0,0,0,0);d.setDate(d.getDate()+dias);return d.getTime()+Math.floor((x+Math.random()*(y-x))*3600000);};
+// o primeiro horário que ainda não passou
+const proximo=k=>{const h=sorteia(k,Date.now(),0);return h>Date.now()?h:sorteia(k,Date.now(),1);};
+// {cada: de quantos em quantos dias, px:{lembrete: próximo}, vez:{lembrete: quantos já foram}, ult, ultQual}. Estado de antes da v1.2 (um só horário, a cada 3 dias) recomeça com todos diários
+L.estado=()=>{const o={vez:{},...jget()};let m=false;if(!o.px){o.px={};o.cada=1;for(const k of ['qual','prox','man','alt','erros'])delete o[k];m=true;}o.cada=Math.max(1,Math.min(MAX,Math.round(+o.cada)||1));for(const k of ORD)if(!o.px[k]){o.px[k]=proximo(k);m=true;}if(m)jset(o);o.qual=ORD.reduce((a,k)=>o.px[k]<o.px[a]?k:a);o.prox=o.px[o.qual];return o;};
+const poe=(k,t,x={})=>{const o={...jget(),...x};o.px={...o.px,[k]:t};jset(o);};
 L.texto=k=>{const c=U.__caca,x=T[k][((L.estado().vez||{})[k]||0)%T[k].length];return (c&&c.loja&&!c.loja().comeco?x.replace(/\n[🌱🎁][^\n]*/gu,''):x)+(k==='manual'&&evOn()?MAN_EV:'')+'\n\n'+AUTO;};
 L.quando=t=>{const d=new Date(t),h=new Date(),a=new Date();a.setDate(a.getDate()+1);return (d.toDateString()===h.toDateString()?'hoje':d.toDateString()===a.toDateString()?'amanhã':d.toLocaleDateString('pt-BR',{weekday:'long',day:'2-digit',month:'2-digit'}))+', por volta das '+d.toLocaleTimeString('pt-BR',{hour:'2-digit',minute:'2-digit'});};
 L.resumo=()=>{const n=N(),o=L.estado();return (n&&n.parado('lembrete')?' · desligado':' · próximo: '+L.quando(o.prox))+(L.erro?' ⚠️ '+L.erro:'');};
-L.cada=x=>{const o=L.estado();o.cada=Math.max(1,Math.min(MAX,x));if(o.ult)o.prox=Math.max(sorteia(o.ult,o.cada),amanha());jset(o);return o;};
+L.cada=x=>{const o=L.estado();o.cada=Math.max(1,Math.min(MAX,x));const em=o.em||{};for(const k of ORD)if(em[k]){const t=sorteia(k,em[k],o.cada);o.px[k]=t>Date.now()?t:proximo(k);if(new Date(o.px[k]).toDateString()===new Date(em[k]).toDateString())o.px[k]=sorteia(k,Date.now(),1);}jset(o);return L.estado();};
 // por que não dá pra mandar agora ('' = pode)
 L.impede=()=>{const n=N(),H=U.__hidetag,c=U.__caca;if(!n||!H||!H.ok())return 'o WhatsApp Web ainda não está pronto';if(n.pausa())return 'está tudo pausado';if(n.leilaoRodando())return 'tem leilão rodando no grupo';if(c&&c.on)return 'tem Pokémon no grupo agora';return '';};
 let ocup=false;
 L.manda=async k=>{if(ocup)throw 'já tem um lembrete saindo';const x=L.impede();if(x)throw x;ocup=true;
  try{const H=U.__hidetag,r=await H.mandar(H.chat(GRUPO),L.texto(k));if(!r||r.messageSendResult!=='OK')throw 'o WhatsApp não confirmou o envio';
-  const o=L.estado();o.vez={...o.vez,[k]:((o.vez||{})[k]||0)+1};o.ult=Date.now();o.ultQual=k;if(k!=='manual')o.alt=k;o.qual=k!=='manual'?'manual':o.alt==='dex'?'site':'dex';o.prox=sorteia(o.ult,o.cada);o.erros=0;jset(o);L.erro='';ev(k+' mandado; próximo '+new Date(o.prox).toLocaleString('pt-BR'));return true;}
+  const o=L.estado(),t=Date.now();o.vez={...o.vez,[k]:((o.vez||{})[k]||0)+1};o.ult=t;o.ultQual=k;o.em={...o.em,[k]:t};o.px[k]=sorteia(k,t,o.cada);if(o.er)delete o.er[k];jset(o);L.erro='';ev(k+' mandado; próximo '+new Date(o.px[k]).toLocaleString('pt-BR'));return true;}
  finally{ocup=false;}};
-L.tick=async()=>{const n=N();if(ocup||!n)return;const t=Date.now(),o=L.estado();if(t<o.prox)return;
- if(t-o.prox>ATRASO||new Date(t).getHours()>=ATE){o.prox=amanha();o.erros=0;jset(o);return;}
- if(n.parado('lembrete')||n.pausado()||L.impede())return;
- const adia=()=>{const a=L.estado();a.prox=t+ADIA;jset(a);};
- // o robô acabou de falar no grupo: espera meia hora pra não juntar duas mensagens
+L.tick=async()=>{const n=N();if(ocup||!n)return;const t=Date.now(),o=L.estado(),hr=new Date(t).getHours(),amanha=k=>sorteia(k,t,1);
+ // ficou pra trás de um dia pro outro, ou passou das 21h: sorteia de novo
+ for(const k of ORD)if(o.px[k]<=t&&(hr>=ATE||new Date(o.px[k]).toDateString()!==new Date(t).toDateString()))poe(k,hr>=ATE?amanha(k):proximo(k));
+ if(hr>=ATE||hr<DE)return;
+ // jogo desligado: não chama ninguém pra jogar
+ const q=L.estado(),k=ORD.filter(x=>q.px[x]<=t&&(x==='site'||!n.parado('caca'))).sort((a,c)=>q.px[a]-q.px[c])[0];
+ if(!k||n.parado('lembrete')||n.pausado()||t-(q.ult||0)<ENTRE||L.impede())return;
+ // o robô acabou de falar no grupo: espera 10 min de silêncio dele pra não juntar duas mensagens
  let ult=null;try{const ms=U.__hidetag.chat(GRUPO).msgs.getModelsArray();ult=ms[ms.length-1];}catch(e){}
- if(ult&&ult.id&&ult.id.fromMe&&t-ult.t*1000<ADIA)return adia();
- // Caça desligada: não chama ninguém pra jogar
- const k=n.parado('caca')?'site':o.qual;
- try{await L.manda(k);await n.pvMod('🤖 Mandei o lembrete no MALORI TCG: '+L.NOME[k]+'. Próximo: '+L.quando(L.estado().prox)+'. Pra mudar ou desligar: menu 🎴 > Lembretes do grupo.');}
- catch(e){L.erro=String(e&&e.message||e);ev('falhou: '+L.erro);const a=L.estado();a.erros=(a.erros||0)+1;
-  if(a.erros<3){a.prox=t+10*60000;jset(a);}else{a.erros=0;a.prox=amanha();jset(a);await n.pvMod('🤖 ⚠️ O lembrete do grupo não saiu ('+L.erro+'). Tento de novo amanhã.');}}};
+ if(ult&&ult.id&&ult.id.fromMe&&t-ult.t*1000<QUIETO)return;
+ if(q.er&&q.er[k]&&t<q.er[k].t)return;
+ try{await L.manda(k);await n.pvMod('🤖 Mandei o lembrete no MALORI TCG: '+L.NOME[k]+'. Pra mudar ou desligar: menu 🎴 > Lembretes do grupo.');}
+ catch(e){L.erro=String(e&&e.message||e);ev('falhou: '+L.erro);const a=jget(),x=((a.er||{})[k]||{}).n||0;
+  if(x<2)poe(k,a.px[k],{er:{...a.er,[k]:{n:x+1,t:t+10*60000}}});else{poe(k,amanha(k),{er:{...a.er,[k]:null}});await n.pvMod('🤖 ⚠️ O lembrete do grupo não saiu ('+L.NOME[k]+': '+L.erro+'). Tento de novo amanhã.');}}};
 setInterval(()=>{L.tick().catch(()=>{});},60000);
 });
 
@@ -6213,7 +6224,7 @@ quandoPronto(()=>parte('Menu na tela',()=>{
 const W=U,D=document,KPOS='malori_menu_pos',KVIU='malori_menu_viu';if(W.__menu)return;
 const M=W.__menu={v:'2.0',aberto:false,tela:'inicio'};
 const ITENS=[
- ['Grupo da loja',[['oferta','Oferta do dia no grupo','1x por dia, às 19h, da aba Oferta do dia. Junto vai a divulgação do leilão no grupo.'],['boasvindas','Boas-vindas','Mensagem pra quem entra no grupo.'],['lembrete','Lembretes do grupo','De vez em quando: link do site e como funciona a Pokédex.'],['guarda','Avisos de moderação','Recusa o pedido de entrada de banidos e avisa só você: banido, gente da lista de alerta e lacrado sem permissão.']]],
+ ['Grupo da loja',[['oferta','Oferta do dia no grupo','1x por dia, às 19h, da aba Oferta do dia. Junto vai a divulgação do leilão no grupo.'],['boasvindas','Boas-vindas','Mensagem pra quem entra no grupo.'],['lembrete','Lembretes do grupo','Todo dia: manual do jogo, Pokédex e link do site.'],['guarda','Avisos de moderação','Recusa o pedido de entrada de banidos e avisa só você: banido, gente da lista de alerta e lacrado sem permissão.']]],
  ['Parceiros',[['divulga','Divulgação nos parceiros','Posts do dia nos grupos parceiros.']]],
  ['Clientes no privado',[['pix','Pix e envio automático','Responde quem pede a chave ou o envio.'],['avaliacao','Pedido de avaliação','Quando os Correios entregam. Desligado, quem receber nesse tempo não ganha a mensagem.']]],
  ['Jogos e consultas',[['caca','Caça Pokémon','Pokémon que aparece no grupo.'],...(KD_LIGADO?[['kdpkm','Quem é esse Pokémon','O jogo do /kdpkm.']]:[]),['liga','/liga nos grupos','Preço da Liga pra quem pedir.'],['zoeira','Comandos de brincadeira','/zoeira, /ping e outros. Só você e os adms podem usar.']]],
@@ -6468,9 +6479,9 @@ TELAS.pokemon=['Pokémon no MALORI TCG',()=>{const k=W.__caca;if(!k||!k.loja){co
 TELAS.lembrete=['Lembretes do grupo',()=>{const l=W.__lembrete;if(!l){corpo.replaceChildren(bloco('Os lembretes não carregaram.'));return;}
  const c=el('div'),o=l.estado(),off=N().parado('lembrete');
  if(off)c.append(bloco('⏸️ Os lembretes estão desligados.'),linha(botao('Ligar',()=>{N().voltarParte('lembrete','menu');M.ir('lembrete',true);},{cor:'verde'})));
- else c.append(bloco(`Próximo: ${l.NOME[o.qual]}\n${l.quando(o.prox)}`+(o.ult?`\nÚltimo: ${l.NOME[o.ultQual]}, ${new Date(o.ult).toLocaleString('pt-BR').slice(0,17)}`:'')));
+ else c.append(bloco(l.ORD.slice().sort((x,y)=>o.px[x]-o.px[y]).map(k=>`${l.NOME[k]}: ${l.quando(o.px[k])}`).join('\n')+(o.ult?`\nÚltimo: ${l.NOME[o.ultQual]}, ${new Date(o.ult).toLocaleString('pt-BR').slice(0,17)}`:'')));
  const q=el('div','display:flex;align-items:center;gap:8px;margin:6px 0'),b=(t,x,r)=>{const e=botao(t,()=>{l.cada(o.cada+x);diz('');M.ir('lembrete',true);},{css:'flex:none;width:40px;font-size:16px'});e.setAttribute('aria-label',r);e.disabled=o.cada+x<1||o.cada+x>l.MAX;if(e.disabled)e.style.opacity='.4';return e;},n=el('strong','min-width:52px;text-align:center;font-size:16px',o.cada+(o.cada===1?' dia':' dias'));n.dataset.cada='1';
- q.append(el('span','flex:1;font-size:14px','Um a cada'),b('−',-1,'Mais seguido'),n,b('+',1,'Mais espaçado'));c.append(q,el('div',FRACO+'margin-bottom:8px','O manual vai uma vez sim, uma não. No meio, alterna Pokédex e site. Em horário sorteado entre 11h e 18h. Não sai com leilão rodando nem com Pokémon na tela. Sem marcar ninguém.'));
+ q.append(el('span','flex:1;font-size:14px','Cada um sai a cada'),b('−',-1,'Mais seguido'),n,b('+',1,'Mais espaçado'));c.append(q,el('div',FRACO+'margin-bottom:8px','Manual perto do meio-dia, Pokédex à tarde e site no fim da tarde. Se tiver leilão ou Pokémon no grupo, espera acabar. Sem marcar ninguém.'));
  for(const k of ['manual','dex','site']){const d=el('div',CARD),t=l.texto(k);d.dataset.lembrete=k;d.append(el('div','font-weight:600;margin-bottom:4px',l.NOME[k]),el('div','white-space:pre-wrap;font-size:12px',t));
   d.append(linha(botao('Mandar agora',()=>confirma(d,'Mandar esse lembrete no MALORI TCG agora?','Mandar',async()=>{diz('Mandando…','espera');try{await l.manda(k);M.ir('lembrete',true);diz('✅ Mandado no MALORI TCG.');}catch(e){diz('⚠️ '+erroTxt(e),'erro');}}))));c.append(d);}
  corpo.replaceChildren(c);}];
@@ -6630,7 +6641,7 @@ quandoPronto(()=>parte('Atualização',()=>{
 const W=U,RAW='https://raw.githubusercontent.com/gabmaloristore-ops/malori-whatsapp/main/malori-whatsapp-codigo.js',K='malori_atualiza';
 // v2.90: a versão "rodando" vem do próprio cabeçalho (@version) que o carregador 4.0 leu; o número fixo abaixo é só reserva.
 // (10/12: a v2.89 subiu o @version mas esqueceu este número → achava que estava velha e recarregava sem parar.)
-let AQUI='4.85';{const cc=(U.__maloriCarregador||{}).codigo;if(cc&&cc!=='?')AQUI=cc;}
+let AQUI='4.86';{const cc=(U.__maloriCarregador||{}).codigo;if(cc&&cc!=='?')AQUI=cc;}
 const sleep=x=>new Promise(r=>setTimeout(r,x));
 const jg=()=>{try{return JSON.parse(localStorage[K]||'{}')}catch(e){return {}}},js=o=>{try{localStorage[K]=JSON.stringify(o)}catch(e){}};
 const num=v=>String(v||'0').split('.').map(x=>parseInt(x)||0),maior=(a,b)=>{const x=num(a),y=num(b);for(let i=0;i<Math.max(x.length,y.length);i++){if((x[i]||0)!==(y[i]||0))return (x[i]||0)>(y[i]||0);}return false;};
@@ -7967,7 +7978,7 @@ const lerPV=async(vistos,de)=>{const C_=W.require('WAWebCollections'),self=NU().
   const solto=m=>/^\/convite(\s|$)/.test(pvTxt(m))&&!ult.some(x=>x&&x.id&&x.id.fromMe&&x.t>=m.t)&&((jget(KTV)||{})[m.id.id]||0)<3;
   const m=ult.find(m=>m&&m.id&&!m.id.fromMe&&m.type==='chat'&&m.t*1000>=(/^\/(comecar|convite|naolembra)(\s|$)/.test(pvTxt(m))?deC:de)&&(!vistos.includes(String(m.id.id))||solto(m))&&(pvTxt(m)==='/naolembra'||RX.test(pvTxt(m))||SO_GRUPO.test(pvTxt(m))||/^\/(lendario|resultado|ginasio|topbatalha|entrar|cancelar|torneio|ovo|medalhas?|comecar|convite|indicar|convidar|treino)(\s|$)/.test(pvTxt(m))&&batPode(m,pvTxt(m))));if(!m)continue;
   if(solto(m)){const o=jget(KTV)||{};jset(KTV,Object.fromEntries([...Object.entries(o).filter(([k])=>k!==m.id.id),[m.id.id,(o[m.id.id]||0)+1]].slice(-30)));}vistos.push(String(m.id.id));jset(KC,vistos.slice(-600));const t=pvTxt(m),k=C_.Contact.get(ch.id)||m.senderObj||{},eu=jogador(nomeContato(k,ch.id),k,ch.id),u=usos['pv|'+eu.nome]=(usos['pv|'+eu.nome]||[]).filter(x=>Date.now()-x<FREIO.MIN*60000);if(u.length>=FREIO.N*2){ev('privado: '+soCmd(t)+' ignorado, muitos seguidos de '+eu.nome);return true;}u.push(Date.now());
-  const r=eu.nome==='Alguém'?'Não consegui ver quem você é. Manda no grupo, por favor.':t==='/naolembra'?graPara(eu):RX.test(t)?textoExplica(t.replace(/^\S+\s*/,'')):SO_GRUPO.test(t)?`O *${soCmd(t)}* funciona no grupo da malori TCG. Manda lá 😉\nAqui no privado você pode usar */entrar dex*, */ginasio*, */treino*${loja().ovo?', */ovo*':''} e */explica*.`:await batalhaCmd(m,ch,'',t,eu);if(r){const x=await W.__hidetag.mandar(ch,W.__hidetag.fim(CAB+r),{quotedMsg:m});if(!x||x.messageSendResult!=='OK')throw 'resposta no privado não confirmada';}ev('privado: '+soCmd(t)+' respondido pra '+eu.nome);return true;}catch(e){if(!pvErro.has(ch)){pvErro.set(ch,1);ev('ERRO no privado de '+(ch.formattedTitle||ch.id&&ch.id.user)+': '+e);avisaDono(`Não consegui responder no privado de ${ch.formattedTitle||'uma pessoa'} (${String(e&&e.message||e).slice(0,80)}).`);}}
+  const r=eu.nome==='Alguém'?'Não consegui ver quem você é. Manda no grupo, por favor.':t==='/naolembra'?graPara(eu):RX.test(t)?explicaCmd(t):SO_GRUPO.test(t)?`O *${soCmd(t)}* funciona no grupo da malori TCG. Manda lá 😉\nAqui no privado você pode usar */entrar dex*, */ginasio*, */treino*${loja().ovo?', */ovo*':''} e */explica*.`:await batalhaCmd(m,ch,'',t,eu);if(r){const x=await W.__hidetag.mandar(ch,W.__hidetag.fim(CAB+r),{quotedMsg:m});if(!x||x.messageSendResult!=='OK')throw 'resposta no privado não confirmada';}ev('privado: '+soCmd(t)+' respondido pra '+eu.nome);return true;}catch(e){if(!pvErro.has(ch)){pvErro.set(ch,1);ev('ERRO no privado de '+(ch.formattedTitle||ch.id&&ch.id.user)+': '+e);avisaDono(`Não consegui responder no privado de ${ch.formattedTitle||'uma pessoa'} (${String(e&&e.message||e).slice(0,80)}).`);}}
  return false;};
 // v4.08: resultado que a página deixou no Firebase. Vem com a chave da entrada (k), que só os dois jogadores têm. Aqui: {r:código,k:chave}
 const RES='https://malori-batalha-default-rtdb.firebaseio.com/b/malori-resultado.json',KR='malori_caca_res_vistos';
@@ -8339,7 +8350,7 @@ const KC='malori_caca_cmd_loja',RC=/^\/(rankpkm|topcaca|meuspkm|dex(\s+(completo
 // v4.04: /cmd no MALORI TCG, pra qualquer um. Aqui só entra comando que todo mundo pode usar; os do dono e de adm ficam só na lista do seu chat (N.textoCmds)
 const RM=/^\/(cmd|comandos)(\s|$)/;
 // v4.13: /explica assunto. Os números saem da configuração, pra explicação não ficar velha. Aqui não se fala de IV (decisão do dono)
-const RX=/^\/(explica|explicar|explicacao)(\s|$)/;
+const RX=/^\/(explica|explicar|explicacao|manual|grupo)(\s|$)/,RMN=/^\/manual(\s|$)/,RGP=/^\/grupo(\s|$)/; // /manual e /grupo respondem nos mesmos lugares do /explica, só com o link
 const MANUAL='https://gabmaloristore-ops.github.io/malori-whatsapp/manual/';
 const EXPLICA=()=>{const o=loja(),P=CFG.PTS,G=GANHA,on=dexStatus().ok,T=CFG.CMD_TOP2,L=[],nm=c=>comecoPks(c).map(p=>p.nome).join(', ').replace(/, ([^,]*)$/,' ou $1'),ki=on&&comecoPks('ini').length;const add=(k,ic,tit,pal,txt)=>L.push({k,ic,tit,pal:[k,...pal],txt:txt.filter(x=>x!=null).join('\n')});
  add('manual','📖','MANUAL DO JOGO',['iniciante','iniciantes','tutorial','guia','passo'],['Nunca jogou? Aqui tem um treino e os 3 passos pra começar:',MANUAL]);
@@ -8375,6 +8386,7 @@ const textoExplica=q=>{const L=EXPLICA(),p0=norm(q).split(/[^a-z0-9]+/).filter(x
  if(!p0.length)return `📚 *O QUE VOCÊ QUER SABER?*\n\n📖 Nunca jogou? Começa pelo manual:\n${MANUAL}\n\n${lis()}\n\nEscreve um deles. Por exemplo: */explica doces*`;
  const n=(x,p)=>Math.max(...p.map(w=>norm(x.k)===w?4:x.pal.some(y=>norm(y)===w)?3:w.length>3&&x.pal.some(y=>norm(y).startsWith(w)||w.startsWith(norm(y))&&y.length>3)?2:0)),acha=p=>p.length?L.map(x=>[n(x,p),x]).sort((a,b)=>b[0]-a[0])[0]:[0],a=acha(p1),m=a[0]?a:acha(p0);
  return m[0]?`${m[1].ic} *${m[1].tit}*\n\n${m[1].txt}`:`Não achei esse assunto. Tenta um destes:\n\n${lis()}`;};
+const explicaCmd=t=>RGP.test(t)?`👥 *Grupo da malori TCG*\n\nEntra por aqui:\n${ID.GRUPO}${idOn()?'\n\n🎁 Vai chamar alguém pra jogar? Com o seu convite, os dois ganham doces. Na Pokédex, toca em *Chamar um amigo*, ou manda */indicar*.':''}`:textoExplica(RMN.test(t)?'manual':t.replace(/^\S+\s*/,''));
 const cmdsGrupo=()=>['🤖 *Comandos que você pode usar*','',...(dexStatus().ok?['📱 *Evoluir, trocar, dar nome e comprar é mais fácil na Pokédex.* Manda */entrar dex* no privado da loja e abre o link.','']:[]),'🌿 *Pokémon*',
  ...(loja().comeco?['• /comecar · ganha o seu primeiro, de graça']:[]),
  '• /dex · a sua Pokédex (/dex completo mostra tudo)',
@@ -8399,7 +8411,7 @@ const cmdsGrupo=()=>['🤖 *Comandos que você pode usar*','',...(dexStatus().ok
  ...(evEst().on&&Date.now()<EVT.ATE?['• /evento · as metas e os prêmios do fim de semana de lançamento']:[]),
  ...(idOn()?['• /indicar · o seu convite pra chamar um amigo']:[]),
  ...(NU().parado('liga')?[]:['','🃏 *Cartas*','• /liga Charizard ex 125/197 pt · menor preço na Liga Pokémon']),
- '','📚 *Ajuda*','• /explica dex · ensina um assunto (/explica mostra todos)','','Pra achar um: /cmd e o assunto (ex.: /cmd troca)'].join('\n');
+ '','📚 *Ajuda*','• /manual · como jogar, pra quem está começando','• /grupo · o link de entrada do grupo','• /explica dex · ensina um assunto (/explica mostra todos)','','Pra achar um: /cmd e o assunto (ex.: /cmd troca)'].join('\n');
 const soCmd=t=>t.split(/\s/)[0];
 let vezPV=false;const varrePV=async(vistos,de)=>{let q=0;respondendo=true;try{while(q<5&&await lerPV(vistos,de))q++;}catch(e){ev('ERRO comando no privado: '+e);}finally{respondendo=false;}return q;};
 // v4.72: com o menu aberto, o privado continua respondendo (é só texto, não usa a tela)
@@ -8413,7 +8425,7 @@ const lerCmds=async()=>{const n=NU();if(respondendo||(C.on&&!C.esperando)||!dado
   if(!m)continue;respondendo=true;try{vistos.push(String(m.id.id));jset(KC,vistos.slice(-600)); // marca antes: se falhar, não repete
    const t=atalho(norm(m.body).trim(),m,g);if(g&&(RG.test(t)||RB.test(t)||RC.test(t)||RM.test(t)||RX.test(t))&&await freio(m,ch,g,t))return;
    if(soCmd(t)===CFG.CMD_SUDO){ev('comando do dono: '+t+(g?' ('+g+')':''));await sudoCmd(m,ch,g,t);return;}
-   if(RX.test(t)){const r=textoExplica(t.replace(/^\S+\s*/,''));if(!g){await sendSelf('🤖 '+r);return;}const k=g+'|'+t;if(Date.now()-(ultCmd[k]||0)<60000)return;ultCmd[k]=Date.now();await W.__hidetag.responder(ch.id._serialized,x=>String(x.id.id)===String(m.id.id),CAB+r);ev(g+': /explica respondido');return;}
+   if(RX.test(t)){const r=explicaCmd(t);if(!g){await sendSelf('🤖 '+r);return;}const k=g+'|'+t;if(Date.now()-(ultCmd[k]||0)<60000)return;ultCmd[k]=Date.now();await W.__hidetag.responder(ch.id._serialized,x=>String(x.id.id)===String(m.id.id),CAB+r);ev(g+': '+soCmd(t)+' respondido');return;}
    if(g===LOJA&&RM.test(t)){const k=g+'|'+t;if(Date.now()-(ultCmd[k]||0)<60000)return;ultCmd[k]=Date.now();
     await W.__hidetag.responder(ch.id._serialized,x=>String(x.id.id)===String(m.id.id),CAB+n.textoCmdsDe(m.body.trim().replace(/^\S+\s*/,''),cmdsGrupo(),true).replace(/^🤖 /,''));ev(g+': /cmd respondido');return;}
    if(g&&(RG.test(t)||RB.test(t))){await jogoCmd(m,ch,g,t);ev(g+': '+soCmd(t)+' respondido');return;}
