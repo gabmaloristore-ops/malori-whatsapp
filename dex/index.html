@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
 <meta name="robots" content="noindex">
-<meta name="versao" content="5.03">
+<meta name="versao" content="5.4">
 <title>Pokédex do grupo</title>
 <meta name="theme-color" content="#1c3557">
 <meta name="mobile-web-app-capable" content="yes">
@@ -237,6 +237,7 @@ const T={
 let JG='';
 // v4.63 (pedido do dono): novidades do jogo, só o que vale pra todo mundo. Nunca pôr aqui: IV, comandos e testes do dono, prêmio por compra. A mais nova em cima; v = versão e h = hora em que subiu (22:03 é trocado na publicação); versão nova acende a bolinha na aba
 const NOV=[
+ {v:'5.4',d:'02/01',h:'00:03',t:[['🌿','A lista da graminha também mostra se você já capturou no grupo hoje: ✅ ainda não, ❌ já capturou.']]},
  {v:'5.03',d:'01/01',h:'23:58',t:[['🌿','A graminha do dia agora tem um lugar fixo no topo daqui. Ela mostra se você já capturou hoje, o que falta pra entrar, e libera sozinha às 20h.']]},
  {v:'5.02',d:'01/01',h:'23:48',t:[['🤝','O botão de chamar um amigo agora copia o convite pronto. É só colar na conversa dele.']]},
  {v:'5.01',d:'01/01',h:'23:48',t:[['🌿','A graminha do dia ganhou um aviso aqui no topo. Não capturou no grupo? Das 20h até 00h tem um Pokémon te esperando.']]},
@@ -365,11 +366,11 @@ let gmH=-1;const graminha=()=>{const b=$('gm'),j=D?.p?.[eu],h=hoje(),y=j?.gm||[0
  ajuda=novo&&te!==1?'<a class="leg" href="../manual/#graminha" target="_blank" rel="noopener">📖 Como funciona a graminha</a>':'',diz=(x,z)=>{b.innerHTML=`<p class="gt">🌿 Graminha do dia</p><p>${x}</p>${z?`<p class="leg">${z}</p>`:''}${ajuda}`;},amanha=`Amanhã, se você não capturar no grupo, ela abre de novo às ${g[0]}h.`;
  if(st===2)return diz(`✔ Hoje você achou ${P.get(y[5])?.nome||'um Pokémon'}!`,sem>=g[1]?'Foi o último desta semana. Segunda tem mais.':amanha);
  if(st===3)return diz('O de hoje fugiu.',amanha);
- if(!te&&!st&&hj[5])return diz('✔ Você já capturou no grupo hoje!',`Ela é pra quando você não consegue. ${amanha}`);
+ if(!te&&!st&&hj[5])return diz('❌ Você já capturou no grupo hoje',`Ela é pra quando você não consegue. ${amanha}`);
  if(!te&&!st&&sem>=g[1])return diz(`Você já achou ${g[1]} nesta semana.`,'Segunda tem mais.');
  const a=(j.di||[0])[0]>=h,p=y[0]===h||hj[3]||hj[4]||(j.gi||[0])[0]>=h,t=hr>=g[0],ok=te||st===1||a&&p&&t,l=(c,x)=>`<li><span aria-hidden="true">${c?'✅':'⬜'}</span><span>${x}</span></li>`,
-  lis=`<ul>${l(a,'Pegar o doce do dia')}${l(p,'Participar: uma mensagem no grupo, ginásio, batalha ou plateia')}${l(t,`Abre às ${g[0]}h e vai até 00h`)}</ul>`;
- b.innerHTML=`<p class="gt">🌿 ${te===1?'Graminha do dia (teste, só você vê)':ok?'Graminha aberta!':t?'Ainda dá pra ganhar um Pokémon hoje':'Não capturou hoje ainda?'}</p>${ok?'<p>Tem um Pokémon te esperando.</p>':`<p>${t?`A graminha está aberta até 00h. Falta só ${[a?'':'pegar o doce do dia',p?'':'participar'].filter(Boolean).join(' e ')}:`:a&&p?`Tudo pronto! Às ${g[0]}h a graminha libera um Pokémon aqui pra você.`:`Às ${g[0]}h a graminha libera um Pokémon comum e ${pl(g[3],'doce','doces')} aqui. Você precisa:`}</p>${lis}`}${!ch?(ok?libera:''):!noApp()&&!te?`<p class="leg">${CEL?'Pra entrar, abre a Pokédex pelo ícone na tela do celular.':'Pra entrar, abre a Pokédex no celular, pelo ícone na tela.'}</p>${CEL&&mem('dex_app')!=='1'?'<button class="b inst">Colocar na tela do celular</button>':''}`:ok?`<button class="b ent">${st===1?'Voltar pra graminha':'Entrar na graminha'}</button>`:''}${te?'':`<p class="leg">${ok?'Vai até 00h. ':''}Nesta semana: ${sem}/${g[1]}</p>`}${ajuda}`;
+  lis=`<ul>${l(1,'Não capturou nada no grupo hoje')}${l(a,'Pegar o doce do dia')}${l(p,'Participar: uma mensagem no grupo, ginásio, batalha ou plateia')}${l(t,`Abre às ${g[0]}h e vai até 00h`)}</ul>`;
+ b.innerHTML=`<p class="gt">🌿 ${te===1?'Graminha do dia (teste, só você vê)':ok?'Graminha aberta!':t?'Ainda dá pra ganhar um Pokémon hoje':'Não capturou hoje ainda?'}</p>${ok?'<p>Tem um Pokémon te esperando.</p>':`<p>${t?`A graminha está aberta até 00h. Falta só ${[a?'':'pegar o doce do dia',p?'':'participar'].filter(Boolean).join(' e ')}:`:a&&p?`Tudo pronto! Às ${g[0]}h a graminha libera um Pokémon aqui pra você.`:`Às ${g[0]}h a graminha libera um Pokémon comum e ${pl(g[3],'doce','doces')} aqui. O que precisa:`}</p>${lis}`}${!ch?(ok?libera:''):!noApp()&&!te?`<p class="leg">${CEL?'Pra entrar, abre a Pokédex pelo ícone na tela do celular.':'Pra entrar, abre a Pokédex no celular, pelo ícone na tela.'}</p>${CEL&&mem('dex_app')!=='1'?'<button class="b inst">Colocar na tela do celular</button>':''}`:ok?`<button class="b ent">${st===1?'Voltar pra graminha':'Entrar na graminha'}</button>`:''}${te?'':`<p class="leg">${ok?'Vai até 00h. ':''}Nesta semana: ${sem}/${g[1]}</p>`}${ajuda}`;
  const q=b.querySelector('.inst'),e=b.querySelector('.ent');if(q)q.onclick=()=>$('apb').click();if(e)e.onclick=()=>prAbre('comum',st===1,g);};
 // às 20h (e à 00h) ela muda sozinha com a página aberta
 setInterval(()=>{if(D&&!document.hidden&&gmH>=0&&gmH!==new Date().getHours())graminha();},15000);
