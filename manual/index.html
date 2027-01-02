@@ -1,0 +1,223 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex">
+<title>Como jogar: Pokémon no grupo malori TCG</title>
+<meta name="description" content="Aprende em 1 minuto. É de graça e você só precisa escrever o nome do Pokémon no grupo.">
+<meta property="og:title" content="Como jogar o Pokémon do grupo">
+<meta property="og:description" content="Aprende em 1 minuto. É de graça e você só precisa escrever o nome do Pokémon no grupo.">
+<meta property="og:image" content="https://gabmaloristore-ops.github.io/malori-whatsapp/dex/app/icone-512.png">
+<meta name="theme-color" content="#1c3557">
+<link rel="icon" type="image/png" href="../dex/app/icone-192.png">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Jersey+15&display=swap">
+<style>
+/* Manual do jogo pra quem nunca jogou. Mesmas cores da Pokédex (dex/index.html); texto corrido em letra comum, que lê melhor.
+   Mudou regra no script (EXPLICA)? Confere os números daqui também. */
+*{box-sizing:border-box;min-width:0}
+body{margin:0;color-scheme:light;background:#1c3557;color:#1d2636;font:400 18px/1.5 system-ui,-apple-system,'Segoe UI',Roboto,sans-serif;-webkit-text-size-adjust:100%}
+h1,h2,h3,summary,.b,.num,.pks a{font-family:'Jersey 15','Trebuchet MS',sans-serif;font-weight:400;font-synthesis:none}
+button,input{font:inherit;color:inherit;border:0}button{cursor:pointer}
+:focus-visible{outline:3px solid #ffcf3f;outline-offset:2px}
+[hidden]{display:none!important}
+p,ul,ol{margin:0}
+main{max-width:640px;margin:auto;background:#f7f3df;padding-bottom:40px}
+header{background:#c8433c;color:#fff;padding:26px 20px 24px}
+h1{margin:0;font-size:46px;line-height:.95}
+header p{margin-top:12px;font-size:20px;line-height:1.4}
+section{padding:30px 20px 0}
+h2{margin:0 0 10px;font-size:36px;line-height:1}
+h3{margin:0;font-size:27px;line-height:1.1}
+.b{display:grid;place-items:center;width:100%;min-height:52px;margin-top:12px;padding:6px 14px;border-radius:10px;background:#2b7a4b;color:#fff;font-size:24px;line-height:1.1;text-align:center;text-decoration:none}
+.b.s{background:#33455f}
+.peq{font-size:16px;color:#5c5638}
+/* conversa de treino */
+.zap{margin-top:14px;padding:14px 12px;border-radius:14px;background:#e4ddd0;display:grid;gap:8px}
+.ba{max-width:88%;padding:9px 12px;border-radius:4px 12px 12px;background:#fff;font-size:17px;line-height:1.4;overflow-wrap:anywhere}
+.ba.eu{justify-self:end;border-radius:12px 4px 12px 12px;background:#d5f5c8}
+.cena{display:block;width:210px;max-width:100%;margin-bottom:8px;border-radius:8px;background:linear-gradient(#a8dcef 62%,#8fcf72 62%)}
+.cena img{display:block;width:170px;height:170px;margin:auto;image-rendering:pixelated}
+.sil{filter:brightness(0)}
+.esc{display:grid;grid-template-columns:1fr auto;gap:8px}
+.esc input{min-height:50px;border-radius:25px;background:#fff;padding:0 18px;width:100%}
+.esc button{min-height:50px;padding:0 18px;border-radius:25px;background:#2b7a4b;color:#fff}
+/* passos */
+.ps{list-style:none;padding:0;display:grid;gap:26px;margin-top:18px}
+.ps>li{display:grid;grid-template-columns:44px 1fr;gap:12px}
+.num{width:44px;height:44px;border-radius:50%;background:#1c3557;color:#ffd95c;display:grid;place-items:center;font-size:28px;line-height:1}
+.ps h3{padding-top:8px;margin-bottom:4px}
+.pks{display:grid;grid-template-columns:repeat(4,1fr);gap:6px;margin-top:12px}
+.pks a{display:grid;justify-items:center;padding:4px 2px 8px;border-radius:9px;background:#fff;box-shadow:inset 0 0 0 2px #d9d1b0;color:inherit;text-decoration:none;font-size:17px;line-height:1}
+.pks img{width:100%;max-width:84px;height:auto;aspect-ratio:1;image-rendering:pixelated}
+.fim{margin-top:28px;padding:16px 18px;border-radius:12px;background:#ffd95c;font-size:19px}
+.fim b{display:block;font:400 28px/1.1 'Jersey 15','Trebuchet MS',sans-serif;margin-bottom:4px}
+/* assuntos */
+details{border-bottom:2px solid #ddd5b4}
+summary{display:flex;justify-content:space-between;align-items:center;gap:12px;min-height:58px;padding:8px 0;font-size:25px;line-height:1.1;cursor:pointer;list-style:none}
+summary::-webkit-details-marker{display:none}
+summary::after{content:'+';flex:none;font-size:32px;color:#2b7a4b}
+details[open]>summary::after{content:'–'}
+.tx{padding:0 0 18px;display:grid;gap:10px}
+.tx ul,.tx ol,.lst{padding-left:22px}.tx li,.lst li{margin-bottom:6px}
+code{font:inherit;font-weight:700;background:#e6dfc4;border-radius:5px;padding:1px 6px;overflow-wrap:anywhere}
+.ev{margin-top:30px;padding:24px 20px;background:#1c3557;color:#fff}.ev h2{color:#ffd95c}
+dl{margin:0}dt{font-weight:700;margin-top:12px}dd{margin:0}
+@media(prefers-reduced-motion:no-preference){.ba.nova{animation:sobe .2s ease-out}@keyframes sobe{from{transform:translateY(8px);opacity:0}}}
+</style>
+</head>
+<body>
+<main>
+<header>
+ <h1>Como jogar o Pokémon do grupo</h1>
+ <p>Aparece um Pokémon no grupo do WhatsApp. Você escreve o nome dele e ele é seu.</p>
+ <p>É de graça, não precisa baixar nada e não precisa entender de Pokémon.</p>
+</header>
+
+<section id="treino">
+ <h2>Testa aqui primeiro</h2>
+ <p>No grupo é igualzinho. Este é só um treino, pode errar à vontade.</p>
+ <div class="zap" id="zap">
+  <div id="conv" role="log" aria-live="polite" style="display:grid;gap:8px"></div>
+  <form class="esc" id="esc"><input id="pal" aria-label="Nome do Pokémon" placeholder="Escreve o nome" autocomplete="off" autocapitalize="none" spellcheck="false" enterkeyhint="send"><button>Enviar</button></form>
+  <button class="b s" id="mais" style="margin:0" hidden>Treinar com outro</button>
+ </div>
+</section>
+
+<section id="comecar">
+ <h2>Comece em 3 passos</h2>
+ <ol class="ps">
+  <li><span class="num" aria-hidden="true">1</span><div><h3>Entra no grupo</h3><p>É lá que os Pokémon aparecem. Já está nele? Pula pro passo 2.</p><a class="b s" href="https://chat.whatsapp.com/G8LPWU0n7kE1zrQeWkbdkf" target="_blank" rel="noopener">Abrir o grupo</a></div></li>
+  <li><span class="num" aria-hidden="true">2</span><div><h3>Pega o seu primeiro, de graça</h3><p>Toca em um deles. O WhatsApp abre com a mensagem pronta, e é só enviar.</p><div class="pks" id="pks"></div>
+   <p class="peq" style="margin-top:10px">É um por pessoa. A loja responde com o link da sua <b>Pokédex</b>, a página onde ficam os seus Pokémon. Ou escreve no grupo: <code>/pidgey</code></p></div></li>
+  <li><span class="num" aria-hidden="true">3</span><div><h3>Fica de olho no grupo</h3><p>Apareceu um Pokémon? Escreve só o nome dele, sem mais nada. Eles vêm todo dia, a qualquer hora, e fogem em poucos minutos.</p></div></li>
+ </ol>
+ <div class="fim"><b>Pronto, você já está jogando!</b>Daqui pra baixo é tudo extra. Volta aqui quando der curiosidade.</div>
+</section>
+
+<section id="nome">
+ <h2>Não sabe o nome dele?</h2>
+ <ul class="lst">
+  <li><b>Chuta!</b> Errar não tira nada, e você pode tentar quantas vezes quiser.</li>
+  <li><b>Errou uma letra?</b> Ainda vale na maioria dos nomes.</li>
+  <li><b>Espera a dica.</b> Se alguém tentou e ninguém acertou, costuma sair uma com a primeira letra e quantas letras tem.</li>
+  <li><b>Vai junto.</b> Se alguém acertar logo no começo (30 segundos), quem escrever o nome certo até 8 segundos depois também captura.</li>
+ </ul>
+</section>
+
+<section id="poke">
+ <h2>Ganhe mais um de graça</h2>
+ <p>Escolhe entre Bulbasaur, Charmander e Squirtle. É o prêmio de quem coloca a Pokédex na tela do celular.</p>
+ <ol class="lst" style="margin-top:10px">
+  <li>Toca no botão aqui embaixo e envia a mensagem pronta.</li>
+  <li>Abre o link que a loja te mandar.</li>
+  <li>Toca em <b>Colocar na tela do celular</b> e segue os passos.</li>
+  <li>Abre pelo ícone novo e escolhe o seu.</li>
+ </ol>
+ <a class="b" href="https://wa.me/5511952977978?text=%2Fentrar%20dex" target="_blank" rel="noopener">Quero a minha Pokédex</a>
+ <p class="peq" style="margin-top:10px">🔒 O link é só seu. Não passa pra ninguém, porque quem tem ele mexe nos seus Pokémon.</p>
+</section>
+
+<div class="ev" id="ev" hidden>
+ <h2>Neste fim de semana tem mais</h2>
+ <p>Sábado e domingo (02 e 03/01) aparece o dobro de Pokémon, e o grupo todo ganha junto:</p>
+ <ul class="lst" style="margin-top:10px">
+  <li>8 capturas do grupo: 3 doces</li>
+  <li>14 capturas: mais 7 doces</li>
+  <li>18 capturas: um Pokémon raro pra cada um</li>
+  <li>20 capturas: o raro vira lendário</li>
+ </ul>
+ <p style="margin-top:10px">Pra participar, basta tentar acertar o nome uma vez, mesmo errando. O Pokémon do prêmio abre na sua Pokédex: você tem 30 segundos pra escrever o nome, numa chance só, até segunda às 22h.</p>
+</div>
+
+<section id="dia">
+ <h2>O que dá pra fazer todo dia</h2>
+ <ul class="lst">
+  <li><b>Pegar o doce do dia.</b> Abre a Pokédex e toca em Pegar. Leva 10 segundos.</li>
+  <li><b>Capturar no grupo.</b> A primeira captura do dia dá 2 doces a mais.</li>
+  <li><b>Enfrentar o ginásio.</b> Uma luta rápida contra o computador, quando você tiver 3 Pokémon diferentes.</li>
+ </ul>
+ <p style="margin-top:8px">Faltou um dia? Tudo bem. Os seus Pokémon e doces continuam lá.</p>
+</section>
+
+<section id="extras">
+ <h2>Quando quiser saber mais</h2>
+ <p class="peq">Toca em um assunto pra abrir.</p>
+ <details id="doces"><summary>🍬 Doces: o dinheiro do jogo</summary><div class="tx">
+  <p>Você junta jogando e gasta pra deixar os seus Pokémon melhores.</p>
+  <ul><li>Captura: de 1 a 5 doces, quanto mais raro melhor</li><li>Doce do dia: 1, e mais 3 a cada 7 dias seguidos</li><li>Ginásio vencido: 1 por dia</li><li>Batalha: 2 pra quem vence, 1 pra quem perde</li></ul>
+  <p>O quadro "Doces de hoje", na Pokédex, mostra o que ainda falta pegar.</p></div></details>
+ <details id="evoluir"><summary>♻️ Evoluir um Pokémon</summary><div class="tx">
+  <p>Ele gasta doces e vira uma forma mais forte. O Caterpie vira Metapod, por exemplo.</p>
+  <p>Na Pokédex, toca no Pokémon e em <b>Evoluir</b>. Custa 6 doces se ele é comum e 15 se é incomum.</p>
+  <p>Alguns precisam de uma pedra (10 doces) ou de uma troca. A Pokédex avisa quando é o caso. Quem acabou de evoluir descansa 3 dias antes da próxima.</p>
+  <p class="peq">Ou no grupo: <code>/evoluir caterpie</code></p></div></details>
+ <details id="troca"><summary>🔁 Trocar com alguém</summary><div class="tx">
+  <p>Na Pokédex, toca num Pokémon seu e escolhe pra quem oferecer. Também dá pra abrir um que você quer e pedir pra quem tem.</p>
+  <p>A outra pessoa aceita ou recusa na Pokédex dela. Cada um paga 1 doce quando a troca fecha, e dá pra fazer até 2 por dia.</p>
+  <p>Pensa bem antes: o Pokémon que chega numa troca fica 7 dias sem poder ser trocado de novo.</p></div></details>
+ <details id="batalha"><summary>⚔️ Batalhar com alguém do grupo</summary><div class="tx">
+  <p>Precisa de 3 Pokémon diferentes. Com os 2 de graça e 1 captura, você já pode.</p>
+  <ol><li>No grupo, responde uma mensagem da pessoa com <code>/batalhar</code></li><li>Os dois abrem o link e tocam em <b>Vou batalhar</b></li><li>Cada um escolhe 3 Pokémon, e a luta é por turnos</li></ol>
+  <p>Não sabe quem chamar? Manda só <code>/batalhar</code>. O primeiro que responder <code>/bora</code> luta com você.</p>
+  <p>Não quer lutar? O mesmo link serve pra assistir e dar palpite em quem vence.</p></div></details>
+ <details id="ginasio"><summary>🏟️ Ginásio e treino</summary><div class="tx">
+  <p>No <b>ginásio</b> tem um líder diferente por dia, e você enfrenta ele pela Pokédex. Começa fácil e vai ficando mais difícil conforme você vence. Perdeu? Tenta de novo no mesmo dia.</p>
+  <p class="peq">Ou no privado da loja: <code>/ginasio</code></p>
+  <p>Quer só aprender a lutar? Manda <code>/treino</code> no privado da loja. Dá pra usar Pokémon sorteados e jogar quantas vezes quiser. Não vale doce.</p></div></details>
+ <details id="graminha"><summary>🌿 Trabalho o dia todo e perco as aparições</summary><div class="tx">
+  <p>A <b>graminha do dia</b> foi feita pra você. Se não capturou nada no grupo hoje, a partir das 20h tem um Pokémon comum te esperando na Pokédex. Ele vale 3 doces.</p>
+  <ol><li>Pega o doce do dia</li><li>Participa de algum jeito: uma mensagem no grupo, o ginásio ou uma batalha</li><li>Abre a Pokédex pelo ícone do celular e toca em <b>Entrar na graminha</b></li></ol>
+  <p>Você tem 30 segundos e 3 chances de acertar o nome. São até 4 por semana.</p></div></details>
+ <details id="amigo"><summary>🤝 Chamar um amigo</summary><div class="tx">
+  <p>Na Pokédex, toca em <b>Chamar um amigo</b> e manda o convite. Os dois ganham doces enquanto ele joga. Depois de 7 dias jogando, você escolhe um Pokémon raro.</p>
+  <p>Só vale pra quem nunca jogou.</p>
+  <p class="peq">Ou no grupo: <code>/indicar</code></p></div></details>
+ <details id="medalhas"><summary>🏅 Medalhas e ranking</summary><div class="tx">
+  <p>As <b>medalhas</b> caem sozinhas conforme você joga, e cada uma dá doces. Tem até uma só por ter o primeiro Pokémon.</p>
+  <p>O <b>ranking</b> soma as capturas da semana e zera toda segunda, então quem chega agora também tem chance.</p>
+  <p>Os dois ficam na Pokédex.</p></div></details>
+ <details id="palavras"><summary>📖 Palavras que você vai ver por aí</summary><div class="tx"><dl>
+  <dt>Pokédex</dt><dd>A sua página, com os Pokémon que você tem e já teve.</dd>
+  <dt>Comum, incomum, raro e lendário</dt><dd>Do mais fácil pro mais difícil de aparecer. Lendário é um só: quem acerta logo no começo entra num sorteio.</dd>
+  <dt>Shiny ✨</dt><dd>Um Pokémon com a cor diferente, bem difícil de sair. É pura sorte.</dd>
+  <dt>Kanto</dt><dd>A primeira turma de Pokémon, com 151. É a que está aparecendo agora.</dd>
+  <dt>Plateia</dt><dd>Quem assiste a uma batalha.</dd>
+  <dt>Comando</dt><dd>Mensagem que começa com barra, como <code>/dex</code>. O robô da loja lê e responde.</dd></dl></div></details>
+</section>
+
+<section id="duvidas">
+ <h2>Dúvidas de quem está começando</h2>
+ <dl>
+  <dt>Tenho que pagar ou comprar alguma coisa?</dt><dd>Não. O jogo é de graça.</dd>
+  <dt>Cheguei depois de todo mundo. Dá tempo?</dt><dd>Dá. Você ganha 2 Pokémon de graça, e o ginásio começa do nível 1 pra cada pessoa.</dd>
+  <dt>Mandei um comando e ninguém respondeu.</dt><dd>Espera uns minutos e manda de novo. Quem responde é o computador da loja, e às vezes ele demora.</dd>
+  <dt>Troquei de celular. Perdi tudo?</dt><dd>Não. Manda <code>/entrar dex</code> no privado da loja e abre o link novo que chegar.</dd>
+  <dt>Ainda fiquei com dúvida.</dt><dd>Manda <code>/explica</code> no grupo ou no privado da loja e escolhe o assunto.</dd>
+ </dl>
+ <a class="b" href="#comecar">Quero começar agora</a>
+</section>
+</main>
+<script>
+{
+const $=i=>document.getElementById(i),img=n=>`../batalha/p/${n}.png`,nz=s=>s.toLowerCase().normalize('NFD').replace(/[^a-z]/g,'');
+$('pks').innerHTML=[[16,'Pidgey'],[10,'Caterpie'],[13,'Weedle'],[56,'Mankey']].map(([n,p])=>`<a href="https://wa.me/5511952977978?text=${encodeURIComponent('/comecar '+p.toLowerCase())}" target="_blank" rel="noopener"><img src="${img(n)}" alt="" width="84" height="84">${p}</a>`).join('');
+// o evento some sozinho quando o prêmio vence (EVT.ATE no script)
+$('ev').hidden=Date.now()>Date.parse('2027-01-04T22:00:00-03:00');
+// treino: a mesma conversa do grupo, de mentira
+const L=[[25,'Pikachu'],[7,'Squirtle'],[4,'Charmander']],conv=$('conv');let i=0,erros=0;
+const lev=(a,b)=>{let p=[...Array(b.length+1).keys()];for(let x=1;x<=a.length;x++){const q=[x];for(let y=1;y<=b.length;y++)q[y]=Math.min(p[y]+1,q[y-1]+1,p[y-1]+(a[x-1]!==b[y-1]));p=q;}return p[b.length];};
+const poe=(eu,mk)=>{const d=document.createElement('div');d.className='ba nova'+(eu?' eu':'');if(mk.nodeType)d.append(mk);else d.innerHTML=mk;conv.append(d);return d;};
+const abre=()=>{conv.innerHTML='';erros=0;const [n]=L[i];poe(0,`<span class="cena"><img class="sil" src="${img(n)}" alt="Sombra de um Pokémon" width="170" height="170"></span>🌿 <b>UM POKÉMON SELVAGEM APARECEU!</b><br>Pra capturar, é só escrever o nome dele.`).classList.remove('nova');$('esc').hidden=false;$('mais').hidden=true;};
+$('esc').onsubmit=e=>{e.preventDefault();const t=$('pal').value.trim();if(!t)return;$('pal').value='';const [n,nome]=L[i];poe(1,document.createTextNode(t));
+ if(lev(nz(t),nz(nome))<=1){poe(0,`<span class="cena"><img src="${img(n)}" alt="${nome}" width="170" height="170"></span>🎉 <b>VOCÊ CAPTUROU o ${nome.toUpperCase()}!</b><br>É só isso. No grupo, ele já seria seu.`);$('pal').blur();$('esc').hidden=true;$('mais').hidden=false;return;}
+ erros++;poe(0,lev(nz(t),nz(nome))<=3?`Quase! É assim que escreve: <b>${nome}</b>. Tenta de novo.`:erros===1?`💡 <b>Dica:</b> começa com "${nome[0]}" e tem ${nome.length} letras.`:`Esse é o <b>${nome}</b>. Escreve o nome dele pra ver como funciona.`);};
+$('mais').onclick=()=>{i=(i+1)%L.length;abre();$('pal').focus({preventScroll:true});};
+abre();
+// link direto pra um assunto: manual/#troca já abre o assunto
+const vai=()=>{const d=document.getElementById(location.hash.slice(1));if(d&&d.tagName==='DETAILS'){d.open=true;d.scrollIntoView();}};addEventListener('hashchange',vai);vai();
+}
+</script>
+</body>
+</html>
