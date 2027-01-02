@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         malori TCG · WhatsApp (tudo num script só)
 // @namespace    malori-tcg
-// @version      4.78
+// @version      4.79
 // @description  Todos os scripts do WhatsApp da malori TCG num arquivo só: Núcleo (um por vez, /pausa, /status, /cmd), spoiler + Pix/envio + dados de envio, ajuste Pix/frete, lista de clientes, status na planilha, leilão automático, oferta do dia no grupo (19h), Caça Pokémon.
 // @match        https://web.whatsapp.com/*
 // @grant        GM_xmlhttpRequest
@@ -25,6 +25,7 @@
 // v2.76 (09/12/2026): abrir conversa — se a busca pelo nome inteiro não acha (emoji, "/" no nome, ex.: "🌊 Mar de Cartas/Grifo Geek", "VIT STORE TCG 💎🔥"), busca pelo pedaço de texto do nome e confere pelo título.
 // v2.75 (09/12/2026): atualização sem o Tampermonkey checar — o script instalado vira um carregador (v3.0) que puxa este arquivo (malori-whatsapp-codigo.js) por @require; com "Recursos externos → Intervalo de atualizações: Sempre" no Tampermonkey, a versão nova entra na próxima recarga.
 // v2.74 (09/12/2026): divulgação — no dia da live, a live passa na frente do leilão; VIT, PJ (2 posts/dia) e Biludo (até 5) recebem live E o outro tema no mesmo dia.
+// v4.79 (01/01/2027): /cafe volta a ter frase, seguida de ☕🐦 (pedido do dono).
 // v4.78 (01/01/2027): brincadeiras (pedido do dono): /ping responde só pong, /bola virou /bola8 e /cafe responde ☕🐦.
 // v4.77 (01/01/2027): página da batalha: a plateia vai até 40 pessoas (eram 20), e quem fecha a página ou perde a internet sai da conta sozinho, sem prender o lugar.
 // v4.76 (01/01/2027): convite no privado que ficou sem resposta é tentado de novo, até 3 vezes em 6 horas, mesmo depois de recarregar; se falhar, o dono recebe o motivo.
@@ -306,7 +307,7 @@ const __corpo=function(){
 
 const U=typeof unsafeWindow!=='undefined'?unsafeWindow:window;
 if(U.__maloriTudo)return;
-const TUDO=U.__maloriTudo={versao:((U.__maloriCarregador||{}).codigo)||'4.78',partes:{}};
+const TUDO=U.__maloriTudo={versao:((U.__maloriCarregador||{}).codigo)||'4.79',partes:{}};
 const KD_LIGADO=false; // v3.65: jogo /kdpkm desligado a pedido do Gabriel; true traz tudo de volta (jogo, menu, comandos e textos)
 const parte=(nome,fn)=>{try{fn();TUDO.partes[nome]='ok';}catch(e){TUDO.partes[nome]='ERRO: '+e;try{console.error('[malori] parte '+nome+' falhou',e);}catch(x){}}};
 // v2.13: nome que aparece no GRUPO = só o primeiro nome ("Bruna trubby 0770 Ramos" → "Bruna"; "~ João" → "João"; só número → reserva)
@@ -6157,6 +6158,7 @@ const T={
  booster:['9 comuns e uma energia que nem brilha. ⚡','A mesma carta que você já tem. 7 vezes. 🫠','Uma Illustration Rare linda! …torta, com o centro lá na borda. 😭','SECRET RARE! 🌟 Pena que é imaginária.','Só o código do jogo online. 📄','Um Magikarp. Ele te olha. Você olha pra ele. 🐟','Carta boa de verdade, e você amassou de emoção. 💔','Reverse holo de uma carta de Treinador. Guarda pra contar pros netos. 👴'],
  ataque:['usou *Splash* em {n}. Não aconteceu nada. 💦','usou *Lábia de Vendedor* em {n}. Foi supereficaz: comprou 3 boxes! 📦','jogou uma Poké Ball em {n}. Balançou uma… duas… e escapou! 🔴','usou *Olhar de Quem Quer Trocar*. {n} escondeu a pasta. 👀','usou *Frete Grátis* em {n}. {n} ficou apaixonado pela loja! 💘','usou *Sono*. {n} dormiu no meio da live. 😴','tentou atacar {n}, mas tropeçou no próprio playmat. 🤕','usou *Textão no Grupo*. {n} silenciou por 8 horas. 🔕'],
  culpa:['do Magikarp. Sempre foi. 🐟','dos Correios. Nem precisa investigar. 📮','do estagiário. A gente não tem estagiário, e mesmo assim é dele. 🧑‍💻','da Equipe Rocket, decolando de novo. 🚀','de quem falou "só mais um booster". 📦','de Mercúrio retrógrado e da Liga fora do ar. 🪐','minha. Brincadeira, robô não erra. 🤖','de quem está lendo isso agora. 🫵'],
+ cafe:['Saindo um café. Como sou um robô, só consigo mandar o emoji.','Café passado. Açúcar é por sua conta.','Acabou o pó. Entra em pânico com calma.','Esse é o quinto hoje. Os seus olhos já estão igual aos do Hoothoot.'],
  desculpa:['"Não é gasto, é investimento." 📈','"Estava na promoção, eu praticamente ganhei dinheiro." 💸','"É pra coleção do meu filho." (não tem filho) 👶','"Comprei pra revender." (nunca vai vender) 🃏','"Essa é a última, juro." 🤞','"Já estava pago, só faltava chegar." 📦','"Cartinha não ocupa espaço." (a pasta 14 discorda) 📚']};
 const VICIO=p=>p<15?'Está aqui só pelo café. ☕':p<40?'Ainda dá tempo de parar. Mas não vai. 😏':p<70?'Já cheira booster antes de abrir. 👃':p<90?'O cartão de crédito mandou lembranças. 💳':'Caso perdido. A família já foi avisada. 🚨';
 Z.TXT=T;
@@ -6167,7 +6169,7 @@ Z.ler=t=>{const m=sem(t).match(RE);return m?m[1].replace(/^ping ?pong$/,'ping').
 Z.resposta=(c,txt,q,alvo)=>{const n=q.nome;
  if(c==='zoeira')return Z.lista();
  if(c==='ping')return 'pong';
- if(c==='cafe')return '☕🐦';
+ if(c==='cafe')return sorteia(c,T.cafe)+' ☕🐦';
  if(c==='bola8')return sem(txt).replace(RE,'').trim()?'🎱 '+sorteia(c,T.bola):'🎱 Faltou a pergunta. Ex.: */bola8 vou tirar carta boa hoje?*';
  if(c==='booster')return `📦 *${n}* abriu um booster imaginário e tirou…\n\n`+sorteia(c,T.booster);
  if(c==='vicio'){const a=alvo||n,p=doDia(a);return `🌡️ Vício em cartinha de *${a}* hoje: *${p}%*\n${'🟩'.repeat(Math.round(p/10))}${'⬜'.repeat(10-Math.round(p/10))}\n${VICIO(p)}`;}
@@ -6184,7 +6186,7 @@ Z.tick=async()=>{const n=U.__nucleo,H=U.__hidetag,G=U.__guarda;if(ocup||!n||!H||
   for(const k in vi)if(Date.now()-vi[k]>864e5)delete vi[k];for(const x of novos)vi[x.id]=Date.now();jset(KV,vi); // marca antes: se falhar, não repete
   for(const x of novos.sort((a,b)=>a.m.t-b.m.t).slice(-5)){const u=uso[x.q.k]=(uso[x.q.k]||[]).filter(t=>Date.now()-t<Z.MIN*60000);if(!x.q.dono&&u.length>=Z.MAX)continue;u.push(Date.now());
    let fim='';if(!x.q.dono&&u.length===Z.MAX)fim='\n\n_Chega de zoeira por uns minutos. 😅_';
-   const r=await H.mandar(x.ch,(/^(ping|cafe)$/.test(x.c)?'':'🤖 ')+Z.resposta(x.c,x.m.body,x.q,x.ch===eu?'':G.alvoNome(x.ch,x.m))+fim,{quotedMsg:x.m});if(!r||r.messageSendResult!=='OK')throw 'o WhatsApp não confirmou';Z.usos++;n.ev('ZOEIRA /'+x.c+' respondido');}
+   const r=await H.mandar(x.ch,(x.c==='ping'?'':'🤖 ')+Z.resposta(x.c,x.m.body,x.q,x.ch===eu?'':G.alvoNome(x.ch,x.m))+fim,{quotedMsg:x.m});if(!r||r.messageSendResult!=='OK')throw 'o WhatsApp não confirmou';Z.usos++;n.ev('ZOEIRA /'+x.c+' respondido');}
  }catch(e){Z.erro=String(e&&e.message||e);if(n.ev)n.ev('ZOEIRA falhou: '+Z.erro);}finally{ocup=false;}};
 setInterval(()=>{Z.tick();},3000);
 });
@@ -6616,7 +6618,7 @@ quandoPronto(()=>parte('Atualização',()=>{
 const W=U,RAW='https://raw.githubusercontent.com/gabmaloristore-ops/malori-whatsapp/main/malori-whatsapp-codigo.js',K='malori_atualiza';
 // v2.90: a versão "rodando" vem do próprio cabeçalho (@version) que o carregador 4.0 leu; o número fixo abaixo é só reserva.
 // (10/12: a v2.89 subiu o @version mas esqueceu este número → achava que estava velha e recarregava sem parar.)
-let AQUI='4.78';{const cc=(U.__maloriCarregador||{}).codigo;if(cc&&cc!=='?')AQUI=cc;}
+let AQUI='4.79';{const cc=(U.__maloriCarregador||{}).codigo;if(cc&&cc!=='?')AQUI=cc;}
 const sleep=x=>new Promise(r=>setTimeout(r,x));
 const jg=()=>{try{return JSON.parse(localStorage[K]||'{}')}catch(e){return {}}},js=o=>{try{localStorage[K]=JSON.stringify(o)}catch(e){}};
 const num=v=>String(v||'0').split('.').map(x=>parseInt(x)||0),maior=(a,b)=>{const x=num(a),y=num(b);for(let i=0;i<Math.max(x.length,y.length);i++){if((x[i]||0)!==(y[i]||0))return (x[i]||0)>(y[i]||0);}return false;};
