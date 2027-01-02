@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         malori TCG · WhatsApp (tudo num script só)
 // @namespace    malori-tcg
-// @version      4.86
+// @version      4.87
 // @description  Todos os scripts do WhatsApp da malori TCG num arquivo só: Núcleo (um por vez, /pausa, /status, /cmd), spoiler + Pix/envio + dados de envio, ajuste Pix/frete, lista de clientes, status na planilha, leilão automático, oferta do dia no grupo (19h), Caça Pokémon.
 // @match        https://web.whatsapp.com/*
 // @grant        GM_xmlhttpRequest
@@ -28,6 +28,7 @@
 // v4.84 (01/01/2027): mais folga na captura (pedido do dono): nome de 8 letras ou mais aceita duas letras erradas, se a mensagem for só o palpite e nenhum outro Pokémon tiver nome tão parecido; e capturar junto passou de 8 s pra 15 s.
 // v4.83 (01/01/2027): lembretes do MALORI TCG ganham o manual pra iniciantes (pedido do dono), uma vez sim, uma não, no lugar de alternar só Pokédex e site.
 // v4.82 (01/01/2027): manual pra iniciantes (página manual/) no /explica e na Pokédex (pedido do dono). Mudou regra em EXPLICA? Conferir manual/index.html também.
+// v4.87 (01/01/2027): o que o dono faz com o /sudo não entra no Jornal, nem o lado da outra pessoa na troca (pedido dele).
 // v4.86 (01/01/2027): lembretes do manual, da Pokédex e do site saem os três todo dia, cada um na sua faixa de horário. Comandos /manual e /grupo pra qualquer um; escritos pelo dono, valem em qualquer conversa (pedidos dele).
 // v4.85 (01/01/2027): /sudo, só do dono (pedido dele): por alguns minutos, ou num comando só, ele joga sem as travas da Caça (espera e limite da troca, descanso e custo da evolução, loja, ovo, nome, graminha, começo). Não mexe em captura, batalha, torneio nem nas outras partes do script. /darpkm com "escondido": entra na Pokédex da pessoa sem aviso no grupo nem no Jornal.
 // v4.81 (01/01/2027): os comandos de troca no grupo voltam a valer (pedido do dono): /trocar, /aceito e /recuso, com a resposta no grupo e 30 min de prazo. A troca pedida na Pokédex continua só nela, 24 h (campo pg).
@@ -314,7 +315,7 @@ const __corpo=function(){
 
 const U=typeof unsafeWindow!=='undefined'?unsafeWindow:window;
 if(U.__maloriTudo)return;
-const TUDO=U.__maloriTudo={versao:((U.__maloriCarregador||{}).codigo)||'4.86',partes:{}};
+const TUDO=U.__maloriTudo={versao:((U.__maloriCarregador||{}).codigo)||'4.87',partes:{}};
 const KD_LIGADO=false; // v3.65: jogo /kdpkm desligado a pedido do Gabriel; true traz tudo de volta (jogo, menu, comandos e textos)
 const parte=(nome,fn)=>{try{fn();TUDO.partes[nome]='ok';}catch(e){TUDO.partes[nome]='ERRO: '+e;try{console.error('[malori] parte '+nome+' falhou',e);}catch(x){}}};
 // v2.13: nome que aparece no GRUPO = só o primeiro nome ("Bruna trubby 0770 Ramos" → "Bruna"; "~ João" → "João"; só número → reserva)
@@ -6641,7 +6642,7 @@ quandoPronto(()=>parte('Atualização',()=>{
 const W=U,RAW='https://raw.githubusercontent.com/gabmaloristore-ops/malori-whatsapp/main/malori-whatsapp-codigo.js',K='malori_atualiza';
 // v2.90: a versão "rodando" vem do próprio cabeçalho (@version) que o carregador 4.0 leu; o número fixo abaixo é só reserva.
 // (10/12: a v2.89 subiu o @version mas esqueceu este número → achava que estava velha e recarregava sem parar.)
-let AQUI='4.86';{const cc=(U.__maloriCarregador||{}).codigo;if(cc&&cc!=='?')AQUI=cc;}
+let AQUI='4.87';{const cc=(U.__maloriCarregador||{}).codigo;if(cc&&cc!=='?')AQUI=cc;}
 const sleep=x=>new Promise(r=>setTimeout(r,x));
 const jg=()=>{try{return JSON.parse(localStorage[K]||'{}')}catch(e){return {}}},js=o=>{try{localStorage[K]=JSON.stringify(o)}catch(e){}};
 const num=v=>String(v||'0').split('.').map(x=>parseInt(x)||0),maior=(a,b)=>{const x=num(a),y=num(b);for(let i=0;i<Math.max(x.length,y.length);i++){if((x[i]||0)!==(y[i]||0))return (x[i]||0)>(y[i]||0);}return false;};
@@ -7016,7 +7017,7 @@ const FICA=15; // v3.91: máximo de minutos que o Pokémon pode ficar no grupo (
 const horaDia=(h,mais=0)=>{const d=new Date();d.setDate(d.getDate()+mais);d.setHours(h,0,0,0);return d.getTime();};
 // v4.85: /sudo (pedido do dono). su(j) = é o dono e as regras do jogo estão soltas pra ele agora: por tempo (KSU: {ini,ate}) ou só no comando que está rodando (suJa).
 // Nome igual não basta: nas mensagens dele não vem número, e nas dos outros sempre vem
-const KSU='malori_caca_sudo';let suJa=false;
+const KSU='malori_caca_sudo';let suJa=false,joCala=false; // joCala = troca do /sudo: nenhum dos dois lados vai pro Jornal
 const suVale=t=>{const x=jget(KSU);return !!x&&t>=x.ini&&t<x.ate;},su=j=>!!j&&ehDono(j.nome)&&(suJa||suVale(Date.now()))&&(!(j.ids||[]).length||j.ids.some(i=>donoJ().ids.includes(i))),suA=a=>su({nome:a});
 const suUm=async f=>{suJa=true;try{return await f();}finally{suJa=false;}};
 const loja=()=>{const o={meu:true,conta:true,dica:true,compra:true,campeao:true,sorteio:true,batalha:false,simul:1,bdia:3,trdias:7,trdia:2,trdoce:1,avisaex:true,gramin:true,indic:true,evdias:3,comeco:false,ovo:true,vit:true,suico:true,raid:false,rdia:0,rhora:20,rch:25,gens:[],aviso:true,mov:true,movdia:3,faixa:30,fmin:CFG.FUGA_MIN/60,fmax:CFG.FUGA_MAX/60,auto:false,dia:3,prox:0,ult:0,...(jget(KL)||{})};o.hist=(o.hist||[]).filter(t=>t>=horaDia(0));o.gens=[...new Set(o.gens||[])].filter(g=>g>=1&&g<=9).sort((a,b)=>a-b);if(!o.gens.length)o.gens=[1,2,3,4,5,6,7,8,9];o.fmin=Math.max(1,Math.min(FICA,Math.round(+o.fmin)||2));o.fmax=Math.max(o.fmin,Math.min(FICA,Math.round(+o.fmax)||4));return o;};
@@ -7282,7 +7283,7 @@ const presentear=async(j,f,grupo)=>{if(f.cal){const {pk,r}=sortear(f),shiny=!!f.
 const KD_='malori_caca_doces_batalha',docesBat=a=>(jget(KD_)||[]).reduce((s,x)=>s+(x.a===a?x.q:0),0);
 // v4.49: jornal. t = hora, k = o que foi, x = detalhes, q = doces. Aparece na aba Jornal da Pokédex (função JOR de dex/index.html). Guarda 60 dias e no máximo 3.000 linhas
 // k: c capturou, g ganhou, s começo, e evoluiu, v vitrine, o nasceu do ovo, l lendário da semana, r arriscou (x = [nº, shiny, de]) · t trocou ([deu, shiny, recebeu, shiny, com quem, 1 = quem propôs]) · b batalha ([contra, venceu, chefão]) · G ginásio, T torneio, m medalha, E evento (x = qual) · i item, p pedra, O ovo, n nome ([nº, nome]) · f 1ª do dia, d doce do dia, P plateia, R lutou com o lendário, S senha da live, D doce do dono
-const KJ='malori_caca_jornal',jor=(j,k,x,q)=>{const t=Date.now();jset(KJ,[...(jget(KJ)||[]),{t,a:j.nome,u:j.ids||[],k,...(x==null?{}:{x}),...(q?{q}:{})}].filter(z=>z.t>t-60*864e5).slice(-3000));};
+const KJ='malori_caca_jornal',jor=(j,k,x,q)=>{if(joCala||su(j)&&!'cbGTElDRSdPA'.includes(k))return;const t=Date.now();jset(KJ,[...(jget(KJ)||[]),{t,a:j.nome,u:j.ids||[],k,...(x==null?{}:{x}),...(q?{q}:{})}].filter(z=>z.t>t-60*864e5).slice(-3000));};
 // o que já tinha acontecido antes do jornal existir, pelo que ficou guardado com hora. Roda uma vez
 const jorIni=()=>{if(jget(KJ))return;const l=[],p=(t,a,u,k,x,q)=>t&&a&&l.push({t,a,u:u||[],k,...(x==null?{}:{x}),...(q?{q}:{})});for(const c of capturas()){const [a,u]=c.oa?[c.oa,c.ou]:[c.a,c.u];p(c.ts,a,u,c.ev?'e':c.g?'g':'c',[c.n,c.s?1:0],c.ev?-(c.dc||0):c.g?0:GANHA[c.r]||1);if(c.tr&&!c.ev){const de=jaTeve(c).slice(-1)[0];p(c.tr,c.a,c.u,'t',[0,0,c.n,c.s?1:0,de?de.a:'']);}}
  for(const b of batalhas())if(b.fim&&!b.c&&b.y)[b.x,b.y].forEach((z,i)=>p(b.fim,z.a,z.u,'b',[(i?b.x:b.y).a,b.g_===i?1:0,b.ch?1:0],b.g_===i?b.dv:b.dp));for(const m of jget(KMD)||[]){const i=MED.findIndex(z=>z[0]===m.m);if(i>=0)p(m.t,m.a,m.u,'m',i,MED[i][3]);}for(const i of jget(KIT)||[])p(i.ts,i.a,i.u,'i',i.i,-(LOJINHA.it[i.i]||0));for(const o of jget(KOV)||[])p(o.ini,o.a,o.u,'O',o.r,-(o.r===3?LOJINHA.tp.q:LOJINHA.ovo[o.r]));jset(KJ,l.sort((a,b)=>a.t-b.t).slice(-3000));};
@@ -7646,7 +7647,8 @@ const trocar=(eu,arg,alvo,g,ex)=>{varreTrocas();const p=arg.split(/\s+por\s+/);i
  jset(KT,[...ficam,{id:Date.now()+'-'+Math.random().toString(36).slice(2,7),de:eu,pra:alvo||null,da,quer,g,...(ex?{pg:1}:{}),...(s?{su:1}:{}),ate:Date.now()+minTroca(ex)*60000}]);ev('TROCA proposta · '+eu.nome+' · '+da.nome+' por '+quer.nome+(alvo?' · '+alvo.nome:' · aberta'));
  return `🔁 *TROCA NA MESA*\n*${nomeVer(eu.nome)}* dá *${nomeItem(da)}* e quer *${nomeItem(quer)}*.\n\n`+(alvo?`*${nomeVer(alvo.nome)}*, manda */aceito* pra fechar ou */recuso*.`:'Quem tiver e topar, manda */aceito*.')+[da,quer].map((z,i)=>{const p=naTroca(z.n);return p?`\n🔁 ${z.nome} evolui na troca: ${i?nomeVer(eu.nome):alvo?nomeVer(alvo.nome):'quem aceitar'} fica com ${p.nome}.`:'';}).join('')+`\n_Vale por ${valeTroca(ex)}._`;};
 const chaveTroca=o=>o.id||[o.de.nome,o.da.nome,o.quer.nome,o.ate].join('|');
-const responderTroca=(eu,sim,arg,g,id)=>{const vale=trocas().filter(o=>o.g===g&&(id?chaveTroca(o)===id:!o.pg)),meus=vale.filter(o=>o.pra&&mesmaPessoa(o.pra,eu)),abertas=vale.filter(o=>!o.pra&&!mesmaPessoa(o.de,eu)),chave=o=>o.id||[o.de.nome,o.da.nome,o.quer.nome,o.ate].join('|'),tira=o=>jset(KT,trocas().filter(x=>chave(x)!==chave(o)));
+const responderTroca=(...a)=>{try{return responderTroca_(...a);}finally{joCala=false;}};
+const responderTroca_=(eu,sim,arg,g,id)=>{const vale=trocas().filter(o=>o.g===g&&(id?chaveTroca(o)===id:!o.pg)),meus=vale.filter(o=>o.pra&&mesmaPessoa(o.pra,eu)),abertas=vale.filter(o=>!o.pra&&!mesmaPessoa(o.de,eu)),chave=o=>o.id||[o.de.nome,o.da.nome,o.quer.nome,o.ate].join('|'),tira=o=>jset(KT,trocas().filter(x=>chave(x)!==chave(o)));
  const bate=l=>arg?l.filter(o=>[o.de.nome,nomeVer(o.de.nome),nomeItem(o.da),nomeItem(o.quer),o.pra?o.pra.nome:''].some(n=>limpa(norm(n)).includes(limpa(arg)))):l;
  // mais de uma esperando a pessoa: ela diz qual
  const qual=l=>l.length<2?'':`*${nomeVer(eu.nome)}*, tem ${l.length} trocas esperando você:\n`+l.map(o=>`• ${nomeVer(o.de.nome)} dá *${nomeItem(o.da)}* e quer *${nomeItem(o.quer)}*`).join('\n')+`\n\nDiz qual, assim: */${sim?'aceito':'recuso'} ${l[l.length-1].da.nome.toLowerCase()}*`,dv=qual(bate(meus));if(dv)return dv;
@@ -7654,7 +7656,7 @@ const responderTroca=(eu,sim,arg,g,id)=>{const vale=trocas().filter(o=>o.g===g&&
  const o=bate(meus).pop()||bate(abertas).filter(o=>exemplar(eu.nome,o.quer,o.su||suA(eu.nome)||su(o.de)).x).pop();if(!o)return abertas.length?`*${nomeVer(eu.nome)}*, você não tem o que estão pedindo na troca aberta.`:'Não tem troca esperando você agora.';
  const s=!!o.su||su(eu)||su(o.de);if(!s){const c=trCheio(eu,true);if(c)return c;const d=trCheio(o.de);if(d&&!o.pg){tira(o);return d+' Troca cancelada.';}if(d)return d;const e=trPobre(eu,true)||trPobre(o.de);if(e)return e;}
  const a=exemplar(o.de.nome,o.da,s),b=exemplar(eu.nome,o.quer,s);if(a.erro||b.erro){if(a.erro){tira(o);fimTroca(o,'x',eu);}return a.erro?`*${nomeVer(o.de.nome)}* ${a.erro}. Troca cancelada.`:`*${nomeVer(eu.nome)}*, você ${b.erro}.`;}
- const nA=!especies(eu.nome).has(o.da.n),nB=!especies(o.de.nome).has(o.quer.n),l=capturas(),x=passa(l,a.x,eu),y=passa(l,b.x,o.de,x);const pg=s?0:loja().trdoce;x.tr=y.tr=Date.now()-(s?loja().trdias*864e5:0);jset(CAP,l);tira(o);fimTroca(o,'s',eu);if(!s)jset(KTF,[...(jget(KTF)||[]).filter(z=>z.d===diaSP()),...[eu,o.de].map(j=>({a:j.nome,u:j.ids||[],d:diaSP()}))]);for(const j of [eu,o.de])darDoces(j,-pg);{const A_=[o.da.n,o.da.shiny?1:0],B_=[o.quer.n,o.quer.shiny?1:0];jor(o.de,'t',[...A_,...B_,eu.nome,1],-pg);jor(eu,'t',[...B_,...A_,o.de.nome,0],-pg);}
+ const nA=!especies(eu.nome).has(o.da.n),nB=!especies(o.de.nome).has(o.quer.n),l=capturas(),x=passa(l,a.x,eu),y=passa(l,b.x,o.de,x);joCala=s;const pg=s?0:loja().trdoce;x.tr=y.tr=Date.now()-(s?loja().trdias*864e5:0);jset(CAP,l);tira(o);fimTroca(o,'s',eu);if(!s)jset(KTF,[...(jget(KTF)||[]).filter(z=>z.d===diaSP()),...[eu,o.de].map(j=>({a:j.nome,u:j.ids||[],d:diaSP()}))]);for(const j of [eu,o.de])darDoces(j,-pg);{const A_=[o.da.n,o.da.shiny?1:0],B_=[o.quer.n,o.quer.shiny?1:0];jor(o.de,'t',[...A_,...B_,eu.nome,1],-pg);jor(eu,'t',[...B_,...A_,o.de.nome,0],-pg);}
  // v4.41: quem evolui na troca chega evoluído (com o +3 de sempre nos atributos e a trava da troca)
  const virou=[[x,eu],[y,o.de]].map(([z,j])=>{const p=naTroca(z.n),L=capturas(),w=p&&L.find(c=>c.ts===z.ts&&c.n===z.n&&c.a===z.a&&!!c.s===!!z.s&&!c.fora);if(!w)return '';w.fora=true;jset(CAP,L);const nv=!especies(j.nome).has(p.n);guardar(j,p,rar(p),!!z.s,0,false,{ev:true,iv:z.iv.map(v=>Math.min(31,v+3)),dc:0,tr:z.tr,mv:z.mv,jo:['e',0,z.n]});anotar('evolução',j.nome,z.nome,p.nome+(z.s?' shiny':''),'troca');ev('EVOLUÇÃO na troca · '+j.nome+' · '+z.nome+' > '+p.nome);evoluiu={pk:p,r:rar(p),shiny:!!z.s};return `\n♻️ Na troca, ele evoluiu pra *${z.s?'✨':''}${p.nome.toUpperCase()}*!${nv?' 🆕':''}`;});
  const f=jget(FILA)||[];for(const z of [x,y])f.push({autor:z.a,pts:0,pk:`CAÇA · ${z.nome} · ${NOME_RAR[z.r]} · ${z.s?'sim':'não'} · iv ${z.iv.join('-')} troca`,ts:Date.now()});jset(FILA,f);anotar('troca',o.de.nome,nomeItem(o.da)+' iv '+x.iv.join('-'),eu.nome,nomeItem(o.quer)+' iv '+y.iv.join('-'));ev('TROCA fechada · '+o.de.nome+' '+o.da.nome+' x '+eu.nome+' '+o.quer.nome);
