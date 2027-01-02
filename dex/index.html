@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
 <meta name="robots" content="noindex">
-<meta name="versao" content="4.81">
+<meta name="versao" content="4.82">
 <title>Pokédex do grupo</title>
 <meta name="theme-color" content="#1c3557">
 <meta name="mobile-web-app-capable" content="yes">
@@ -81,6 +81,7 @@ dialog{border:0;padding:0;margin:auto;width:min(94vw,460px);max-height:92vh;back
 /* instalar como app */
 #ap{display:grid;grid-template-columns:1fr 48px;margin-top:8px;border-radius:9px;overflow:hidden;background:#24405f;color:#fff}
 #ap button{min-height:48px;padding:0 12px;background:none;color:inherit;text-align:left}#ap #apx{text-align:center;padding:0;background:#0003}
+#rod a{display:grid;place-items:center;min-height:44px;color:inherit}#mnl{display:grid;align-items:center;min-height:48px;margin-top:8px;padding:4px 12px;border-radius:9px;background:#24405f;color:#fff;text-decoration:none}
 #rod #vrs{display:inline-block;margin:0;padding:0 6px}#rod button{display:block;margin:6px auto 0;min-height:44px;padding:0 14px;background:none;text-decoration:underline}
 .pas{margin:0 0 12px;padding-left:26px}.pas li{margin:0 0 9px}
 #ev{margin-top:9px;padding:10px;border-radius:9px;background:#fff8dc;text-align:center}#ev p{margin:0 0 7px}#pr canvas{display:block;width:min(62vw,250px);margin:0 auto 8px;image-rendering:pixelated}#pr .seg{height:12px;border-radius:6px;background:#d8d2b4;overflow:hidden;margin:0 0 10px}#pr .seg i{display:block;height:100%;width:100%;background:#2c7c4c}#pr .seg.pouco i{background:#c8433c}#pr p{text-align:center}#pr form .b{margin-top:8px}
@@ -98,6 +99,7 @@ dialog{border:0;padding:0;margin:auto;width:min(94vw,460px);max-height:92vh;back
  <div id="abas" role="tablist" hidden><button role="tab" data-a="dex">Pokédex</button><button role="tab" data-a="com">Com você</button><button role="tab" data-a="loja">Loja</button><button role="tab" data-a="jor">Jornal</button><button role="tab" data-a="rank">Treinadores</button></div>
  <div id="ev" class="cx" hidden></div>
  <div id="tq" hidden></div><button id="tv" hidden></button>
+ <a id="mnl" href="../manual/" target="_blank" rel="noopener" hidden>📖 Primeira vez aqui? Veja como jogar</a>
  <div id="cm" class="cx" hidden></div>
  <div id="sl" class="cx" hidden></div>
  <div id="sn" class="cx" hidden></div>
@@ -111,7 +113,7 @@ dialog{border:0;padding:0;margin:auto;width:min(94vw,460px);max-height:92vh;back
  <a id="rb" class="b" hidden></a>
  <button id="tb" hidden></button>
  <div class="tela" style="margin-top:9px"><div id="pn"></div></div>
- <div id="rod"><span id="rot" role="status"></span> <button id="vrs" aria-label="Ver as novidades desta versão"></button><button id="apr" hidden>Instalar como app</button></div>
+ <div id="rod"><span id="rot" role="status"></span> <button id="vrs" aria-label="Ver as novidades desta versão"></button><button id="apr" hidden>Instalar como app</button><a href="../manual/" target="_blank" rel="noopener">📖 Como jogar</a></div>
 </div>
 <button id="vt" aria-label="Voltar pro topo" hidden><svg width="26" height="26" viewBox="0 0 13 13" shape-rendering="crispEdges" fill="currentColor" aria-hidden="true"><path d="M6 1h1v1h1v1h1v1h1v1h1v1h1v1H8v5H5V7H1V6h1V5h1V4h1V3h1V2h1z"/></svg></button>
 <dialog id="fi" aria-labelledby="fn"></dialog>
@@ -230,6 +232,7 @@ const T={
 let JG='';
 // v4.63 (pedido do dono): novidades do jogo, só o que vale pra todo mundo. Nunca pôr aqui: IV, comandos e testes do dono, prêmio por compra. A mais nova em cima; v = versão e h = hora em que subiu (@HORA é trocado na publicação); versão nova acende a bolinha na aba
 const NOV=[
+ {v:'4.82',d:'01/01',h:'21:31',t:[['📖','Manual novo pra quem está começando, com um treino de captura. Toca em Como jogar, no fim desta página, e manda pra quem quer entrar no jogo.']]},
  {v:'4.80',d:'01/01',h:'21:13',t:[['🔁','A troca pedida na Pokédex agora acontece toda aqui: a outra pessoa aceita ou recusa por aqui, e nada sai no grupo. Trocar pelo grupo, com /trocar, continua valendo.'],['📬','Pedido de troca aparece no topo da sua Pokédex. Os feitos por aqui valem por 24 horas. A resposta do seu pedido também chega aqui.']]},
  {v:'4.77',d:'01/01',h:'20:44',t:[['👀','A plateia das batalhas agora vai até 40 pessoas, e quem sai libera o lugar na hora certa.']]},
  {v:'4.72',d:'01/01',h:'20:24',t:[['🎲','Lendário agora é um só: se o primeiro acertar nos 90 segundos iniciais, quem acertar até 20 segundos depois entra no sorteio. Quem acerta antes tem mais chance.'],['🔁','Na Pokédex, dá pra trocar Pokémon iguais (Haunter por Haunter, e os dois evoluem) e escolher qual dos seus vai na troca.'],['👀','Quem fica em 1º na plateia de uma batalha agora aparece no grupo, logo depois do resultado.'],['🎯','Na plateia, vota em quem vence a batalha até cair o primeiro Pokémon. Quem acerta dobra os pontos.']]},
@@ -314,7 +317,7 @@ $('med').onclick=$('me').onclick=()=>{aba='med';LM='';topo();T.med();scrollBy({t
 $('tb').onclick=()=>{aba='tor';LM='';TT=null;topo();T.tor();scrollTo(0,0);};
 const quem=()=>{const l=Object.entries(D.p).sort((a,b)=>a[1].n.localeCompare(b[1].n,'pt'));pn.innerHTML=l.length?`<h2>Quem é você?</h2><div class="bus" style="grid-template-columns:1fr"><input type="search" placeholder="Procurar nome" aria-label="Procurar nome"></div><div id="qs"></div>`:'<p class="vz">Ninguém tem Pokémon ainda. O próximo que aparecer no grupo pode ser seu!</p>';if(!l.length)return;
  const f=q=>{$('qs').innerHTML=l.filter(x=>nz(x[1].n).includes(nz(q))).map(([id,j])=>{const u=(j.m||[]).at(-1);return `<button class="li" data-p="${seg(id)}"><span>${u?`<img src="${img(u[0],u[1])}" alt="" width="44" height="44" style="image-rendering:pixelated">`:''}</span><span>${seg(j.n)}</span><span>${visto(j).size}</span></button>`;}).join('');$('qs').querySelectorAll('button').forEach(b=>b.onclick=()=>{eu=b.dataset.p;mem('dex_eu',eu);history.replaceState(null,'','#p='+eu);tudo();scrollTo(0,0);});};f('');pn.querySelector('input').oninput=e=>f(e.target.value);};
-const tudo=()=>{if(!D)return;if(ver&&!D.p[ver])ver='';if(eu&&!D.p[eu])eu='';topo();if(!cur())return quem();T[aba]();};
+const tudo=()=>{if(!D)return;if(ver&&!D.p[ver])ver='';if(eu&&!D.p[eu])eu='';$('mnl').hidden=!!ver||(D.p[eu]?.m||[]).length>3;topo();if(!cur())return quem();T[aba]();};
 const copia=async(t,b)=>{let ok=false;try{await navigator.clipboard.writeText(t);ok=true;}catch(e){const a=document.createElement('textarea');a.value=t;$('fi').append(a);a.select();try{ok=document.execCommand('copy');}catch(x){}a.remove();}const v=b.textContent;b.textContent=ok?'Copiado! Cola no grupo':'Não copiou, escreve: '+t;setTimeout(()=>{if(b.isConnected)b.textContent=v;},2600);};
 // pedidos pro script: assinados com a chave da pessoa (a chave nunca sai do aparelho)
 const certeza=(b,t,f)=>{if(b.dataset.ok){b.dataset.ok='';return f();}const v=b.textContent;b.dataset.ok='1';b.textContent=t;b.style.background='#b8562a';setTimeout(()=>{if(b.isConnected&&b.dataset.ok){b.dataset.ok='';b.textContent=v;b.style.background='';}},5000);};
