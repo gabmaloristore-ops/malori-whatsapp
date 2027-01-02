@@ -1,0 +1,72 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex">
+<title>Bora jogar Pokémon no WhatsApp?</title>
+<meta name="description" content="Entra no grupo e ganha o seu primeiro Pokémon, de graça.">
+<meta property="og:title" content="Bora jogar Pokémon no WhatsApp?">
+<meta property="og:description" content="Entra no grupo e ganha o seu primeiro Pokémon, de graça.">
+<meta property="og:image" content="https://gabmaloristore-ops.github.io/malori-whatsapp/dex/app/icone-512.png">
+<meta name="theme-color" content="#c8433c">
+<link rel="icon" type="image/png" href="../dex/app/icone-192.png">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Jersey+15&display=swap">
+<style>
+/* Convite de um jogador (?c=código da Pokédex). Mesmas cores do manual. O grupo vem primeiro; o privado só libera depois. */
+*{box-sizing:border-box;min-width:0}
+body{margin:0;color-scheme:light;background:#1c3557;color:#1d2636;font:400 18px/1.5 system-ui,-apple-system,'Segoe UI',Roboto,sans-serif;-webkit-text-size-adjust:100%}
+h1,h2,.b,.num,.pks span{font-family:'Jersey 15','Trebuchet MS',sans-serif;font-weight:400;font-synthesis:none}
+button{font:inherit;color:inherit;border:0;cursor:pointer}
+:focus-visible{outline:3px solid #ffcf3f;outline-offset:2px}
+[hidden]{display:none!important}
+p,ol{margin:0}
+main{max-width:640px;min-height:100vh;margin:auto;background:#f7f3df;padding-bottom:36px}
+header{background:#c8433c;color:#fff;padding:24px 20px 22px}
+h1{margin:0;font-size:44px;line-height:.95;overflow-wrap:anywhere}
+header p{margin-top:10px;font-size:19px;line-height:1.4}
+ol{list-style:none;padding:26px 20px 0;display:grid;gap:28px}
+li{display:grid;grid-template-columns:44px 1fr;gap:12px}
+.num{width:44px;height:44px;border-radius:50%;background:#1c3557;color:#ffd95c;display:grid;place-items:center;font-size:28px;line-height:1}
+.ok .num{background:#2b7a4b;color:#fff}
+h2{margin:0 0 4px;padding-top:8px;font-size:28px;line-height:1.1}
+.b{display:grid;place-items:center;width:100%;min-height:54px;margin-top:12px;padding:6px 14px;border-radius:10px;background:#2b7a4b;color:#fff;font-size:25px;line-height:1.1;text-align:center;text-decoration:none}
+.ok .b{background:#33455f}
+.b[aria-disabled=true]{background:#d9d1b0;color:#5c5638;cursor:default}
+.ja{display:block;min-height:44px;margin-top:4px;padding:0;background:none;color:#1c3557;font-size:17px;text-decoration:underline;text-underline-offset:3px}
+.pks{display:grid;grid-template-columns:repeat(4,1fr);gap:6px;margin-top:12px}
+.pks span{display:grid;justify-items:center;padding:4px 2px 8px;border-radius:9px;background:#fff;box-shadow:inset 0 0 0 2px #d9d1b0;font-size:17px;line-height:1}
+.pks img{width:100%;max-width:84px;height:auto;aspect-ratio:1;image-rendering:pixelated}
+.pe{margin:28px 20px 0;padding-top:18px;border-top:2px solid #ddd5b4;font-size:17px}
+.pe a{color:#1c3557}
+</style>
+</head>
+<body>
+<main>
+<header><h1 id="t">Bora jogar Pokémon no WhatsApp?</h1><p>Aparece um Pokémon no grupo, e quem escreve o nome dele captura. É de graça.</p></header>
+<ol>
+ <li id="p1"><span class="num" aria-hidden="true">1</span><div><h2>Entra no grupo</h2><p>É lá que os Pokémon aparecem. Depois volta nesta página.</p>
+  <a class="b" id="g" href="https://chat.whatsapp.com/G8LPWU0n7kE1zrQeWkbdkf" target="_blank" rel="noopener">Entrar no grupo</a><button class="ja" id="ja">Já estou no grupo</button></div></li>
+ <li id="p2"><span class="num" aria-hidden="true">2</span><div><h2>Pega o seu primeiro Pokémon</h2><p id="d2">Toca no botão e envia a mensagem que já vem pronta. Você escolhe um destes:</p>
+  <div class="pks"><span><img src="../batalha/p/16.png" alt="" width="84" height="84">Pidgey</span><span><img src="../batalha/p/10.png" alt="" width="84" height="84">Caterpie</span><span><img src="../batalha/p/13.png" alt="" width="84" height="84">Weedle</span><span><img src="../batalha/p/56.png" alt="" width="84" height="84">Mankey</span></div>
+  <a class="b" id="z" role="link" aria-disabled="true">Primeiro entra no grupo</a></div></li>
+</ol>
+<p class="pe">Quer entender melhor antes? <a href="../manual/">Vê como jogar, com um treino</a>.</p>
+</main>
+<script>
+{
+const $=i=>document.getElementById(i),c=(new URLSearchParams(location.search).get('c')||'').match(/^\w{7}$/)?.[0]||'',FB=window.__dexfb||'https://malori-batalha-default-rtdb.firebaseio.com/dex/pub',K='cv_grupo';
+const le=()=>{try{return localStorage.getItem(K);}catch(e){return '';}};let foi=!!le();
+// o privado recebe o código de quem chamou, então ninguém digita nome
+const mostra=()=>{const z=$('z');$('p1').classList.toggle('ok',foi);$('p1').querySelector('.num').textContent=foi?'✓':'1';$('g').textContent=foi?'Abrir o grupo de novo':'Entrar no grupo';$('ja').hidden=foi;
+ if(!foi)return;z.removeAttribute('aria-disabled');z.textContent='Pegar meu Pokémon';z.href='https://wa.me/5511952977978?text='+encodeURIComponent(c?'/convite '+c:'/comecar');z.target='_blank';z.rel='noopener';};
+const passou=()=>{foi=true;try{localStorage.setItem(K,'1');}catch(e){}mostra();};
+$('g').onclick=()=>setTimeout(passou,600);$('ja').onclick=()=>{passou();$('z').focus();};mostra();
+// voltou do WhatsApp: mostra o passo que falta
+document.addEventListener('visibilitychange',()=>{if(!document.hidden&&foi)$('p2').scrollIntoView({block:'end'});});
+if(c)fetch(FB+'.json').then(r=>r.json()).then(r=>{const n=JSON.parse(r.d).p?.[c]?.n;if(n)$('t').textContent=`${n} te chamou pra jogar Pokémon!`;}).catch(()=>{});
+}
+</script>
+</body>
+</html>
