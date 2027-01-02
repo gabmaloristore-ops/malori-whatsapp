@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         malori TCG · WhatsApp (tudo num script só)
 // @namespace    malori-tcg
-// @version      4.92
+// @version      4.94
 // @description  Todos os scripts do WhatsApp da malori TCG num arquivo só: Núcleo (um por vez, /pausa, /status, /cmd), spoiler + Pix/envio + dados de envio, ajuste Pix/frete, lista de clientes, status na planilha, leilão automático, oferta do dia no grupo (19h), Caça Pokémon.
 // @match        https://web.whatsapp.com/*
 // @grant        GM_xmlhttpRequest
@@ -25,6 +25,7 @@
 // v2.76 (09/12/2026): abrir conversa — se a busca pelo nome inteiro não acha (emoji, "/" no nome, ex.: "🌊 Mar de Cartas/Grifo Geek", "VIT STORE TCG 💎🔥"), busca pelo pedaço de texto do nome e confere pelo título.
 // v2.75 (09/12/2026): atualização sem o Tampermonkey checar — o script instalado vira um carregador (v3.0) que puxa este arquivo (malori-whatsapp-codigo.js) por @require; com "Recursos externos → Intervalo de atualizações: Sempre" no Tampermonkey, a versão nova entra na próxima recarga.
 // v2.74 (09/12/2026): divulgação — no dia da live, a live passa na frente do leilão; VIT, PJ (2 posts/dia) e Biludo (até 5) recebem live E o outro tema no mesmo dia.
+// v4.94 (01/01/2027): /proximo pra qualquer um: a faixa de horário do próximo Pokémon (pedido do dono). A hora exata segue só no /cacainfo, no chat dele.
 // v4.92 (01/01/2027): /ativos no chat do dono (pedido dele): quem jogou hoje, nos últimos 7 dias e quem parou.
 // v4.91 (01/01/2027): os textos da graminha dizem que ela vai até 00h (pedido do dono).
 // v4.90 (01/01/2027): indicação: o convite leva só o link do grupo. Lá o amigo manda /convite e o nome de quem chamou, fica registrado, e o grupo responde com o link do privado (pedido do dono). Convite antigo, com o link do privado, continua valendo.
@@ -320,7 +321,7 @@ const __corpo=function(){
 
 const U=typeof unsafeWindow!=='undefined'?unsafeWindow:window;
 if(U.__maloriTudo)return;
-const TUDO=U.__maloriTudo={versao:((U.__maloriCarregador||{}).codigo)||'4.92',partes:{}};
+const TUDO=U.__maloriTudo={versao:((U.__maloriCarregador||{}).codigo)||'4.94',partes:{}};
 const KD_LIGADO=false; // v3.65: jogo /kdpkm desligado a pedido do Gabriel; true traz tudo de volta (jogo, menu, comandos e textos)
 const parte=(nome,fn)=>{try{fn();TUDO.partes[nome]='ok';}catch(e){TUDO.partes[nome]='ERRO: '+e;try{console.error('[malori] parte '+nome+' falhou',e);}catch(x){}}};
 // v2.13: nome que aparece no GRUPO = só o primeiro nome ("Bruna trubby 0770 Ramos" → "Bruna"; "~ João" → "João"; só número → reserva)
@@ -824,6 +825,7 @@ N.textoCmds=()=>['🤖 *Comandos dos scripts*','',
  '👥 *No grupo* (Trubby x Malori e MALORI TCG)',
  ...(KD_LIGADO?['• /kdpkm · Quem é esse Pokémon (só no Trubby x Malori)','• /resetpkm · zera o ranking dele (só vale se for você)']:[]),
  '• /cmd · no MALORI TCG, qualquer um manda e vê só os comandos que todo mundo pode usar (/cmd troca filtra)',
+ '• /proximo · a faixa de horário do próximo Pokémon (qualquer um usa no grupo e no privado; a hora exata é no /cacainfo)',
  '• /manual · o link do manual do jogo · /grupo · o link de entrada do grupo (qualquer um usa no grupo e no privado; escrito por você, vale em qualquer conversa)',
  '• /explica dex · explica cada parte do jogo: captura, dex, doces, evoluir, troca, batalha... (/explica mostra os assuntos; qualquer um usa)',
  '• /rankpkm · ranking da caça da semana'+(KD_LIGADO?' e do Quem é esse Pokémon':' (/topcaca faz o mesmo)'),
@@ -6651,7 +6653,7 @@ quandoPronto(()=>parte('Atualização',()=>{
 const W=U,RAW='https://raw.githubusercontent.com/gabmaloristore-ops/malori-whatsapp/main/malori-whatsapp-codigo.js',K='malori_atualiza';
 // v2.90: a versão "rodando" vem do próprio cabeçalho (@version) que o carregador 4.0 leu; o número fixo abaixo é só reserva.
 // (10/12: a v2.89 subiu o @version mas esqueceu este número → achava que estava velha e recarregava sem parar.)
-let AQUI='4.92';{const cc=(U.__maloriCarregador||{}).codigo;if(cc&&cc!=='?')AQUI=cc;}
+let AQUI='4.94';{const cc=(U.__maloriCarregador||{}).codigo;if(cc&&cc!=='?')AQUI=cc;}
 const sleep=x=>new Promise(r=>setTimeout(r,x));
 const jg=()=>{try{return JSON.parse(localStorage[K]||'{}')}catch(e){return {}}},js=o=>{try{localStorage[K]=JSON.stringify(o)}catch(e){}};
 const num=v=>String(v||'0').split('.').map(x=>parseInt(x)||0),maior=(a,b)=>{const x=num(a),y=num(b);for(let i=0;i<Math.max(x.length,y.length);i++){if((x[i]||0)!==(y[i]||0))return (x[i]||0)>(y[i]||0);}return false;};
@@ -8398,13 +8400,13 @@ const KC='malori_caca_cmd_loja',RC=/^\/(rankpkm|topcaca|meuspkm|dex(\s+(completo
 // v4.04: /cmd no MALORI TCG, pra qualquer um. Aqui só entra comando que todo mundo pode usar; os do dono e de adm ficam só na lista do seu chat (N.textoCmds)
 const RM=/^\/(cmd|comandos)(\s|$)/;
 // v4.13: /explica assunto. Os números saem da configuração, pra explicação não ficar velha. Aqui não se fala de IV (decisão do dono)
-const RX=/^\/(explica|explicar|explicacao|manual|grupo)(\s|$)/,RMN=/^\/manual(\s|$)/,RGP=/^\/grupo(\s|$)/; // /manual e /grupo respondem nos mesmos lugares do /explica, só com o link
+const RX=/^\/(explica|explicar|explicacao|manual|grupo|proximo|proxima|prox)(\s|$)/,RPX=/^\/prox/,RMN=/^\/manual(\s|$)/,RGP=/^\/grupo(\s|$)/; // /manual e /grupo respondem nos mesmos lugares do /explica, só com o link; /proximo, só com a faixa de horário
 const MANUAL='https://gabmaloristore-ops.github.io/malori-whatsapp/manual/';
 const EXPLICA=()=>{const o=loja(),P=CFG.PTS,G=GANHA,on=dexStatus().ok,T=CFG.CMD_TOP2,L=[],nm=c=>comecoPks(c).map(p=>p.nome).join(', ').replace(/, ([^,]*)$/,' ou $1'),ki=on&&comecoPks('ini').length;const add=(k,ic,tit,pal,txt)=>L.push({k,ic,tit,pal:[k,...pal],txt:txt.filter(x=>x!=null).join('\n')});
  add('manual','📖','MANUAL DO JOGO',['iniciante','iniciantes','tutorial','guia','passo'],['Nunca jogou? Aqui tem um treino e os 3 passos pra começar:',MANUAL]);
  if(evEst().on&&Date.now()<EVT.ATE)add('evento','🎉','FIM DE SEMANA DE LANÇAMENTO',['lancamento','fim de semana','premio do evento'],['Sábado e domingo aparece o dobro de Pokémon. Quanto mais o grupo capturar junto, maior o prêmio:','',evLista(),'','🙌 Participa quem tentar acertar pelo menos uma vez, mesmo sem capturar.',`🎁 O raro ou lendário abre na sua Pokédex, com ${EVT.SEG} segundos pra escrever o nome. É uma chance só, até segunda às 22h.`,Date.now()>=EVT.INI?`\nAté agora: ${evCaps().length} ${evCaps().length===1?'captura':'capturas'}.`:null]);
  if(o.comeco)add('comecar','🌱','COMO COMEÇAR',['comeco','comecando','inicial','iniciais','inicio','iniciar','primeiro','aventura','novo','ajuda','regras','bulbasaur','charmander','squirtle'],[`1. Manda no grupo ${comecoPks('livre').map(p=>'*/'+norm(p.nome)+'*').join(', ').replace(/, ([^,]*)$/,' ou $1')}. É de graça, um por pessoa.`,ki?`2. Quer mais um? Manda */entrar dex* no privado da loja e abre o link. Toca em *Colocar na tela do celular*, abre pelo ícone e escolhe ${nm('ini')}.`:null,`${ki?3:2}. Quando um Pokémon aparecer, é só escrever o nome dele no grupo. Vale mesmo sem ter pego os de graça.`,'',o.batalha?'Com 3 Pokémon diferentes, você já pode batalhar.':null,'Esses Pokémon são presente, então não dão ponto nem doce.',`\n📖 Manual com treino: ${MANUAL}`]);
- add('captura','🌿','COMO CAPTURAR',['capturar','capturo','caca','cacar','spawn','pegar','pego','pokemon','pkm','aparecer','jogo','jogar','horario','horarios','hora','horas','fugir','fuga','sorteio','dica'],['Quando um Pokémon aparecer no grupo, é só escrever o *nome dele*. Se demorar, ele foge.','',o.auto?`⏰ Eles aparecem todo dia, a qualquer hora.`+(o.mov?' Com o grupo animado, vem mais.':''):null,o.sorteio?`🤝 Se alguém acertar nos primeiros ${CFG.SORTEIO_SEG} segundos, quem acertar até ${CFG.SORTEIO_JUNTO} segundos depois também captura. Depois disso, só o primeiro leva.\n🎲 Lendário é um só: nos primeiros ${CFG.LEND_SEG} segundos, quem acertar até ${CFG.LEND_JUNTO} depois do primeiro entra num sorteio, com mais chance pra quem acertou antes.`:'O primeiro que acertar leva.',o.dica?'💡 Se tentarem e ninguém acertar, sai uma dica.':null,'🎁 Quem captura ganha pontos e doces.']);
+ add('captura','🌿','COMO CAPTURAR',['capturar','capturo','caca','cacar','spawn','pegar','pego','pokemon','pkm','aparecer','jogo','jogar','horario','horarios','hora','horas','fugir','fuga','sorteio','dica'],['Quando um Pokémon aparecer no grupo, é só escrever o *nome dele*. Se demorar, ele foge.','',o.auto?`⏰ Eles aparecem todo dia, a qualquer hora.`+(o.mov?' Com o grupo animado, vem mais.':'')+(o.aviso?' Manda */proximo* pra ver mais ou menos quando vem o próximo.':''):null,o.sorteio?`🤝 Se alguém acertar nos primeiros ${CFG.SORTEIO_SEG} segundos, quem acertar até ${CFG.SORTEIO_JUNTO} segundos depois também captura. Depois disso, só o primeiro leva.\n🎲 Lendário é um só: nos primeiros ${CFG.LEND_SEG} segundos, quem acertar até ${CFG.LEND_JUNTO} depois do primeiro entra num sorteio, com mais chance pra quem acertou antes.`:'O primeiro que acertar leva.',o.dica?'💡 Se tentarem e ninguém acertar, sai uma dica.':null,'🎁 Quem captura ganha pontos e doces.']);
  add('dex','📘','POKÉDEX',['pokedex','meuspkm','colecao','lista','site','pagina','link'],['Guarda *tudo que você já teve*, mesmo o que evoluiu ou foi trocado.','','• */dex* mostra o resumo','• */dex completo* mostra a lista inteira','• */meuspkm* mostra os que estão com você agora',on?`\n📱 Na página dá pra ver os desenhos, evoluir, trocar e usar a lojinha. Na aba *Jornal* fica tudo que aconteceu com você: Pokémon, batalhas, doces e itens. Manda */entrar dex* no privado da loja e abre o link.`:null]);
  if(on)add('app','📲','POKÉDEX NA TELA DO CELULAR',['aplicativo','instalar','instalo','baixar','icone','tela','celular','iphone','android'],['1. Manda */entrar dex* no privado da loja e abre o link que chegar.','2. Na página, toca em *Colocar na tela do celular* ou em *Instalar*.','3. Segue os passos que aparecem e abre pelo ícone novo.','',o.comeco&&ki?`🎁 Quem abre pelo ícone ganha um inicial de Kanto: ${nm('ini')}.`:null,'Se o app pedir pra liberar, toca em *Liberar pelo WhatsApp*, envia a mensagem pronta e volta pra ele.']);
  add('doces','🍬','DOCES',['doce','bala','ganhar','checkin','check','diario','diaria','sequencia','gratis'],[`• Captura: ${G.comum} (comum), ${G.incomum} (incomum), ${G.raro} (raro) ou ${G.lendario} (lendário)`,`• Primeira captura do dia: mais ${DIA.PRI}`,on?`• Doce do dia: abre a página da Pokédex e toca em *Pegar*. É ${DIA.Q} por dia, e mais ${DIA.MAIS} a cada ${DIA.CADA} dias seguidos`:null,o.batalha?`• Batalha: ${BAT.GANHA} pra quem vence e ${BAT.PERDE} pra quem perde`:null,o.batalha?`• Ginásio vencido: ${BAT.GIN} por dia`:null,'',`Servem pra */evoluir*, */nomear*${on?' e comprar na lojinha (*/explica loja*)':''}. O seu total aparece no */dex*.`]);
@@ -8435,12 +8437,17 @@ const textoExplica=q=>{const L=EXPLICA(),p0=norm(q).split(/[^a-z0-9]+/).filter(x
  if(!p0.length)return `📚 *O QUE VOCÊ QUER SABER?*\n\n📖 Nunca jogou? Começa pelo manual:\n${MANUAL}\n\n${lis()}\n\nEscreve um deles. Por exemplo: */explica doces*`;
  const n=(x,p)=>Math.max(...p.map(w=>norm(x.k)===w?4:x.pal.some(y=>norm(y)===w)?3:w.length>3&&x.pal.some(y=>norm(y).startsWith(w)||w.startsWith(norm(y))&&y.length>3)?2:0)),acha=p=>p.length?L.map(x=>[n(x,p),x]).sort((a,b)=>b[0]-a[0])[0]:[0],a=acha(p1),m=a[0]?a:acha(p0);
  return m[0]?`${m[1].ic} *${m[1].tit}*\n\n${m[1].txt}`:`Não achei esse assunto. Tenta um destes:\n\n${lis()}`;};
-const explicaCmd=t=>RGP.test(t)?`👥 *Grupo da malori TCG*\n\nEntra por aqui:\n${ID.GRUPO}${idOn()?'\n\n🎁 Vai chamar alguém pra jogar? Com o seu convite, os dois ganham doces. Na Pokédex, toca em *Chamar um amigo*, ou manda */indicar*.':''}`:textoExplica(RMN.test(t)?'manual':t.replace(/^\S+\s*/,''));
+// v4.94: /proximo. Mesma faixa do aviso que sai depois de cada captura; com esse aviso desligado no menu, também não conta
+const proximoTxt=()=>{const o=loja(),s=C.on&&jget(KSO),T='⏰ *Próximo Pokémon*\n\n',ex=o.auto&&o.mov&&movEst().hist.length<o.movdia?'\n🌿 Com o grupo conversando, pode vir um extra antes.':'';if(s&&s.g===LOJA)return '🌿 Tem um Pokémon solto no grupo *agora*! Escreve o nome dele antes que fuja.';
+ if(!o.auto)return T+'Sem horário marcado agora. Fica de olho no grupo 👀';if(!o.aviso||!o.prox)return T+'O horário é surpresa. Fica de olho no grupo 👀'+ex;
+ return T+(Date.now()>=o.prox?'Pode aparecer *a qualquer momento*.':'Aparece '+textoProximo(o).replace(/^[^]*aparece /,''))+ex;};
+const explicaCmd=t=>RPX.test(t)?proximoTxt():RGP.test(t)?`👥 *Grupo da malori TCG*\n\nEntra por aqui:\n${ID.GRUPO}${idOn()?'\n\n🎁 Vai chamar alguém pra jogar? Com o seu convite, os dois ganham doces. Na Pokédex, toca em *Chamar um amigo*, ou manda */indicar*.':''}`:textoExplica(RMN.test(t)?'manual':t.replace(/^\S+\s*/,''));
 const cmdsGrupo=()=>['🤖 *Comandos que você pode usar*','',...(dexStatus().ok?['📱 *Evoluir, trocar, dar nome e comprar é mais fácil na Pokédex.* Manda */entrar dex* no privado da loja e abre o link.','']:[]),'🌿 *Pokémon*',
  ...(loja().comeco?['• /comecar · ganha o seu primeiro, de graça']:[]),
  '• /dex · a sua Pokédex (/dex completo mostra tudo)',
  '• /meuspkm · os que estão com você agora',
  '• /medalhas · as suas e quanto falta pras próximas',
+ ...(loja().auto?['• /proximo · mais ou menos a que horas vem o próximo Pokémon']:[]),
  `• ${CFG.CMD_TOP2} · ranking da semana`,
  '• /evoluir caterpie · evolui gastando doces',
  '• /pedra · as pedras de evolução e quem usa cada uma',
