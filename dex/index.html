@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
 <meta name="robots" content="noindex">
-<meta name="versao" content="5.00">
+<meta name="versao" content="5.01">
 <title>Pokédex do grupo</title>
 <meta name="theme-color" content="#1c3557">
 <meta name="mobile-web-app-capable" content="yes">
@@ -85,7 +85,7 @@ dialog{border:0;padding:0;margin:auto;width:min(94vw,460px);max-height:92vh;back
 /* instalar como app */
 #ap{display:grid;grid-template-columns:1fr 48px;margin-top:8px;border-radius:9px;overflow:hidden;background:#24405f;color:#fff}
 #ap button{min-height:48px;padding:0 12px;background:none;color:inherit;text-align:left}#ap #apx{text-align:center;padding:0;background:#0003}
-#rod a{display:grid;place-items:center;min-height:44px;color:inherit}#mnl{display:grid;align-items:center;min-height:48px;margin-top:8px;padding:4px 12px;border-radius:9px;background:#24405f;color:#fff;text-decoration:none}
+#rod a{display:grid;place-items:center;min-height:44px;color:inherit}#gma{display:block;width:100%;margin-top:9px;padding:11px 13px;border-radius:10px;background:#2b7a4b;color:#fff;text-align:left;font-size:20px;line-height:1.2}#gma b{display:block;font-weight:400;font-size:24px;color:#ffe27a}#gm{scroll-margin-top:10px}#mnl{display:grid;align-items:center;min-height:48px;margin-top:8px;padding:4px 12px;border-radius:9px;background:#24405f;color:#fff;text-decoration:none}
 #rod #vrs{display:inline-block;margin:0;padding:0 6px}#rod button{display:block;margin:6px auto 0;min-height:44px;padding:0 14px;background:none;text-decoration:underline}
 .pas{margin:0 0 12px;padding-left:26px}.pas li{margin:0 0 9px}
 #ev{margin-top:9px;padding:10px;border-radius:9px;background:#fff8dc;text-align:center}#ev p{margin:0 0 7px}#pr canvas{display:block;width:min(62vw,250px);margin:0 auto 8px;image-rendering:pixelated}#pr .seg{height:12px;border-radius:6px;background:#d8d2b4;overflow:hidden;margin:0 0 10px}#pr .seg i{display:block;height:100%;width:100%;background:#2c7c4c}#pr .seg.pouco i{background:#c8433c}#pr p{text-align:center}#pr form .b{margin-top:8px}
@@ -98,6 +98,7 @@ dialog{border:0;padding:0;margin:auto;width:min(94vw,460px);max-height:92vh;back
 <body>
 <div id="ds">
  <div class="tela"><div id="topo"></div><button id="med" hidden></button></div>
+ <button id="gma" hidden></button>
  <button id="me" class="cx" hidden></button>
  <div id="mn_" class="cx" role="status" hidden></div>
  <div id="abas" role="tablist" hidden><button role="tab" data-a="dex">Pokédex</button><button role="tab" data-a="com">Com você</button><button role="tab" data-a="loja">Loja</button><button role="tab" data-a="jor">Jornal</button><button role="tab" data-a="rank">Treinadores</button></div>
@@ -237,6 +238,7 @@ const T={
 let JG='';
 // v4.63 (pedido do dono): novidades do jogo, só o que vale pra todo mundo. Nunca pôr aqui: IV, comandos e testes do dono, prêmio por compra. A mais nova em cima; v = versão e h = hora em que subiu (22:03 é trocado na publicação); versão nova acende a bolinha na aba
 const NOV=[
+ {v:'5.01',d:'01/01',h:'23:48',t:[['🌿','A graminha do dia ganhou um aviso aqui no topo. Não capturou no grupo? Das 20h até 00h tem um Pokémon te esperando.']]},
  {v:'5.00',d:'01/01',h:'23:37',t:[['🤖','Agora dá pra treinar direto daqui: o botão fica embaixo do ginásio. É contra o computador, com os seus Pokémon ou sorteados, quantas vezes quiser.']]},
  {v:'4.97',d:'01/01',h:'22:34',t:[['⏰','O /proximo agora é 1 vez por dia pra cada um. Escolhe bem a hora!']]},
  {v:'4.95',d:'01/01',h:'22:30',t:[['👆','Com um Pokémon aberto aqui na Pokédex, arrasta o dedo pro lado e já vai pro próximo, sem fechar. As setas embaixo fazem o mesmo.']]},
@@ -355,12 +357,13 @@ const premio=()=>{const b=$('ev'),j=D?.p?.[eu],e=j?.ev;if(j?.ts&&!ver&&mem('dex_
  b.innerHTML=e[0]===3?`<p style="margin:0">🎁 Prêmio do evento: você capturou ${P.get(e[2])?.nome||''} ✔</p>`:e[0]===4?'<p style="margin:0">🎁 O Pokémon do evento fugiu desta vez.</p>':`<p>🎁 O seu ${q} do evento está te esperando!</p>${ch?`<button class="b">${e[0]===2?'Voltar pro meu prêmio':'Abrir meu prêmio'}</button>`:libera}`;const a=ch&&b.querySelector('button');if(a)a.onclick=()=>prAbre(q,e[0]===2);};
 const prManda=async(a,tx)=>{const r=[...crypto.getRandomValues(new Uint8Array(12))].map(x=>x.toString(16).padStart(2,'0')).join(''),x={i:eu,a,n:0,v:'',x:tx||'',t:Date.now(),r};x.h=await assina(mem('dex_k_'+eu),[x.i,x.a,x.n,x.v,x.x,x.t,x.r].join('|'));const z=await fetch(ACAO+'.json',{method:'POST',body:JSON.stringify(JSON.stringify(x))});if(!z.ok)throw z.status;return r;};
 // v4.67: graminha do dia. D.gm = [abre às, por semana, chances, doces]; j.gm = [dia em que falou no grupo, início da semana, quantos nesta semana, dia do último, 1 aberto 2 capturou 3 fugiu, nº, teste]
-const graminha=()=>{const b=$('gm'),j=D?.p?.[eu],h=hoje(),y=j?.gm||[0,0,0,0,0,0,0],te=y[6]||(SD?2:0),g=D?.gm||te&&[20,4,3,3],hj=j?.hj?.[0]===h?j.hj:[0,0,0,0,0,0],st=y[6]||y[3]===h?y[4]:0,sem=h-y[1]<7?y[2]:0;b.hidden=!j||!g||!!ver||!st&&!te&&!!hj[5];if(b.hidden)return;const ch=mem('dex_k_'+eu);
+// v5.01: faixa no topo (gente nova não achava a graminha, que fica lá embaixo): das 20h às 00h pra quem ainda não capturou, e o dia todo pra quem tem até 3 Pokémon
+const graminha=()=>{const gma=$('gma'),b=$('gm'),j=D?.p?.[eu],h=hoje(),y=j?.gm||[0,0,0,0,0,0,0],te=y[6]||(SD?2:0),g=D?.gm||te&&[20,4,3,3],hj=j?.hj?.[0]===h?j.hj:[0,0,0,0,0,0],st=y[6]||y[3]===h?y[4]:0,sem=h-y[1]<7?y[2]:0;b.hidden=!j||!g||!!ver||!st&&!te&&!!hj[5];gma.hidden=true;if(b.hidden)return;const ch=mem('dex_k_'+eu);
  if(st===2||st===3){b.innerHTML=`<p>${st===2?`🌿 Graminha de hoje: você achou ${P.get(y[5])?.nome||'um Pokémon'} ✔`:'🌿 O da graminha fugiu hoje. Amanhã tem outro.'}</p>`;return;}
  if(!te&&!st&&sem>=g[1]){b.innerHTML=`<p>🌿 Você já achou ${g[1]} na graminha nesta semana. Segunda tem mais.</p>`;return;}
  const a=(j.di||[0])[0]>=h,p=y[0]===h||hj[3]||hj[4]||(j.gi||[0])[0]>=h,t=new Date().getHours()>=g[0],ok=te||st===1||a&&p&&t,l=(c,x)=>`<li><span aria-hidden="true">${c?'✅':'▫️'}</span><span>${x}</span></li>`;
  b.innerHTML=`<p>🌿 Graminha do dia${te===1?' (teste, só você vê)':''}</p>${ok?'':`<p class="leg" style="margin-top:4px">Não capturou no grupo hoje? Tem um Pokémon comum e ${pl(g[3],'doce','doces')} te esperando aqui.</p><ul>${l(a,'Pegar o doce do dia')}${l(p,'Participar: uma mensagem no grupo, ginásio, batalha ou plateia')}${l(t,`Abre às ${g[0]}h e vai até 00h`)}</ul>`}${!ch?(ok?libera:''):!noApp()&&!te?`<p class="leg" style="margin-top:6px">${CEL?'Pra entrar, abre a Pokédex pelo ícone na tela do celular.':'Pra entrar, abre a Pokédex no celular, pelo ícone na tela.'}</p>${CEL&&mem('dex_app')!=='1'?'<button class="b inst">Colocar na tela do celular</button>':''}`:ok?`<button class="b ent">${st===1?'Voltar pra graminha':'Entrar na graminha'}</button>${te?'':'<p class="leg" style="margin-top:6px">Vai até 00h.</p>'}`:''}${te?'':`<p class="leg" style="margin-top:6px">Nesta semana: ${sem}/${g[1]}</p>`}`;
- const q=b.querySelector('.inst'),e=b.querySelector('.ent');if(q)q.onclick=()=>$('apb').click();if(e)e.onclick=()=>prAbre('comum',st===1,g);};
+ const q=b.querySelector('.inst'),e=b.querySelector('.ent'),novo=(j.m||[]).length<=3,fa=[a?'':'pegar o doce do dia',p?'':'mandar uma mensagem no grupo'].filter(Boolean).join(' e ');if(!te&&(t||novo)){gma.hidden=false;gma.innerHTML=t?`<b>🌿 ${e?'Tem um Pokémon te esperando!':'Ainda dá pra ganhar um Pokémon hoje'}</b>${e?'Toca aqui pra entrar na graminha.':ok?'Toca aqui e veja como entrar na graminha.':`Falta só ${fa}. Toca aqui e veja.`} Vai até 00h.`:`<b>🌿 Não conseguiu capturar hoje?</b>Das ${g[0]}h até 00h tem um Pokémon te esperando aqui. Toca e veja como.`;gma.onclick=()=>e?e.click():b.scrollIntoView({behavior:matchMedia('(prefers-reduced-motion:reduce)').matches?'auto':'smooth'});}if(novo&&!te)b.insertAdjacentHTML('beforeend','<a class="leg" style="display:grid;align-items:center;min-height:44px" href="../manual/#graminha" target="_blank" rel="noopener">📖 Como funciona a graminha</a>');if(q)q.onclick=()=>$('apb').click();if(e)e.onclick=()=>prAbre('comum',st===1,g);};
 // v4.71: chamar um amigo. D.ic = [prêmios [[eu,ele],…], dias da 2ª etapa, dias, janela, dias com captura, raros por mês, doces depois disso]; j.am = meus amigos; j.ao = 3 raros pra escolher; j.aq = quem me chamou
 const amigo=()=>{const b=$('am'),j=D?.p?.[eu],c=D?.ic;b.hidden=!j||!c||!!ver;if(b.hidden)return;const ch=mem('dex_k_'+eu),l=j.am||[],q=j.aq,dd=n=>pl(n,'doce','doces'),tx=`Bora jogar Pokémon no WhatsApp com a gente? 🎮\n\nAparece um Pokémon no grupo, e quem escreve o nome dele captura.\n\nToca aqui, que você já começa com um de graça:\n${new URL('../convite/?c='+eu,location.href).href}`;
  const si=x=>x[4]===1?'completou! Seu raro está esperando a loja liberar':x[4]===2?'completou! Escolhe o seu raro':x[4]>2&&x[4]<6?['','','','completou ✔',`completou ✔ (+${c[6]} 🍬)`,'completou'][x[4]]:x[4]===6?'o convite venceu':`${x[2]} de ${c[2]} dias · captura em ${Math.min(x[3],c[4])} de ${c[4]}`;

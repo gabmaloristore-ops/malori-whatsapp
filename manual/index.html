@@ -51,6 +51,7 @@ h3{margin:0;font-size:27px;line-height:1.1}
 .pks{display:grid;grid-template-columns:repeat(4,1fr);gap:6px;margin-top:12px}
 .pks span{display:grid;justify-items:center;padding:4px 2px 8px;border-radius:9px;background:#fff;box-shadow:inset 0 0 0 2px #d9d1b0;color:inherit;text-decoration:none;font-size:17px;line-height:1}
 .pks img{width:100%;max-width:84px;height:auto;aspect-ratio:1;image-rendering:pixelated}
+.gr{margin-top:30px;padding:22px 20px;border-radius:12px;background:#2b7a4b;color:#fff;scroll-margin-top:12px}.gr h2{color:#fff}.gr a{color:#ffd95c}.gr .lst{margin:12px 0}
 .fim{margin-top:28px;padding:16px 18px;border-radius:12px;background:#ffd95c;font-size:19px}
 .fim b{display:block;font:400 28px/1.1 'Jersey 15','Trebuchet MS',sans-serif;margin-bottom:4px}
 /* assuntos */
@@ -93,7 +94,7 @@ dl{margin:0}dt{font-weight:700;margin-top:12px}dd{margin:0}
    <button class="b s" id="copc" style="margin-top:10px">Copiar /comecar</button>
    <p id="cop" role="status" style="margin-top:10px" hidden></p>
    <p class="peq" style="margin-top:10px">É um por pessoa. Recebeu um convite de alguém? Começa pelo link dele, pra contar pra vocês dois.</p></div></li>
-  <li><span class="num" aria-hidden="true">3</span><div><h3>Fica de olho no grupo</h3><p>Apareceu um Pokémon? Escreve só o nome dele, sem mais nada. Eles vêm todo dia, a qualquer hora, e fogem em poucos minutos.</p></div></li>
+  <li><span class="num" aria-hidden="true">3</span><div><h3>Fica de olho no grupo</h3><p>Apareceu um Pokémon? Escreve só o nome dele, sem mais nada. Eles vêm todo dia, a qualquer hora, e fogem em poucos minutos.</p><p style="margin-top:8px">Perdeu todos? <a href="#graminha">À noite ainda tem um guardado pra você</a>.</p></div></li>
  </ol>
  <div class="fim"><b>Pronto, você já está jogando!</b>Daqui pra baixo é tudo extra. Volta aqui quando der curiosidade.</div>
 </section>
@@ -106,6 +107,18 @@ dl{margin:0}dt{font-weight:700;margin-top:12px}dd{margin:0}
   <li><b>Espera a dica.</b> Se alguém tentou e ninguém acertou, costuma sair uma com a primeira letra e quantas letras tem.</li>
   <li><b>Vai junto.</b> Se alguém acertar logo no começo (30 segundos), quem escrever o nome certo até 15 segundos depois também captura.</li>
  </ul>
+</section>
+
+<section id="graminha" class="gr">
+ <h2>🌿 Não capturou nada hoje?</h2>
+ <p>Das <b>20h até 00h</b> tem um Pokémon te esperando na sua Pokédex, sem disputar com ninguém. É a <b>graminha do dia</b>.</p>
+ <ol class="lst">
+  <li>Abre a Pokédex e pega o <b>doce do dia</b>.</li>
+  <li>Manda uma mensagem qualquer no grupo. Ginásio e batalha também contam.</li>
+  <li>A partir das 20h, abre a Pokédex pelo ícone do celular e toca em <b>Entrar na graminha</b>.</li>
+ </ol>
+ <p>Aparece a sombra de um Pokémon comum, e você tem 30 segundos e 3 chances de acertar o nome. Ele vale 3 doces. Dá pra fazer até 4 vezes por semana.</p>
+ <p style="margin-top:10px">Ainda não tem a Pokédex? <a href="#poke">Pega a sua aqui</a>.</p>
 </section>
 
 <section id="poke">
@@ -138,6 +151,7 @@ dl{margin:0}dt{font-weight:700;margin-top:12px}dd{margin:0}
  <ul class="lst">
   <li><b>Pegar o doce do dia.</b> Abre a Pokédex e toca em Pegar. Leva 10 segundos.</li>
   <li><b>Capturar no grupo.</b> A primeira captura do dia dá 2 doces a mais.</li>
+  <li><b>Entrar na graminha.</b> Não capturou no grupo? Das 20h até 00h <a href="#graminha">tem um te esperando</a>.</li>
   <li><b>Enfrentar o ginásio.</b> Uma luta rápida contra o computador, quando você tiver 3 Pokémon diferentes.</li>
  </ul>
  <p style="margin-top:8px">Faltou um dia? Tudo bem. Os seus Pokémon e doces continuam lá.</p>
@@ -172,10 +186,6 @@ dl{margin:0}dt{font-weight:700;margin-top:12px}dd{margin:0}
   <p class="peq">Ou no privado da loja: <code>/ginasio</code></p>
   <p>Quer só aprender a lutar? Na Pokédex, toca em <b>Treinar contra o computador</b>, embaixo do ginásio. Dá pra usar Pokémon sorteados e jogar quantas vezes quiser. Não vale doce.</p>
   <p class="peq">Ou no privado da loja: <code>/treino</code></p></div></details>
- <details id="graminha"><summary>🌿 Trabalho o dia todo e perco as aparições</summary><div class="tx">
-  <p>A <b>graminha do dia</b> foi feita pra você. Se não capturou nada no grupo hoje, das 20h até 00h tem um Pokémon comum te esperando na Pokédex. Ele vale 3 doces.</p>
-  <ol><li>Pega o doce do dia</li><li>Participa de algum jeito: uma mensagem no grupo, o ginásio ou uma batalha</li><li>Abre a Pokédex pelo ícone do celular e toca em <b>Entrar na graminha</b></li></ol>
-  <p>Você tem 30 segundos e 3 chances de acertar o nome. São até 4 por semana.</p></div></details>
  <details id="amigo"><summary>🤝 Chamar um amigo</summary><div class="tx">
   <p>Na Pokédex, toca em <b>Chamar um amigo</b> e manda o convite. Os dois ganham doces enquanto ele joga. Depois de 7 dias jogando, você escolhe um Pokémon raro.</p>
   <p>Só vale pra quem nunca jogou.</p>
